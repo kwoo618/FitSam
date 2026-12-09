@@ -333,3 +333,25 @@ def test_the_live_controls_follow_the_order_of_an_item(client):
     action = station[station.index("async function classAction("):]
     action = action[:action.index("\n}\n")]
     assert 'if (result && result.auto_stopped) el("liveAutoNote").hidden = false;' in action
+
+
+def test_ending_the_class_and_starting_an_empty_class_ask_first(client):
+    """되돌리기 어려운 누름 앞의 확인 창 (§91) — [수업 끝내기](① · ④ 둘 다 endClass)는 세트 진행 중이면 그렇게 묻고,
+    들어온 학생이 0명이면 [승인 · 이 세트로 수업하기] 가 묻는다. 취소하면 서버를 부르지 않는다. 브라우저 기본 confirm 은 쓰지 않는다."""
+    station = _page(client, "/station.html")
+    assert "confirm(" not in station and '<dialog id="askDialog"' in station
+    end = station[station.index("async function endClass("):]
+    end = end[:end.index("\n}\n")]
+    assert '"진행 중인 세트를 멈추고 수업을 끝낼까요?"' in end
+    assert end.index("await ask(") < end.index("/end`")
+    assert "if (!sure || room.id !== id) return;" in end
+    # 창은 탭 화면 밖 — 숨겨진 화면(①·③ 에서 본 ④) 안에 있으면 열려도 보이지 않는다. 모달이 아니다(비상 정지가 눌려야 한다)
+    dialog_at = station.index('<dialog id="askDialog"')
+    assert station.index('<div id="teacherMode" hidden>') < dialog_at < station.index('id="teacherSetupView"')
+    assert "showModal" not in station
+    start = station[station.index("async function startClassWithPlan("):]
+    start = start[:start.index("\n}\n")]
+    assert '"아직 들어온 학생이 없습니다. 그래도 시작할까요?"' in start
+    assert start.index("await ask(") < start.index("/start`")
+    assert 'el("classEndBtn").addEventListener("click", endClass);' in station
+    assert 'el("setEndBtn").addEventListener("click", endClass);' in station
