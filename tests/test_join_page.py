@@ -277,3 +277,21 @@ def test_the_tv_waits_with_a_big_qr_and_one_address_line_and_fits_one_screen(cli
     assert 'const lobby = !open || phase === "lobby" || phase === "set_done";' in tv
     assert 'const hand = payload.device_mode === "mock" && !lobby;' in tv
     assert "clamp(" in tv
+
+
+def test_the_navy_card_turns_into_the_set_or_class_summary(client):
+    """④ 남색 카드 — 세트 끝에는 이번 세트 요약 + [다음 세트 만들기] [결과 보기] [수업 끝내기], 수업 끝에는
+    "수업이 끝났습니다" + [결과 보기] [새 수업 열기]. 마지막 정답 글자는 남기지 않는다 (§85)."""
+    station = _page(client, "/station.html")
+    navy = station[station.index('<div class="card navy" aria-labelledby="liveItemTitle">'):]
+    navy = navy[:navy.index('<div class="card" aria-labelledby="liveAutoTitle">')]
+    for button in ('id="setNextBtn"', 'id="setResultBtn"', 'id="setEndBtn"', 'id="newClassBtn"'):
+        assert button in navy
+    render = station[station.index("function renderSetDone("):]
+    render = render[:render.index("\n}\n")]
+    assert 'el("liveNow").hidden = done;' in render
+    assert '"수업이 끝났습니다"' in render
+    end = station[station.index("async function endClass("):]
+    end = end[:end.index("\n}\n")]
+    assert "room.live = ended;" in end and end.index("detachClass();") < end.index("room.live = ended;")
+

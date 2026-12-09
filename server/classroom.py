@@ -813,6 +813,15 @@ class Classroom:
                     for (e, g), n in stats["pairs"].most_common()  # type: ignore[union-attr]
                 ],
                 "accuracy_by_track": self._class_accuracy(),
+                # 이번 세트에 채점된 답 수(트랙별) — ④ 세트 끝 요약의 "제출" (§85)
+                "judged_by_track": {
+                    track: sum(
+                        int(stats["judged"])  # type: ignore[arg-type]
+                        for (seq, _attempt), stats in self.item_stats.items()
+                        if self.items[seq - 1].track == track
+                    )
+                    for track in TRACKS
+                },
                 "items": per_item,
                 "students": [
                     {

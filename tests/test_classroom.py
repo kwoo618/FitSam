@@ -1012,3 +1012,14 @@ def test_a_first_time_student_is_told_so_in_the_lobby(station, app, teacher):
     with _student(app, 1) as a:
         ta = _join(a, class_id, "20261034", "김민지")
         assert a.get(f"/api/class/{class_id}/me", params={"token": ta}).json()["first_time"] is False
+
+
+def test_the_live_view_counts_this_sets_answers_per_track(station, app, teacher):
+    class_id, plan_id = _open_and_plan(teacher, discrimination=2, word=1)
+    with _student(app, 1) as a:
+        ta = _join(a, class_id, "20261034", "김민지")
+        teacher.post(f"/api/class/{class_id}/auto", json={"enabled": False})
+        teacher.post(f"/api/class/{class_id}/start", json={"plan_id": plan_id})
+        done = _run_set(teacher, a, ta, class_id)
+    assert done["judged_by_track"] == {"discrimination": 2, "word": 1}
+    assert done["accuracy_by_track"] == {"discrimination": 1.0, "word": 1.0}

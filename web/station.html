@@ -2001,29 +2001,30 @@ end_session(session_id=1)
 
     <!-- 4. 수업 진행 (명세서 4장 ④) — 정답 글자열은 교사 화면에만 -->
     <div class="tgrid" id="teacherLiveView" hidden>
-      <!-- 세트 끝 (§78) — 수업은 열린 채. 같은 학생들로 다음 세트, 또는 결과, 또는 수업 끝내기 -->
-      <section class="span2" id="setDone" hidden>
-        <div class="card" aria-labelledby="setDoneTitle">
-          <h2 id="setDoneTitle">세트 끝</h2>
-          <p class="bigNote" id="setDoneSummary"></p>
-          <p class="note">수업은 열려 있습니다. 학생들은 대기실에서 다음 세트를 기다립니다.</p>
-          <div class="row">
-            <button class="primary" type="button" id="setNextBtn">다음 세트 만들기 →</button>
-            <button type="button" id="setResultBtn">결과 보기</button>
-            <button class="danger" type="button" id="setEndBtn">수업 끝내기</button>
-          </div>
-        </div>
-      </section>
       <!-- 문항 진행 막대 — 1~N, 끝난 문항은 정답률, 지금 문항은 "진행 중" (시안 수업 진행) -->
       <ol class="steps span2" id="liveSteps" aria-label="문항 진행"></ol>
       <section>
         <div class="card navy" aria-labelledby="liveItemTitle">
+          <div id="liveNow">
           <h2 id="liveItemTitle">현재 문항 <span id="liveSeq"></span></h2>
           <p class="bigLetter" id="liveLetters">—</p>
           <p class="bigNote" id="liveItem">문제를 시작하면 여기에 나옵니다.</p>
           <p class="note">정답 글자열은 교사 화면에만 보입니다. 이 화면이 학생에게 보이면 가리세요.</p>
           <!-- 정답 가리기 — 화면에서만 가린다. 서버 응답은 그대로(교사 전용) -->
           <button type="button" class="toggle" id="liveHideBtn" aria-pressed="false">정답 가리기</button>
+          </div>
+          <!-- 세트 끝 · 수업 끝 — 마지막 정답 글자 대신 요약과 다음 할 일을 이 카드 안에 (§78 · §85) -->
+          <div id="setDone" hidden>
+            <h2 id="setDoneTitle">세트 끝</h2>
+            <p class="bigNote" id="setDoneSummary"></p>
+            <p class="note" id="setDoneNote">수업은 열려 있습니다. 학생들은 대기실에서 다음 세트를 기다립니다.</p>
+            <div class="row">
+              <button class="primary" type="button" id="setNextBtn">다음 세트 만들기 →</button>
+              <button type="button" id="setResultBtn">결과 보기</button>
+              <button class="danger" type="button" id="setEndBtn">수업 끝내기</button>
+              <button class="primary" type="button" id="newClassBtn" hidden>새 수업 열기</button>
+            </div>
+          </div>
         </div>
         <div class="card" aria-labelledby="liveAutoTitle">
           <h2 id="liveAutoTitle">자동 진행</h2>
@@ -4661,12 +4662,18 @@ async function endClass() {
     el("planView").hidden = true;
     el("planNote").textContent = "수업이 끝나 수업용 문제 세트를 내려놓았습니다.";
   }
+  let ended = null;
   try {
-    await teacherCall("POST", `/api/class/${room.id}/end`);
+    ended = await teacherCall("POST", `/api/class/${room.id}/end`);
   } catch (error) {
     el("classOpenNote").textContent = error.message;
   }
   detachClass();
+  // 끝낸 수업의 마지막 상태로 ④ 에 "수업이 끝났습니다" 를 그린다 — 소켓 이벤트 순서에 기대지 않는다 (§85)
+  if (ended && ended.phase === "finished") {
+    room.live = ended;
+    renderClass();
+  }
   loadStation();
 }
 
@@ -4901,20 +4908,34 @@ async function classAction(name, body) {
 // 문항 진행 막대에서 이보다 낮은 정답률 칸은 분홍으로 — 다시 볼 문항이라는 표시. 표시 문턱이다.
 const LOW_ITEM_ACCURACY = 0.6;
 
-/** 세트 끝 요약 — 문항별 정답률의 평균과 제출 수 (교사 화면에서 계산, §78). */
+/** 세트 끝 · 수업 끝 요약 — 이번 세트의 판별 · 단어 정답률과 제출 수 (§78 · §85). */
 function renderSetDone(live) {
-  const done = Boolean(room.id && live && live.phase === "set_done");
+  const setDone = Boolean(room.id && live && live.phase === "set_done");
+  const ended = Boolean(live && live.phase === "finished");
+  const done = setDone || ended;
+  // 끝났으면 남색 카드의 마지막 정답 글자는 남기지 않는다 — 요약과 다음 할 일로 바꾼다 (§85)
   el("setDone").hidden = !done;
+  el("liveNow").hidden = done;
   if (!done) return;
-  const items = live.items || [];
-  const rated = items.filter((step) => typeof step.accuracy === "number");
-  const mean = rated.length ? rated.reduce((sum, step) => sum + step.accuracy, 0) / rated.length : null;
+  el("setNextBtn").hidden = !setDone;
+  el("setEndBtn").hidden = !setDone;
+  el("newClassBtn").hidden = !ended;
+  if (ended) {
+    el("setDoneTitle").textContent = "수업이 끝났습니다";
+    el("setDoneSummary").textContent = `${live.sets_done || 0}세트 · 학생 ${(live.students || []).length}명`;
+    el("setDoneNote").textContent = "로봇손을 놓았습니다. 결과는 5. 결과의 [오늘 수업] 에서 봅니다.";
+    return;
+  }
+  // 이번 세트 정답률 · 제출 수 — 판별과 단어는 따로 (합친 숫자는 없다)
+  const parts = [];
+  for (const track of ["discrimination", "word"]) {
+    const judged = (live.judged_by_track || {})[track] || 0;
+    const rate = (live.accuracy_by_track || {})[track];
+    if (judged) parts.push(`${TRACK_LABEL[track]} 정답률 ${Math.round(rate * 100)}% (제출 ${judged})`);
+  }
   el("setDoneTitle").textContent = `${live.sets_done || 1}번째 세트 끝`;
-  el("setDoneSummary").textContent = [
-    `${items.length}문항`,
-    mean === null ? "답한 문항 없음" : `문항 평균 정답률 ${Math.round(mean * 100)}%`,
-    `학생 ${(live.students || []).length}명`,
-  ].join(" · ");
+  el("setDoneSummary").textContent = parts.length ? parts.join(" · ") : "이번 세트에 낸 답이 없습니다";
+  el("setDoneNote").textContent = "수업은 열려 있습니다. 학생들은 대기실에서 다음 세트를 기다립니다.";
 }
 
 /** 문항 진행 막대 — 1~N. 끝난 문항은 정답률(재생했으면 "· 재생"), 지금 문항은 "진행 중", 남은 문항은 "대기". */
@@ -5494,6 +5515,13 @@ el("setNextBtn").addEventListener("click", () => {
 });
 el("setResultBtn").addEventListener("click", () => showView("confusion"));
 el("setEndBtn").addEventListener("click", endClass);
+el("newClassBtn").addEventListener("click", () => {
+  // 끝난 수업의 요약을 내려놓고 ① 로 — 반 이름부터 다시 (§85)
+  room.live = null;
+  renderClass();
+  showView("setup");
+  el("className").focus();
+});
 el("liveHideBtn").addEventListener("click", () => {
   room.hideAnswer = !room.hideAnswer;
   el("liveHideBtn").setAttribute("aria-pressed", String(room.hideAnswer));
