@@ -116,3 +116,51 @@ def test_the_role_screen_has_both_cards(client):
                  "교사는 설계하고, 학생은 보고 익히는 맞춤형 지문자 로봇손", "운영 안내"):
         assert said in text, said
     assert 'id="studentNo"' in body and 'id="teacherPassword"' in body
+
+
+# --------------------------------------------------------------------------- #
+# 화면 결함 (후속 P1) — 대기 글자색, 인사, 손가락 설명, 짝 세로, 읽는 속도
+# --------------------------------------------------------------------------- #
+
+def test_the_waiting_word_is_white_on_the_blue_card(client):
+    style = _style(_page(client, "/join.html"))
+    rule = re.search(r"\.wait \.big \{([^}]*)\}", style).group(1)
+    assert "color: #fff" in rule
+    # 뒤쪽 `.big` 의 파랑보다 구체적인 선택자여야 덮이지 않는다
+    assert style.index(".wait .big") < style.index("\n  .big {")
+
+
+def test_the_lobby_greets_the_student_by_name(client):
+    script = _script(_page(client, "/join.html"))
+    assert "`${view.name}님, 반가워요!`" in script
+
+
+def test_every_letter_has_a_finger_line_for_the_demo(client, station):
+    script = _script(_page(client, "/join.html"))
+    table = script[script.index("const FINGER_TEXT = {"):]
+    table = table[:table.index("};")]
+    letters = set(re.findall(r"^\s+([A-Z]): \"[^\"]+\",$", table, flags=re.M))
+    assert letters == set(station.config.poses), letters ^ set(station.config.poses)
+    assert "FINGER_TEXT[demo.letter]" in script
+    # 가리고 맞혀 보기에서는 손가락 설명도 답이다 — 가린 쪽이 먼저 걸러져야 한다
+    hidden = script.index("demo.hidden\n      ?")
+    assert hidden < script.index("FINGER_TEXT[demo.letter]")
+    assert re.search(r"demo\.hidden\s*\?\s*\"무슨 글자일까요\? 손을 보고 맞혀 봐요\"\s*:\s*FINGER_TEXT\[demo\.letter\]", script)
+
+
+def test_pair_hints_are_listed_one_pair_per_line_and_two_lines_at_most(client):
+    body = _page(client, "/join.html")
+    for name, list_id in (("demo", "demoPairRow"), ("reveal", "revealPairRow")):
+        assert f'class="pairList" id="{list_id}"' in _screen(body, name)
+    style = _style(body)
+    assert re.search(r"\.pairList \{[^}]*flex-direction: column", style)
+    assert re.search(r"\.pairRow \.vs \{[^}]*-webkit-line-clamp: 2", style)
+
+
+def test_the_reading_speed_shows_discrimination_large_and_word_small(client):
+    body = _page(client, "/join.html")
+    me = _screen(body, "me")
+    assert 'id="meSpeed"' in me and 'class="statSub" id="meSpeedWord"' in me
+    script = _script(body)
+    assert "secondsOf(overall.discrimination)" in script
+    assert "단어 ${wordSpeed}" in script
