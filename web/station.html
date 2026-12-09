@@ -1806,6 +1806,7 @@
           <div class="keys">
             <button type="button" id="demoNeutral" disabled>중립 자세</button>
             <button type="button" id="demoSafe" disabled>편 손</button>
+            <button type="button" id="demoEndBtn" disabled>시범 끝 — 학생은 대기실로</button>
           </div>
           <p class="hint">중립 자세는 글자 사이 신호를 미리 보여줄 때 씁니다.</p>
           <p class="note" id="demoNote">수업을 열면 글자를 눌러 보여줄 수 있습니다.</p>
@@ -4535,6 +4536,8 @@ function showView(view) {
   if (ui.mode === "learner" && view === "study" && trainingHeld()) { renderNav(); return; }
   // 공부 세션은 공부 화면에서만 산다. 떠나면 닫는다 — 교사 모드로 갈 때도다.
   if (!(ui.mode === "learner" && view === "study")) leaveStudy();
+  // ② 글자 시범을 떠나면 시범을 끝낸다 — 학생 화면이 시범에 머물지 않게 (§93)
+  if (ui.mode === "teacher" && ui.view.teacher === "demo" && view !== "demo") endDemo();
   ui.view[ui.mode] = view;
   for (const [name, id] of Object.entries(views)) { show(id, name === view); }
   if (ui.mode === "teacher") {
@@ -4892,6 +4895,7 @@ function renderClassControls() {
   for (const button of el("demoPairs").querySelectorAll("button")) button.disabled = !open || busy;
   el("demoNeutral").disabled = !open || busy;
   el("demoSafe").disabled = !open || busy;
+  el("demoEndBtn").disabled = !open || busy || !(live && live.demo);
   el("demoNote").textContent = !open
     ? "수업을 열면 글자를 눌러 보여줄 수 있습니다."
     : busy ? "문항이 진행 중일 때는 시범을 할 수 없습니다." : "누르면 손이 움직이고 학생 화면에도 뜹니다.";
@@ -4934,6 +4938,22 @@ function showDemoHand() {
   if (mock && el("demoHandFrame").getAttribute("src") === "about:blank") {
     el("demoHandFrame").src = "/mockhand.html?embed=1";
   }
+}
+
+/** 시범 끝 — 학생 화면을 시범에서 대기실로 (§93). ② 를 떠날 때도 부른다. 끝낼 시범이 없으면 서버가 그냥 둔다. */
+async function endDemo() {
+  // 화면의 room.live.demo 는 늦게 따라온다(글자를 누른 직후 등) — 수업이 열려 있으면 늘 보낸다. 서버는 없는 시범을 그냥 둔다
+  if (!room.id) return;
+  try {
+    room.live = await teacherCall("POST", `/api/class/${room.id}/demo-end`);
+  } catch (error) {
+    // ② 를 떠나며 불렀으면 ② 의 오류 칸은 숨어 있다 — ④ 에도 적는다
+    for (const id of ["demoError", "liveError"]) {
+      el(id).textContent = `시범을 끝내지 못했습니다 — ${error.message}`;
+      el(id).hidden = false;
+    }
+  }
+  renderClass();
 }
 
 async function demoLetter(letter) {
@@ -5131,6 +5151,7 @@ el("classStartBtn").addEventListener("click", prepareClassPlan);
 el("classApproveBtn").addEventListener("click", startClassWithPlan);
 el("demoNeutral").addEventListener("click", () => demoLetter("neutral"));
 el("demoSafe").addEventListener("click", () => demoLetter("safe"));
+el("demoEndBtn").addEventListener("click", endDemo);
 el("livePresent").addEventListener("click", () => classAction("present"));
 el("liveReplay").addEventListener("click", () => classAction("replay"));
 el("livePair").addEventListener("click", () => classAction("demo-pair"));

@@ -571,6 +571,8 @@ function render(view) {
   // [대기실로] 는 이번 세트 끝에만 — 다음 세트가 끝나면 다시 요약부터
   if (view.phase !== "set_done" && state.chosenScreen === "lobby") state.chosenScreen = null;
   const screen = screenFor(view);
+  // 세트 사이 시범을 본 학생은 시범이 끝나면 대기실로 — 요약으로 되돌아가지 않는다 (§93)
+  if (screen === "demo" && view.phase === "set_done") state.chosenScreen = "lobby";
   renderHead(view);
   renderProgress(view, screen);
   if (screen === "lobby") renderLobby(view);

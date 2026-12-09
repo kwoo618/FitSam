@@ -1094,3 +1094,25 @@ def test_a_manual_control_during_auto_turns_auto_off(station, app, teacher):
         assert replay["auto"] is False and replay["auto_stopped"] is True
         # 이미 꺼져 있으면 알리지 않는다
         assert teacher.post(f"/api/class/{class_id}/reveal").json()["auto_stopped"] is False
+
+
+def test_a_demo_between_sets_reaches_students_and_ends_back_in_the_lobby(station, app, teacher):
+    """세트 사이 글자 시범 (§93) — 학생 화면에도 뜨고, [시범 끝] 이면 시범이 사라진다(학생은 대기실). 끝낼 시범이 없을 때 눌러도 안전하다."""
+    class_id, plan_id = _open_and_plan(teacher, discrimination=1, word=0)
+    with _student(app, 1) as a:
+        ta = _join(a, class_id, "20261034", "김민지")
+        # 잘못된 순서 — 시범 전에 [시범 끝]
+        assert teacher.post(f"/api/class/{class_id}/demo-end").status_code == 200
+        teacher.post(f"/api/class/{class_id}/auto", json={"enabled": False})
+        teacher.post(f"/api/class/{class_id}/start", json={"plan_id": plan_id})
+        _run_set(teacher, a, ta, class_id)
+        assert teacher.post(f"/api/class/{class_id}/demo-letter", json={"letter": "V", "hidden": False}).status_code == 200
+        me = a.get(f"/api/class/{class_id}/me", params={"token": ta}).json()
+        assert me["phase"] == Phase.SET_DONE and me["demo"]["letter"] == "V"
+        assert teacher.post(f"/api/class/{class_id}/demo-end").json()["demo"] is None
+        me = a.get(f"/api/class/{class_id}/me", params={"token": ta}).json()
+        assert me["phase"] == Phase.SET_DONE and me["demo"] is None
+        assert teacher.post(f"/api/class/{class_id}/demo-end").status_code == 200  # 두 번 눌러도
+        # 학생 기기는 시범을 끝낼 수 없다 (교사 전용, R6)
+        refused = a.post(f"/api/class/{class_id}/demo-end")
+        assert refused.status_code == 403 and refused.json()["code"] == "TEACHER_ONLY"

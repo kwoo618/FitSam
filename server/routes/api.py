@@ -1779,6 +1779,7 @@ for _path, _method in (
     ("replay", "replay"),
     ("stop", "stop"),
     ("heartbeat", "heartbeat"),
+    ("demo-end", "demo_end"),
 ):
     router.add_api_route(f"/class/{{class_id}}/{_path}", _class_action(_method), methods=["POST"])
 

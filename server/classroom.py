@@ -690,6 +690,14 @@ class Classroom:
         self._publish("students", shown)
         self._changed()
 
+    def demo_end(self) -> None:
+        """시범을 끝낸다 — 학생 화면은 시범에서 대기실로 (세트 사이면 대기실, §93). 손은 그대로 둔다."""
+        with self._guard:
+            if self.demo is None or self.phase in (Phase.MOVING, Phase.ANSWERING):
+                return  # 끝낼 시범이 없다 — 두 번 눌러도 안전하다
+            self.demo = None
+        self._emit_phase()
+
     def demo_pair(self) -> Tuple[str, str]:
         """[두 글자 비교 시범] — 이 문항에서 가장 많이 나온 오답 쌍. 공개 뒤에만 (답을 보여 주므로)."""
         with self._guard:

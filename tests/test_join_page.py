@@ -378,3 +378,12 @@ def test_an_open_class_keeps_the_teacher_on_the_class_screens(client):
     assert 'el("classApproveNote").hidden = !(open && live && SET_RUNNING.includes(live.phase)' in station
     assert '<span class="note" id="classApproveNote" hidden>세트가 끝나면 승인할 수 있어요</span>' in station
     assert station.index("const SET_RUNNING") < station.index("function renderClassControls(")
+
+
+def test_a_demo_between_sets_returns_students_to_the_lobby(client):
+    """세트 사이 시범을 본 학생은 시범이 끝나면 요약이 아니라 대기실로, 교사는 [시범 끝] · ② 를 떠나면 시범을 끝낸다 (§93)."""
+    join = _page(client, "/join.html")
+    assert 'if (screen === "demo" && view.phase === "set_done") state.chosenScreen = "lobby";' in join
+    station = _page(client, "/station.html")
+    assert 'id="demoEndBtn"' in station and 'el("demoEndBtn").addEventListener("click", endDemo);' in station
+    assert 'if (ui.mode === "teacher" && ui.view.teacher === "demo" && view !== "demo") endDemo();' in station
