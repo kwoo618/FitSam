@@ -605,7 +605,7 @@ def test_the_station_card_is_read_again_after_approval_and_release(client):
     assert "setTimeout(loadStation" not in body
     note = _visible_text(_teacher_markup(body))
     assert "들어올 때 읽은 상태입니다" not in note
-    assert "[세션 끝내고 손 놓기] 를 누른 뒤에" in note
+    assert "[하던 것 끝내고 손 놓기] 를 누른 뒤에" in note  # 교사 화면 말 (§89)
 
 
 def test_teacher_screen_shows_no_document_references(client):

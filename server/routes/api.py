@@ -1576,7 +1576,8 @@ def class_today(
 def class_tv(request: Request) -> Dict[str, Any]:
     """교실 TV 화면 (교사 전용 — `STUDENT_ROUTES` 에 없다, DECISIONS §77).
 
-    **정답 글자열을 싣지 않는다.** TV 는 반 전체가 본다 — 단계 · 문항 번호 · 인원 · 제출 수만 고른다.
+    **정답 글자열은 정답 공개 단계에만 싣는다**(학생 휴대폰에 이미 공개된 뒤, DECISIONS §89). TV 는 반 전체가 본다 —
+    그 밖에는 단계 · 문항 번호 · 인원 · 제출 수만 고른다.
     `live()` 를 걸러 내지 않고 필요한 칸만 새로 만든다(새 칸이 저절로 TV 로 새지 않게)."""
     station = _station(request)
     room = station.open_class()

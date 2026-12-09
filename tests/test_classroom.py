@@ -535,6 +535,7 @@ TV_KEYS = {
     "open", "device_mode", "class_name", "phase", "seq", "total", "attempt",
     "students", "submitted", "eligible", "join_urls",
     "letter", "letter_total",  # 손이 보여 주는 중 몇 번째 글자인지 — 번호만 (§79)
+    "expected",  # 정답 공개 단계에만 — 학생 휴대폰에 이미 공개된 뒤 (§89)
 }
 
 
@@ -566,7 +567,22 @@ def test_the_tv_shows_progress_but_never_the_answer(station, app, teacher):
         a.post(f"/api/class/{class_id}/answer", json={"token": ta, "answer": live["item"]["letters"]})
         assert (_tv(teacher, secret)["submitted"], _tv(teacher, secret)["eligible"]) == (1, 2)
         teacher.post(f"/api/class/{class_id}/reveal")
-        assert _tv(teacher, secret)["phase"] == Phase.REVEAL  # 공개 뒤에도 TV 에는 정답이 없다
+        # 공개 뒤에는 TV 에도 정답을 크게 (§89). 정답 말고 다른 칸에는 여전히 글자가 없다
+        revealed = _tv(teacher)
+        assert revealed["phase"] == Phase.REVEAL and revealed["expected"] == live["item"]["letters"]
+        assert set(revealed) - {"expected"} <= TV_KEYS
+        _tv_without_expected = {k: v for k, v in revealed.items() if k != "expected"}
+        text = json.dumps(_tv_without_expected, ensure_ascii=False)
+        assert not any(letter in text for letter in secret)
+        # [천천히 한 번 더] 로 2차 시도에 들어가면 1차 정답은 TV 에서 사라진다
+        teacher.post(f"/api/class/{class_id}/replay")
+        assert "expected" not in _tv(teacher, secret)
+        teacher.post(f"/api/class/{class_id}/reveal")
+        assert _tv(teacher)["expected"] == live["item"]["letters"]
+        # 다음 문항으로 가면 정답은 다시 사라진다
+        teacher.post(f"/api/class/{class_id}/next")
+        nxt = teacher.get(f"/api/class/{class_id}/live").json()
+        assert "expected" not in _tv(teacher, _secret_letters(station, nxt["item"]["letters"]))
 
 
 def test_a_student_device_cannot_read_the_tv(app, teacher):

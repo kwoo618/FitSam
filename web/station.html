@@ -1305,7 +1305,7 @@
       <!-- 핏샘 교사 탭 (명세서 3장 · 4장). 아직 기능이 없는 화면(1:N 수업)은 자리만 둔다 -->
       <button class="navItem" type="button" data-view="setup">1. 수업 준비</button>
       <button class="navItem" type="button" data-view="demo">2. 글자 시범</button>
-      <button class="navItem" type="button" data-view="plan" title="문제 세트를 만들고 승인하며, 에이전트의 호출 기록을 봅니다">3. 문제 세트</button>
+      <button class="navItem" type="button" data-view="plan" title="문제 세트를 만들고 승인합니다">3. 문제 세트</button>
       <button class="navItem" type="button" data-view="live">4. 수업 진행</button>
       <button class="navItem" type="button" data-view="confusion" title="로봇손이 보여 준 글자와 학생이 고른 답을 판별 · 단어 따로 격자로 봅니다">5. 결과</button>
       <button class="navItem" type="button" data-view="rx">개별 처방 (1:1)</button>
@@ -1672,7 +1672,7 @@
         <details class="explain">
           <summary>이 상태는 언제 읽나요</summary>
           <p class="note">
-            교사 모드에 들어올 때, 실시간 로그가 붙을 때, [승인] · [거부] · [세션 끝내고 손 놓기] 를 누른 뒤에
+            교사 모드에 들어올 때, 실시간 로그가 붙을 때, [승인] · [거부] · [하던 것 끝내고 손 놓기] 를 누른 뒤에
             읽은 상태입니다. 그 밖에는 저절로 바뀌지 않습니다 — 학습자가 훈련을 마쳐도 이 줄은 그대로이니,
             다시 읽으려면 [학습자 모드로] 갔다가 돌아옵니다. 손이 움직이지 않으면 여기부터 봅니다.
           </p>
@@ -1693,8 +1693,8 @@
           </div>
           <!-- 이 서버가 127.0.0.1 에서만 받는 실행이면 학생 기기가 닿지 않는다 — run_class.ps1 이 표시를 넘긴다 (§80) -->
           <p class="alarm" id="classRunWarn" role="alert" hidden>지금은 학생 기기가 접속할 수 없는 실행입니다 → 서버를 끄고 <b>scripts\run_class.ps1</b> 로 다시 띄우세요.</p>
-          <!-- 교사 화면은 정답이 보이므로 TV 에 띄우지 않는다. TV 에는 정답 없는 TV 화면(§77) -->
-          <p class="hint">TV에는 [TV 화면 열기] 창을 띄우세요. 큰 QR · 주소 · 진행만 나오고 정답은 나오지 않습니다. 학생이 QR을 찍으면 바로 이름 입력 화면이 열려요.</p>
+          <!-- 교사 화면은 정답이 보이므로 TV 에 띄우지 않는다. TV 에는 정답 공개 때만 정답이 나오는 TV 화면(§77 · §89) -->
+          <p class="hint">TV에는 [TV 화면 열기] 창을 띄우세요. 큰 QR · 주소 · 진행이 나오고, 정답은 정답 공개 때만 나옵니다. 학생이 QR을 찍으면 바로 이름 입력 화면이 열려요.</p>
           <button type="button" id="tvBtn">TV 화면 열기 (새 창)</button>
           <div class="row">
             <button class="primary" id="classOpenBtn" type="button">수업 열기</button>
@@ -1804,8 +1804,8 @@
           <details class="explain">
             <summary>어떻게 만들어지나요</summary>
             <p class="note">
-              학습자와 요청을 적으면 에이전트가 이번 세션의 문항 목록을 만듭니다.
-              만들기만 하고 실행하지 않습니다 — <strong>[승인] 을 눌러야 세션이 열리고 로봇손을 잡습니다.</strong>
+              학습자와 요청을 적으면 AI(안 되면 규칙)가 이번 문제 세트의 문항 목록을 만듭니다.
+              만들기만 하고 실행하지 않습니다 — <strong>[승인] 을 눌러야 연습이 시작되고 로봇손을 잡습니다.</strong>
             </p>
           </details>
           <div class="fields">
@@ -1819,7 +1819,7 @@
             <div>
               <label for="request">요청</label>
               <textarea id="request" placeholder="예: V와 W가 계속 헷갈린다고 한다. 그 둘을 집중적으로 보고 단어로 마무리해 줘."></textarea>
-              <p class="hint">무엇을 연습시키고 싶은지 평소 말로 적습니다. 에이전트는 글자·단어·유지 시간까지만 정하고, 손가락 각도는 다루지 않습니다.</p>
+              <p class="hint">무엇을 연습시키고 싶은지 평소 말로 적습니다. AI 는 글자·단어·유지 시간까지만 정하고, 손가락 각도는 다루지 않습니다.</p>
             </div>
             <div class="pair">
               <div>
@@ -1883,15 +1883,15 @@
               <!-- 수업이 열려 있으면 [이 세트로 수업하기] 만, 없으면 1:1 [승인] 만 (renderClassControls).
                    수업 중 1:1 승인은 서버도 거부한다 — 반 이름이 학습자로 생기지 않게 (§73) -->
               <button class="primary" id="classApproveBtn" hidden>승인 · 이 세트로 수업하기</button>
-              <button class="primary" id="approveBtn">승인 — 세션 시작</button>
+              <button class="primary" id="approveBtn">승인 — 1:1 연습 시작</button>
               <button class="danger" id="rejectBtn">거부</button>
               <details class="explain full">
                 <summary>[승인] · [거부] 는 무엇을 하나요</summary>
                 <p class="note">
-                  <strong>[승인]</strong> 은 로봇손을 잡고 세션을 엽니다. 학습자가 화면 앞에 있을 때 누르세요 —
-                  학습자가 곧 [시작] 을 누르지 않으면 로봇손 사용 권한(락)이 만료되어 세션이 사라집니다.
+                  <strong>[승인]</strong> 은 로봇손을 잡고 1:1 연습을 엽니다. 학습자가 화면 앞에 있을 때 누르세요 —
+                  학습자가 곧 [시작] 을 누르지 않으면 로봇손 사용 권한이 풀려 연습이 사라집니다.
                   수업이 열려 있으면 [이 세트로 수업하기] 만 보입니다.
-                  <strong>[거부]</strong> 는 이 계획을 버립니다. 세션은 만들어지지 않습니다.
+                  <strong>[거부]</strong> 는 이 계획을 버립니다. 연습은 시작되지 않습니다.
                 </p>
               </details>
             </div>
@@ -1901,7 +1901,7 @@
             <p class="error" id="planHint" hidden></p>
             <p class="rawline" id="planHintCode"></p>
             <div class="recovery" id="planRecovery" hidden>
-              <button id="lockResetBtn" type="button">세션 끝내고 손 놓기</button>
+              <button id="lockResetBtn" type="button">하던 것 끝내고 손 놓기</button>
               <span class="note" id="lockResetNote"></span>
             </div>
           </div>
@@ -2009,7 +2009,7 @@ end_session(session_id=1)
           <h2 id="liveItemTitle">현재 문항 <span id="liveSeq"></span></h2>
           <p class="bigLetter" id="liveLetters">—</p>
           <p class="bigNote" id="liveItem">문제를 시작하면 여기에 나옵니다.</p>
-          <p class="note">정답 글자열은 교사 화면에만 보입니다. 이 화면이 학생에게 보이면 가리세요.</p>
+          <p class="note">문항 중의 정답 글자열은 교사 화면에만 보입니다. 이 화면이 학생에게 보이면 가리세요. [정답 가리기] 는 이 화면만 가립니다 — TV 화면에는 정답 공개 때 정답이 나옵니다.</p>
           <!-- 정답 가리기 — 화면에서만 가린다. 서버 응답은 그대로(교사 전용) -->
           <button type="button" class="toggle" id="liveHideBtn" aria-pressed="false">정답 가리기</button>
           </div>
@@ -3490,7 +3490,7 @@ async function loadStation() {
       status.calibration_hash_ok === false || state === "unknown" ? "bad" : state === "ok" ? "ok" : null);
   // 락을 누가 쥐었는가. 학습자 모드가 "다른 사람이 쓰고 있다" 로 막힐 때
   // 먼저 볼 줄이다.
-  stationRow(node, "사용 중 세션",
+  stationRow(node, "로봇손 사용",
       status.lock_holder === null || status.lock_holder === undefined
         ? "없음 — 지금 로봇손을 쓰는 사람 없음"
         : room.id ? "이 수업이 로봇손을 쓰는 중" : "다른 화면이 로봇손을 쓰는 중");  // 번호는 아래 기술 정보에 (§82)
@@ -4257,12 +4257,12 @@ function renderVerdict(plan) {
  */
 const PLAN_HINT = {
   CLASS_ALREADY_OPEN:
-    "수업이 열려 있어 1:1 세션을 시작하지 않았습니다. [승인 · 이 세트로 수업하기] 를 쓰세요.",
+    "수업이 열려 있어 1:1 연습을 시작하지 않았습니다. [승인 · 이 세트로 수업하기] 를 쓰세요.",
   LOCK_UNAVAILABLE:
-    "다른 세션이 로봇손을 쥐고 있습니다. 그 세션이 이미 끝났다면 " +
+    "다른 화면이 로봇손을 쥐고 있습니다. 그 연습이 이미 끝났다면 " +
     "아래에서 손을 놓고 다시 승인하세요.",
   LOCK_NOT_HELD:
-    "이 세션은 로봇손을 놓았습니다. 아래에서 손을 놓은 뒤 계획을 새로 만드세요.",
+    "이 연습은 로봇손을 놓았습니다. 아래에서 손을 놓은 뒤 계획을 새로 만드세요.",
   PLAN_STATE:
     "이 계획은 이미 승인·거부되었거나 검증 뒤 남은 문항이 없습니다. " +
     "계획을 새로 만드세요.",
@@ -4276,7 +4276,7 @@ const PLAN_HINT = {
  *  교사가 멀쩡한 세션을 끊게 된다 (DECISIONS §45). */
 const LOCK_CODES = new Set(["LOCK_UNAVAILABLE", "LOCK_NOT_HELD"]);
 
-const LOCK_RESET_LABEL = "세션 끝내고 손 놓기";
+const LOCK_RESET_LABEL = "하던 것 끝내고 손 놓기";
 let lockResetArmed = null;
 
 function disarmLockReset() {
@@ -4319,7 +4319,7 @@ async function resetLock() {
     el("lockResetBtn").classList.add("armed");
     el("lockResetBtn").textContent = "정말 끝냅니다 — 한 번 더";
     el("lockResetNote").textContent =
-      "진행 중인 세션이 중단됩니다. 답한 문항까지는 남습니다.";
+      "진행 중인 연습이 중단됩니다. 답한 문항까지는 남습니다.";
     lockResetArmed = setTimeout(() => {
       disarmLockReset();
       el("lockResetNote").textContent = "";
@@ -4336,7 +4336,7 @@ async function resetLock() {
     el("lockResetNote").textContent =
       result.ended_sessions.length
         ? "진행 중이던 것을 끝내고 손을 놓았습니다. 다시 승인하세요."
-        : "잠긴 세션이 없습니다. 손을 안전 자세로 되돌렸습니다.";
+        : "로봇손을 쥔 것이 없었습니다. 손을 안전 자세로 되돌렸습니다.";
     // 막고 있던 원인이 사라졌다. 낡은 거부 문구를 남겨 두지 않는다.
     el("planError").textContent = "";
     el("planHint").textContent = "";
@@ -4435,7 +4435,7 @@ const MODE_VIEWS = {
 const TEACHER_HEAD = {
   setup: ["수업 준비", "로봇손의 연결 상태를 확인하고 학생들을 수업에 초대하세요."],
   demo: ["글자 시범", "학생에게 로봇손 자세를 보여주고, 헷갈리는 글자를 비교해 보세요."],
-  plan: ["문제 세트", "문제 세트를 만들어 검증 결과를 보고 승인합니다. 에이전트가 부른 도구는 오른쪽 기록에 남습니다."],
+  plan: ["문제 세트", "문제 세트를 만들어 검증 결과를 보고 승인합니다. AI 가 부른 도구는 아래 개발자 정보에 남습니다."],
   live: ["수업 진행", "로봇손 구동과 학생들의 응답을 실시간으로 확인하세요."],
   confusion: ["결과", "로봇손이 보여 준 글자를 학생이 무엇으로 읽었는지 판별과 단어를 따로 봅니다."],
   rx: ["개별 처방 (1:1)", "학생 한 명에게 맞춘 세트로 이 PC에서 1:1 훈련을 합니다."],
@@ -5509,7 +5509,7 @@ el("modeBtn").addEventListener("click", () => {
 });
 el("mockhandBtn").addEventListener("click", openMockhand);
 el("tvBtn").addEventListener("click", () => {
-  // 교실 TV — 새 창으로 띄워 TV 로 옮긴다. 정답이 없는 화면이다 (§77)
+  // 교실 TV — 새 창으로 띄워 TV 로 옮긴다. 정답은 정답 공개 때만 나온다 (§77 · §89)
   const tv = window.open("/tv.html", "fitsamTv", "popup,width=1280,height=720");
   if (!tv) el("classOpenNote").textContent = "창이 막혔습니다. 주소창에 /tv 를 여세요.";
 });

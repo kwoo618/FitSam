@@ -747,7 +747,8 @@ class Classroom:
             return view
 
     def tv_view(self) -> Dict[str, object]:
-        """교실 TV (§77). 정답 글자열 · 학생 이름 · 답은 없다 — 단계 · 번호 · 인원 · 제출 수만."""
+        """교실 TV (§77). 학생 이름 · 답은 없다 — 단계 · 번호 · 인원 · 제출 수. 정답 글자열은 정답 공개 단계에만
+        (학생 휴대폰에 이미 공개된 뒤다)."""
         with self._guard:
             key = (self._seq, self.attempt)
             eligible = [s for s in self.students.values() if s.first_seq <= self._seq]
@@ -761,6 +762,8 @@ class Classroom:
                 "submitted": sum(1 for s in eligible if key in s.answers),
                 "eligible": len(eligible),
                 **self._letter_view(),
+                **({"expected": self.items[self._seq - 1].letters}
+                   if self.phase == Phase.REVEAL and self._seq else {}),
             }
 
     def _letter_view(self) -> Dict[str, int]:

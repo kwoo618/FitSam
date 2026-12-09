@@ -195,9 +195,12 @@ def test_every_page_has_the_local_favicon(client):
 
 
 def test_the_tv_page_has_no_answer_slot_and_reuses_the_mock_hand(client):
-    """교실 TV (§77) — 정답 칸이 없고, 모의 장치면 모의 손 화면을 그대로 넣는다. 교사 화면에는 [TV 화면 열기] · [정답 가리기]."""
+    """교실 TV (§77) — 정답은 정답 공개 단계에만(§89), 모의 장치면 모의 손 화면을 그대로 넣는다. 교사 화면에는 [TV 화면 열기] · [정답 가리기]."""
     tv = _page(client, "/tv.html")
-    assert "letters" not in tv and "expected" not in tv
+    assert "letters" not in tv
+    # 정답 칸은 공개 단계에만 채운다 — 다른 단계에서 쓰는 곳이 없다
+    assert tv.count("payload.expected") == 2
+    assert 'const answer = phase === "reveal" && payload.expected ? payload.expected : "";' in tv
     assert 'el("handFrame").src = "/mockhand.html?embed=1";' in tv
     assert 'fetch("/api/class/tv"' in tv
     assert client.get("/tv", follow_redirects=False).headers["location"] == "/tv.html"

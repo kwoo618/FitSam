@@ -59,6 +59,8 @@
   .progress { text-align: center; }
   .progress .seq { font: 900 clamp(48px, 12vh, 140px)/1 "Outfit", sans-serif; }
   .progress .what { margin-top: 2vh; font: 900 clamp(32px, 7vh, 84px)/1.2 "Gothic A1", sans-serif; }
+  /* 정답 공개 — 학생 휴대폰에 이미 공개된 뒤라 TV 에도 크게 (§89) */
+  .progress .answer { margin-top: 1vh; font: 900 clamp(56px, 16vh, 200px)/1 "Outfit", sans-serif; color: var(--blue); letter-spacing: 0.08em; }
   .progress .sub { margin-top: 1.5vh; font-size: clamp(18px, 4vh, 44px); color: var(--muted); }
   body[data-phase="moving"] .progress .sub { color: #fff; }
   .small { display: flex; gap: 1.5vh; align-items: center; justify-content: center; margin-top: 3vh; font-size: clamp(14px, 2.2vh, 24px); color: var(--muted); white-space: nowrap; }
@@ -92,6 +94,7 @@
     <div class="progress" id="progressView" hidden>
       <div class="seq" id="seq">— / —</div>
       <div class="what" id="what">—</div>
+      <div class="answer" id="answer" hidden></div>
       <div class="sub" id="sub"></div>
       <div class="small"><canvas id="qrSmall" width="120" height="120" aria-label="늦게 온 학생용 QR"></canvas><span id="addressSmall"></span></div>
     </div>
@@ -161,6 +164,10 @@ function render(payload) {
   } else {
     el("seq").textContent = payload.total ? `${payload.seq} / ${payload.total}` : "";
     el("what").textContent = WHAT[phase] || "";
+    // 서버는 정답 공개 단계에만 싣는다 (§89)
+    const answer = phase === "reveal" && payload.expected ? payload.expected : "";
+    el("answer").hidden = !answer;
+    el("answer").textContent = answer;
     let sub = "";
     if (phase === "moving" && payload.letter_total) sub = `글자 ${payload.letter} / ${payload.letter_total}`;
     if (phase === "answering") sub = `${payload.submitted} / ${payload.eligible}명 제출`;
