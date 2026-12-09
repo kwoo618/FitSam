@@ -1,364 +1,292 @@
-# 핏샘(FITSAM)
+# 핏샘 (FITSAM)
 
 > **교사는 설계하고, 학생은 보고 익히는 맞춤형 지문자 로봇손**
+> **Fi**ngerspelling **T**ailored, **S**een **A**nd **M**astered — 핏(맞춤) + 샘(선생님)
 
-핏샘은 CURI(코드 이름 `spellhand`, 커밋 `746d432`)에서 갈라진 v2 다. 교사 PC 1대 + 교탁 로봇손
-1대 + 학생 각자 기기(1:N)로 수업한다. 교사 PC가 서버이고 클라우드는 없다. v2 사양은
-[`docs/핏샘_v2_명세서.md`](docs/핏샘_v2_명세서.md) 에 있다.
+<p align="center">
+  <img src="web/img/fitsam_icon.png" alt="핏샘 아이콘" width="150">
+  &nbsp;&nbsp;
+  <img src="docs/images/hand.jpg" alt="핏샘 로봇손 실물" height="190">
+</p>
 
-코드 안의 이름(파이썬 패키지, DB 파일 `station.db`, 환경변수 `SPELLHAND_*`, MCP 서버 이름
-`spellhand`)은 그대로 둔다 — 바꾸면 기존 설정·기록이 깨진다. 아래 본문은 CURI 때 쓴 것이며,
-v2에서 달라진 것은 각 절에 따로 적는다.
+교사 한 명이 교탁 위 로봇손 한 대로 반 전체에게 영어 지문자(ASL 알파벳)를 보여 주고, 학생은 각자
+휴대폰·태블릿으로 손을 **읽어** 답한다. 문제는 반 전체가 같고, 정답률과 헷갈린 글자는 학생마다 따로
+쌓인다. 교사 PC 한 대가 서버이고 클라우드는 없다.
 
-5서보 로봇손이 영어 지문자(ASL 알파벳)를 만들고, 학습자는 그 손을 **읽는** 연습을 하는
-훈련 스테이션이다. 캡스톤 과제로, 하드웨어는 전기공학 전공이, 이 저장소(소프트웨어·AI)는
-컴퓨터소프트웨어 전공이 맡았다.
+2026 DU-SEMI STAR 아이디어 부문 최우수상을 받은 CURI(`kwoo618/curi`, 커밋 `746d432`)에서 갈라진
+v2이고, POLARIS SIF 2027 출품작이다. 사양은 [`docs/핏샘_v2_명세서.md`](docs/핏샘_v2_명세서.md)에 있다.
+
+**처음이면 1장 → 2장 순서대로 따라 한다.** 프로젝트 소개는 [6장](#6-프로젝트-소개)에 있다.
 
 ## 목차
 
-1. [이 프로젝트가 무엇인가](#1-이-프로젝트가-무엇인가)
-2. [빠른 시작 — 5분 안에 Mock 으로](#2-빠른-시작--5분-안에-mock-으로)
-3. [웹 화면 전체 설명](#3-웹-화면-전체-설명)
+1. [실행 준비 — VS Code, 처음 한 번](#1-실행-준비--vs-code-처음-한-번)
+2. [실행하기 — 상황별 명령](#2-실행하기--상황별-명령)
+3. [오류가 날 때](#3-오류가-날-때)
 4. [MCP — 이 프로젝트의 XAI 부분](#4-mcp--이-프로젝트의-xai-부분)
-5. [하드웨어 연결](#5-하드웨어-연결)
-6. [문제 해결](#6-문제-해결)
+5. [실물 로봇손 연결](#5-실물-로봇손-연결)
+6. [프로젝트 소개](#6-프로젝트-소개)
 7. [하면 안 되는 것](#7-하면-안-되는-것)
-8. [프로젝트 구조](#8-프로젝트-구조)
-9. [개발](#9-개발)
+8. [프로젝트 구조와 문서](#8-프로젝트-구조와-문서)
 
 ---
 
-## 1. 이 프로젝트가 무엇인가
+## 1. 실행 준비 — VS Code, 처음 한 번
 
-> 📷 **사진 자리** — 로봇손 실물 사진과 `station.html` 홈 화면 캡처가 들어갈 자리다. 아직 없다.
+### 1-1. 준비물
 
-- **Arduino UNO R4 WiFi** 에 물린 5서보 텐던 로봇손이 ASL 지문자를 한 글자씩 만든다.
-- 학습자는 손을 **읽는** 연습을 한다. 만드는 연습이 아니다. 손 모양은 금방 외우지만 남이
-  만든 지문자를 읽는 능력은 누군가 내 앞에서 만들어 줘야만 연습할 수 있고, 그 상대를
-  로봇이 대신한다 ([기획서 1장](docs/지문자_학습_로봇손_기획서_v3.md)).
-- **영어 전용이다.** 한글 지화는 이 5자유도 손으로 표현할 수 없어 제외했다(손목 움직임이
-  필요하다 — 기획서 12.3).
-- 지원 글자는 **11자: B D E F I L O S V W Y.** 손가락마다 굽힘 축 하나뿐이고 엄지 대향과
-  손가락 벌림이 없어서, 손목 궤적이 필요한 글자(G H J Q Z)와 벌림으로 갈리는 구분(U/V)이
-  빠졌다. 글자 목록은 `config/poses.json` 에만 있다.
-
-훈련 문항은 두 **트랙**으로 나뉘고 통계를 절대 합치지 않는다.
-
-| 트랙 | 문항 예 | 훈련하는 것 |
+| 무엇 | 확인 방법 | 비고 |
 |---|---|---|
-| 판별 (`discrimination`) | 뜻 없는 글자열 `VWB` | 손 모양 판별 |
-| 단어 (`word`) | 영단어 `WISE` | 통글자 읽기 — 철자 지식으로 짐작이 가능해서 판별과 섞으면 지표가 오염된다 |
+| Windows 10/11 | — | 명령은 전부 **PowerShell** 기준 |
+| Python **3.12** | `py -0p` 목록에 `3.12` 가 보인다 | 3.11 이상이면 돌지만 개발·검증은 3.12.10 으로 했다 |
+| Node.js | `node --version` | `verify.ps1`(완료 검사)에만 필요. 서버 실행에는 필요 없다 |
+| Git, VS Code | — | VS Code 에 Python 확장 |
 
-난이도는 유지 시간(0.8~3초) · 글자 수(3~7) · 글자 경계(또박또박/연결) 세 축이고,
-학습자·트랙별로 다음 세션에 이어진다. 오답 1회면 같은 문항을 천천히 다시 보여 주고,
-2회면 정답과 헷갈린 글자를 나란히 시범한다.
+### 1-2. VS Code 터미널 맞추기 — 가장 많이 틀리는 곳
 
----
+README 명령이 "안 된다"·"다르다"고 나오는 원인은 대부분 **터미널 종류, 폴더, 파이썬**이 다른 것이다.
+명령을 치기 전에 세 가지를 맞춘다.
 
-## 2. 빠른 시작 — 5분 안에 Mock 으로
+1. **폴더:** VS Code 에서 [파일] → [폴더 열기] → 저장소 폴더(`D:\projects\fitsam`)를 연다.
+   하위 폴더(`server`, `scripts` 등)를 열지 않는다.
+2. **터미널 종류:** `` Ctrl + ` `` 로 터미널을 연다. 오른쪽 위 `+` 옆 ▾ 에서 **PowerShell** 을 고른다
+   (Command Prompt · Git Bash 가 아니다). 프롬프트가 이렇게 시작해야 한다.
+   ```
+   PS D:\projects\fitsam>
+   ```
+3. **파이썬:** 프롬프트 앞에 `(base)` 가 붙어 있으면 Anaconda 가 켜진 것이다. 이 상태에서
+   `python`, `pip` 을 치면 Anaconda 쪽으로 가서 "모듈이 없다"는 오류가 난다.
+   ```powershell
+   conda deactivate                                  # 이번 창에서만 끈다
+   conda config --set auto_activate_base false       # 앞으로 자동으로 켜지지 않게 (한 번만)
+   ```
+   `(.venv)` 가 붙어 있는 것은 괜찮다.
 
-하드웨어 없이 모든 화면이 돈다. **Windows · PowerShell 기준**, 명령은 전부 저장소 루트에서 친다.
+**이 README 는 `python` 대신 항상 `.\.venv\Scripts\python.exe` 를 쓴다.** 어느 파이썬이 켜져 있든
+저장소 가상환경의 파이썬이 불린다. 줄여 쓰고 싶으면 VS Code 에서 `Ctrl + Shift + P` →
+**Python: Select Interpreter** → `.\.venv\Scripts\python.exe` 를 고른 뒤 새 터미널을 연다.
 
-**준비물:** Python **3.12** (`py -0p` 로 목록에 3.12 가 보여야 한다), Git.
+### 1-3. 설치 — 처음 한 번
+
+**이미 `.venv` 폴더가 있으면** 확인만 한다.
 
 ```powershell
-git clone https://github.com/kwoo618/FitSam.git
-cd FitSam
+.\.venv\Scripts\python.exe --version       # Python 3.12.x 가 나오면 된다
+.\.venv\Scripts\python.exe -c "import fastapi, sqlalchemy, serial; print('ok')"
+```
+
+`ok` 가 나오면 1-4 로 간다. 오류가 나면 아래 설치를 한다.
+
+**`.venv` 가 없거나 새 PC 일 때:**
+
+```powershell
+git clone https://github.com/kwoo618/FitSam.git      # 새 PC 일 때만
+cd FitSam                                            # 새 PC 일 때만
 py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --upgrade pip
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-**`.venv` 안의 `python.exe` 를 직접 부른다.** 이 README 의 모든 명령이 그 전제다.
-전역 `python` 에는 의존성이 없다.
+- `requirements.txt` 는 UTF-16 으로 저장돼 있다. pip 은 그대로 읽으니 **다른 인코딩으로 다시 저장하지 않는다.**
+- `py` 가 없다고 나오면 Python 3.12 를 python.org 설치 파일로 다시 설치하면서 "py launcher" 를 켠다.
 
-### `.env` — Mock 이면 만들지 않아도 된다
+### 1-4. `.env` — 대부분은 만들지 않아도 된다
 
-파일이 없으면 `DEVICE_MODE=mock`, API 키 없음으로 뜬다. 만들 때는 저장소 루트에 `.env`
-로 둔다 (`.gitignore` 에 있다). **형식만 보인다 — 실제 키를 README·커밋·채팅에 적지 않는다.**
+파일이 없으면 모의 손(`DEVICE_MODE=mock`), API 키 없음(규칙으로 문제 세트 생성)으로 뜬다.
+실물 로봇손을 쓰거나 AI 로 문제 세트를 만들 때만 저장소 루트에 `.env` 를 만든다.
+
+```powershell
+notepad .env
+```
 
 ```
 DEVICE_MODE=mock
-# 실기일 때만 (5장)
+# 실물 로봇손일 때 (5장)
+# DEVICE_MODE=serial
 # SERIAL_PORT=COM3
-# 계획 생성에 LLM 을 쓸 때만. 없으면 규칙 폴백으로 계획이 나온다
-# ANTHROPIC_API_KEY=sk-ant-...여기에-본인-키...
+# AI 로 문제 세트를 만들 때. 없으면 규칙으로 만든다
+# ANTHROPIC_API_KEY=여기에-본인-키
 ```
 
-| 변수 | 값 | 기본 |
+**`.env` 는 커밋하지 않는다** (`.gitignore` 에 있다). 실제 키를 README · 채팅에 적지 않는다.
+
+| 변수 | 뜻 | 기본 |
 |---|---|---|
-| `DEVICE_MODE` | `mock` \| `serial` | `mock` |
-| `SERIAL_PORT` | `COM3` 등. `serial` 이면 필수 | 없음 |
+| `DEVICE_MODE` | `mock`(모의 손) / `serial`(실물) | `mock` |
+| `SERIAL_PORT` | 실물 로봇손 포트(`COM3` 등). `serial` 이면 필수 | 없음 |
 | `SERIAL_BAUD` | 통신 속도 | `115200` |
-| `ANTHROPIC_API_KEY` | 계획 생성용 | 없음 → 규칙 폴백 |
-| `AGENT_MODEL` | 계획 생성 모델 | `claude-opus-5` |
-| `STATION_URL` | MCP 서버가 부를 스테이션 주소 | `http://127.0.0.1:8000` |
-| `FITSAM_TEACHER_PASSWORD` | 교사 로그인 비밀번호 (교사 PC 에서만 받는다) | 없음 → 교사 PC 에서 확인 없이 |
-| `FITSAM_JOIN_HOST` | 학생 접속 주소 맨 앞에 둘 이 PC 의 IP 나 `.local` 이름 | 없음 → 기본 경로 어댑터 |
-| `FITSAM_DB_PATH` | 쓸 DB 파일(상대 경로는 저장소 기준) — 리허설 · 부스 분리 | 저장소 루트 `station.db` |
+| `ANTHROPIC_API_KEY` | AI 문제 세트 생성 | 없음 → 규칙으로 생성 |
+| `AGENT_MODEL` | AI 모델 | `claude-opus-5` |
+| `STATION_URL` | MCP 서버가 부를 서버 주소 | `http://127.0.0.1:8000` |
+| `FITSAM_TEACHER_PASSWORD` | 교사 로그인 비밀번호 | 없음 → 교사 PC 에서 확인 없이 들어감 |
+| `FITSAM_JOIN_HOST` | QR 에 넣을 이 PC 의 IP | 없음 → 자동 |
+| `FITSAM_DB_PATH` | 기록 파일 (리허설·부스 분리용) | 저장소 루트 `station.db` |
 
-셸에서 준 값(`$env:DEVICE_MODE="mock"`)이 `.env` 보다 우선한다.
+PowerShell 에서 `$env:이름 = "값"` 으로 준 값이 `.env` 보다 우선한다. **`$env:` 값은 그 터미널 창을
+닫을 때까지 남는다** — 리허설용으로 바꾼 값이 실제 수업까지 따라가지 않게 2-5 를 본다.
 
-### 띄우기
+---
 
-**저장소 루트(`FitSam` 폴더)에서** 친다 — 다른 폴더에서는 `.venv` 와 `server` 를 찾지 못한다.
+## 2. 실행하기 — 상황별 명령
+
+모든 명령은 **저장소 루트**(`PS D:\projects\fitsam>`)에서 친다. 서버는 켜 두는 동안 그 터미널을
+차지하므로, 다른 명령은 터미널을 하나 더 열어서(`+`) 친다. 서버는 `Ctrl + C` 로 끈다.
+
+### 한눈에 보기
+
+| 하려는 것 | 실행하는 파일 | 명령 |
+|---|---|---|
+| 혼자 화면 확인 (이 PC 에서만) | `server/routes` (uvicorn) | `.\.venv\Scripts\python.exe -m uvicorn server.routes:app --port 8000` |
+| **수업** (학생 휴대폰 접속) | `scripts/run_class.ps1` | `powershell -ExecutionPolicy Bypass -File scripts\run_class.ps1` |
+| 리허설 (기록 분리) | 위와 같음 + DB 지정 | `$env:FITSAM_DB_PATH = "rehearsal.db"` 다음 줄에 수업 명령 |
+| 부스 체험 (기록 분리) | 위와 같음 + DB 지정 | `$env:FITSAM_DB_PATH = "booth.db"` 다음 줄에 수업 명령 |
+| 완료 검사 (테스트 전체) | `scripts/verify.ps1` | `powershell -ExecutionPolicy Bypass -File scripts\verify.ps1` |
+| 테스트만 | `tests/` (pytest) | `.\.venv\Scripts\python.exe -m pytest -q` |
+| MCP 도구 목록 확인 | `mcp_server/server.py` | `.\.venv\Scripts\python.exe -m mcp_server.server --list-tools` |
+| 펌웨어 헤더 생성·확인 (실물) | `tools/gen_calibration.py` | 5장 |
+| 제3자 판별 파일럿 (실물) | `tools/pilot.py` | `.\.venv\Scripts\python.exe tools\pilot.py` |
+
+- `.ps1` 파일은 **`powershell -ExecutionPolicy Bypass -File ...` 형태로** 부른다. `scripts\run_class.ps1` 만
+  치면 "이 시스템에서 스크립트를 실행할 수 없으므로" 오류가 날 수 있다.
+- `verify.ps1` 은 **저장소 루트에서만** 돈다(안에서 폴더를 옮기지 않는다). `run_class.ps1` 은 어디서
+  불러도 저장소 루트로 옮겨 간다.
+- 서버 명령에 `--reload` 를 붙이지 않는다 (실물 모드에서 포트를 두 번 잡다가 죽는다).
+
+### 2-1. 혼자 화면 확인
 
 ```powershell
 .\.venv\Scripts\python.exe -m uvicorn server.routes:app --port 8000
 ```
 
-브라우저로 <http://127.0.0.1:8000/> 을 연다 — 핏샘 첫 화면(역할 선택, `index.html`)이 나온다. CURI 화면은 <http://127.0.0.1:8000/station.html> 그대로다 — 단 첫 화면에서 교사 로그인을 먼저 한다(안 했으면 첫 화면으로 돌아간다, DECISIONS §68).
+브라우저에서 <http://127.0.0.1:8000/> 을 연다. **주소는 `localhost` 가 아니라 `127.0.0.1`** 로 쓴다.
+이 실행은 이 PC 에서만 받으므로 휴대폰은 붙지 않는다.
 
-### 잘 됐는지 확인
-
-1. 기동 로그 둘째 줄이 **`device adapter: mock`** 이다. 실기인지 Mock 인지는 이 줄로만 판단한다.
-   그다음 **`database: ...`** 줄이 지금 쓰는 DB 파일이다.
-   ```
-   INFO server.env: no .env at ...\.env; using the environment as it is
-   INFO server.device: device adapter: mock
-   INFO server.routes: database: D:\...\station.db
-   ```
-2. 첫 화면에 **핏샘 FITSAM** 과 "수업에 참여하기" · "수업 운영하기" 두 카드([참여하기] · [교사로 들어가기])가 보인다.
-3. 다른 PowerShell 에서 `curl.exe http://127.0.0.1:8000/api/device/status` →
-   `"mode":"mock"` 이 들어 있다.
-4. Mock 에는 실물 손이 없다. 손 모양을 보려면 교사 화면 **1. 수업 준비** 의 로봇손 상태 카드 →
-   **[모의 손 화면 열기 (실물이 없을 때)]** 를 먼저 띄운다 (3장).
-
-`station.db` 는 처음 기동할 때 **저장소 루트**에 생긴다(어느 폴더에서 띄웠는지와 무관, DECISIONS §71).
-기동 로그의 `database: ...` 줄이 지금 쓰는 파일이다.
-
-**리허설 · 부스 체험은 기록을 따로.** 실제 수업 기록과 섞이지 않게 다른 파일을 쓴다(상대 경로는 저장소 기준).
+### 2-2. 수업 — 학생 휴대폰이 붙을 때
 
 ```powershell
-$env:FITSAM_DB_PATH = "rehearsal.db"; .\.venv\Scripts\python.exe -m uvicorn server.routes:app --port 8000
+$env:FITSAM_TEACHER_PASSWORD = "정한-비밀번호"     # 시연·부스에서는 꼭 정한다
+powershell -ExecutionPolicy Bypass -File scripts\run_class.ps1
 ```
 
-`rehearsal*.db` · `booth*.db` 는 커밋되지 않는다(`.gitignore`). `tools/migrate_db.py` 는 이 변수를 읽지 않으니 `--db` 로 파일을 준다.
+1. 스크립트가 학생 접속 주소(`http://192.168.x.x:8000/join`)를 찍어 준다.
+2. 교사 PC 브라우저에서 **<http://127.0.0.1:8000/>** → [교사로 들어가기]. 교사 화면은 같은 PC 라도
+   LAN 주소(192.168…)로 열면 학생으로 취급된다.
+3. ① 수업 준비 → 반 이름 → [수업 열기] → QR 이 나온다. 주소가 여러 개면 학생과 같은 와이파이 주소를 고른다.
+4. 학생은 QR 을 찍고 학번·이름을 넣는다.
 
-### 수업으로 띄우기 — 학생 기기가 붙을 때 (`--host 0.0.0.0`)
-
-위 명령은 교사 PC 자신(127.0.0.1)에서만 받는다. 1:N 수업은 학생 기기가 같은 와이파이로
-붙어야 하므로 모든 주소에서 받게 띄운다.
-
-```powershell
-$env:FITSAM_TEACHER_PASSWORD = "정한-비밀번호"   # 선택. 없으면 교사 PC 에서 확인 없이 들어간다
-powershell -ExecutionPolicy Bypass -File scripts\run_class.ps1   # 어느 폴더에서 불러도 저장소 루트로 옮긴다
-# 같은 것(저장소 루트에서):  .\.venv\Scripts\python.exe -m uvicorn server.routes:app --host 0.0.0.0 --port 8000
-```
-
-스크립트는 학생이 열 주소(`http://<교사 PC 주소>:8000/join`)를 찍어 준다. 교사 화면 ①
-수업 준비에서 [수업 열기] 를 누르면 같은 주소가 QR 로 나온다.
-
-**주소가 여럿일 때.** 가상 어댑터(Hyper-V · WSL · VMware)가 있는 PC 는 주소가 여럿이다. ① 은 기본 경로
-(인터넷으로 나가는 쪽) 어댑터 주소를 맨 앞에 두고, 나머지를 고를 수 있게 늘어놓는다. QR 은 고른 주소다.
-학생 기기와 같은 와이파이의 주소를 고른다. 늘 같은 주소를 첫째로 두려면 띄우기 전에 정한다.
-
-```powershell
-$env:FITSAM_JOIN_HOST = "192.168.0.12"   # 이 PC 의 IP 나 .local 이름(공용 도메인 금지). 학생 접속 주소 맨 앞 + 이 이름으로 온 요청도 받는다
-```
-
-**방화벽 — 처음 한 번.** 학생이 접속하지 못하면 Windows 방화벽이 8000번 포트를 막고 있는
-것이다. 스크립트는 방화벽을 건드리지 않는다. 관리자 PowerShell 에서 직접 허용한다.
+**방화벽 — 처음 한 번.** 휴대폰이 접속하지 못하면 Windows 방화벽이 8000번을 막고 있는 것이다.
+**관리자 권한 PowerShell**(시작 메뉴 → PowerShell 우클릭 → 관리자 권한으로 실행)에서 한 번만 친다.
 
 ```powershell
 New-NetFirewallRule -DisplayName "FITSAM 8000" -Direction Inbound -Protocol TCP -LocalPort 8000 -Action Allow -Profile Private
 ```
 
-와이파이 네트워크 프로필이 "개인(Private)" 이어야 한다. 학교 와이파이가 기기끼리의 연결을
-막으면 휴대용 공유기를 쓴다(인터넷 연결은 없어도 된다).
+와이파이의 네트워크 프로필이 "개인(Private)" 이어야 한다. 학교 와이파이가 기기끼리의 연결을 막으면
+휴대용 공유기를 쓴다(인터넷 연결은 없어도 된다). 늘 같은 주소를 QR 에 넣으려면 띄우기 전에
+`$env:FITSAM_JOIN_HOST = "192.168.0.12"` (이 PC 의 IP).
 
-**누가 무엇을 할 수 있나 (DECISIONS §67).**
+### 2-3. 리허설 · 부스 체험 — 기록을 따로
 
-- 교사는 교사 PC 자신(127.0.0.1)에서 온 요청뿐이다 (DECISIONS §68). **브라우저는 첫 화면에서 교사
-  로그인을 해야** 하고(교사 쿠키), 쿠키가 없거나 다른 기기에서 부르면 403 `TEACHER_ONLY` 이고 교사 화면
-  MCP 로그에 "차단" 으로 남는다. 로봇손 구동 · 계획 승인 · 장치 · 학생 기록 · 혼동 행렬은 교사만 부른다.
-- 다른 사이트에서 보낸 요청(`Origin` 이 이 서버가 아님)은 403 `FOREIGN_ORIGIN`, 이 서버가 아닌 이름(`Host`)으로
-  들어온 요청은 403 `FOREIGN_HOST` 다. 학생 경로 · WebSocket 도 같다.
+리허설과 부스 체험 기록이 실제 수업 기록(`station.db`)에 섞이지 않게 다른 파일을 쓴다.
+결과 탭의 "반 전체"는 **그 파일에 쌓인 전체 기록**이라, 섞이면 제출용 데이터가 오염된다.
+
+```powershell
+$env:FITSAM_DB_PATH = "rehearsal.db"            # 부스면 "booth.db"
+powershell -ExecutionPolicy Bypass -File scripts\run_class.ps1
+```
+
+기동 로그의 `database: ...rehearsal.db` 줄로 확인한다. `rehearsal*.db` · `booth*.db` 는 커밋되지 않는다.
+휴대폰 리허설 순서는 [`docs/리허설_체크리스트.md`](docs/리허설_체크리스트.md)에 체크 칸과 함께 있다.
+
+**부스 체험 순서:** ① [수업 열기](반 이름 "부스 체험") → 체험자는 QR 로 들어와 아무 번호와 이름 →
+③ 문제 세트 [부스 체험 3문항] → 검증 결과 확인 → [승인 · 이 세트로 수업하기] → 3문항이 끝나면 수업이
+저절로 끝난다 → 다음 무리는 ① [수업 열기]부터.
+
+### 2-4. 잘 떴는지 확인
+
+1. 기동 로그에 이 세 줄이 있다.
+   ```
+   INFO server.env: no .env at D:\projects\fitsam\.env; using the environment as it is
+   INFO server.device: device adapter: mock
+   INFO server.routes: database: D:\projects\fitsam\station.db
+   ```
+   `device adapter:` 가 모의 손(`mock`)인지 실물(`serial on COM3 ...`)인지, `database:` 가 원하는 파일인지 본다.
+2. <http://127.0.0.1:8000/> 첫 화면에 "수업에 참여하기" · "수업 운영하기" 두 카드가 보인다.
+3. 다른 터미널에서 `curl.exe http://127.0.0.1:8000/api/device/status` → `"mode":"mock"` 이 들어 있다.
+   (PowerShell 에서는 `curl` 이 아니라 **`curl.exe`**)
+4. 모의 손일 때 손 모양은 교사 화면 ① 로봇손 상태 → [모의 손 화면 열기] 새 창에서 본다.
+
+### 2-5. 끄기와 환경변수 정리
+
+서버 터미널에서 `Ctrl + C`. 리허설·부스에 쓴 값은 지우거나 터미널을 닫는다.
+
+```powershell
+Remove-Item Env:FITSAM_DB_PATH -ErrorAction SilentlyContinue
+Remove-Item Env:FITSAM_TEACHER_PASSWORD -ErrorAction SilentlyContinue
+```
+
+### 누가 무엇을 할 수 있나
+
+- **교사**는 교사 PC 자신(127.0.0.1)에서 온 요청뿐이다. 브라우저는 첫 화면에서 교사 로그인을 해야 하고
+  (교사 쿠키), 쿠키가 없거나 다른 기기에서 부르면 403 `TEACHER_ONLY` 이며 교사 화면 로그에 "차단"으로 남는다.
+  로봇손 구동 · 문제 세트 승인 · 장치 · 학생 기록 · 혼동 행렬은 교사만 부른다 (DECISIONS §67 · §68).
 - 교사 로그인(`POST /api/auth/teacher`)도 교사 PC 에서만 받는다. 다른 기기는 비밀번호가 맞아도
-  거부된다(`TEACHER_PC_ONLY`). **비밀번호는 정식 인증이 아닌 임시 인증이다.**
-- 학생 기기는 수업 참여 · 답 제출 · 자기 기록 보기만 한다. 학생 토큰으로 자기 것만 만진다.
-- MCP 서버 · `curl.exe` 처럼 브라우저가 아닌 프로그램(`Origin` · `Sec-Fetch-Site` 헤더 없음)은 교사 PC 에서
-  `http://127.0.0.1:8000` 을 부르면 쿠키 없이 교사다.
+  `TEACHER_PC_ONLY`. **비밀번호는 시연용 임시 인증이다.**
+- 다른 사이트에서 온 요청은 403 `FOREIGN_ORIGIN`, 이 서버가 아닌 이름으로 온 요청은 403 `FOREIGN_HOST`.
+- **학생** 기기는 수업 참여 · 답 제출 · 자기 기록 보기만 한다.
+- MCP 서버 · `curl.exe` 처럼 브라우저가 아닌 프로그램은 교사 PC 에서 `http://127.0.0.1:8000` 을 부르면
+  쿠키 없이 교사다.
+
+### 2-6. 완료 검사
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\verify.ps1
+```
+
+마지막 줄이 `OK` 면 통과다. 하는 일은 셋이다.
+
+1. **pytest 전체** — clamp · 세션 락 · 캘리브레이션 해시 테스트는 약화시키지 않는다
+2. **각도 숫자 검사** — `server/` 코드에 서보 각도로 보이는 숫자가 있으면 실패
+3. **캘리브레이션 해시** — `calibration.h` 가 `poses.json` 과 맞는지. 헤더가 아직 없으면 건너뛰고 통과
+
+Node.js 가 없으면 페이지 스크립트 검사와 QR 검사가 실패한다. AI 를 실제로 부르는 테스트는 기본으로
+건너뛴다(`$env:SPELLHAND_LIVE_LLM="1"` 이면 돈다).
 
 ---
 
-## 3. 웹 화면 전체 설명
+## 3. 오류가 날 때
 
-### 핏샘 v2 — 1:N 수업 한 바퀴
-
-1. 교사 PC 에서 `scripts\run_class.ps1` 로 띄우고 <http://127.0.0.1:8000/> 을 연다. 첫 화면의
-   [교사로 들어가기] — 교사 카드는 교사 PC 에서만 열린다. **교사 화면은 127.0.0.1 로 연다**
-   (같은 PC 라도 LAN 주소로 열면 학생으로 본다).
-2. **① 수업 준비** — 반 이름을 적고 [수업 열기]. 로봇손 락을 이 수업이 잡는다. QR 과 학생 접속
-   주소가 나온다. 학생이 들어오는 대로 "학번 이름" 이 붙는다(처음 온 학번은 "첫 참여").
-3. 학생은 QR 이나 주소(`/join`)로 들어와 학번 · 이름을 넣고, 대기실에서 답 입력 방법(버튼 · 타자 ·
-   끌어 놓기)을 고른다. 문제가 시작되면 바꿀 수 없다.
-4. **② 글자 시범** — 글자를 누르면 손이 움직이고 학생 화면에도 뜬다. [가리고 맞혀 보기] 면 학생
-   화면은 "?" 만. 기록하지 않는다.
-5. **③ 문제 세트** — 기존 계획 만들기(AI 또는 규칙) → 검증 → [승인 · 이 세트로 수업하기]. 이 누름이
-   승인이고, 수업이 시작된다.
-6. **④ 수업 진행** — 손이 보여주면 학생 화면은 "손을 보세요"(남색), 손이 멈추면 답하기. 모두 내거나
-   15초 → 정답 공개 → 3초 뒤 다음 문항. [자동 멈추기] 로 직접 조작: 보여주기 · 천천히 한 번 더 ·
-   두 글자 비교 시범(공개 뒤) · 정답 공개 · 손 멈추기 · 다음 문항. 정답 글자열은 교사 화면에만 있다.
-7. 마지막 문항 뒤 수업이 끝나고 손은 안전 자세, 락은 풀린다. 학생 화면은 판별 · 단어를 따로 센
-   요약과 [내 기록](누적 정확도, 잘 읽는 글자, 조금 더 볼 글자와 손가락 차이 설명).
-8. **⑤ 결과** — 혼동 행렬(반 전체) · 학생별 표(판별 · 단어 정확도, 순서 오류, 평균 응답, 강점, 약점 쌍, 깊이 쌍 단계) ·
-   학생 상세(수업별 정확도, 보여준 시간별 정확도, [1:1 처방 계획 만들기]) · 다음 수업 준비(많이 헷갈린 쌍 순위). 이름을 누르면 혼동 행렬이 그 학생 것으로
-   바뀐다. 학생 기록은 "학번 이름" 학습자로 쌓이므로 1:1 기록과 같은 곳에서 읽힌다. 서버는 기존 창구
-   (`/learners`, `/learners/{이름}/stats` · `/progress`, `/stats/confusion?learner_id=`)만 쓴다.
-   평균 응답은 손이 멈춘 때(마지막 글자 도달)부터 답을 낸 때까지, 서버 시각이다. 학생 화면의 수업 끝 ·
-   내 기록에도 트랙별로 나온다.
-
-학생 기록은 기존 `items` · `confusions` 에 학생마다의 세션으로 들어간다(스키마 변경 없음). 무응답은
-오답으로 세지 않고 수업 안에서만 센다. 빨간 [비상 정지] 는 손을 멈추고 열린 수업도 멈춤으로 바꾼다.
-결정과 이유는 DECISIONS §65~§67, 남은 판단은 `docs/REVIEW_QUEUE.md`.
-
-### 부스 체험 — QR 로 들어와 3문항 (DECISIONS §75)
-
-부스 기록은 실제 수업 기록과 **다른 DB 파일**에 쌓는다. 순서(저장소 루트에서):
-
-1. `$env:FITSAM_DB_PATH = "booth.db"; powershell -ExecutionPolicy Bypass -File scripts\run_class.ps1` — 기동 로그의
-   `database: ...\booth.db` 를 확인한다. (`booth*.db` 는 커밋되지 않는다.)
-2. 교사 PC 에서 <http://127.0.0.1:8000/> → 교사로 들어가기 → **① 수업 준비** 에서 반 이름(예: "부스 체험")으로 [수업 열기]. QR 을 띄워 둔다.
-3. 체험자는 QR 로 들어와 학번 칸에 아무 숫자(예: 1, 2, …)와 이름을 넣는다.
-4. **③ 문제 세트** 에서 [부스 체험 3문항] — 판별 3 · 단어 0 의 규칙 계획을 만든다(모델을 부르지 않아 바로 나온다).
-   **승인하지 않은 상태로 멈춘다.** 검증 결과를 보고 [승인 · 이 세트로 수업하기] 는 교사가 누른다.
-5. 3문항이 끝나면 수업이 저절로 끝나고 로봇손을 놓는다. 다음 무리는 2번(① [수업 열기])부터. 중간에 그만둘 때는 ① [수업 끝내기].
-
-### CURI 화면 (1:1 — 그대로 있음)
-
-화면은 `web/station.html` **한 장**이고 **학습자 모드 / 교사 모드** 두 모드가 있다. 모의 손만
-별도 창이다. 예전 주소 `/practice.html` · `/teacher.html` 은 이 화면으로 넘어간다.
-
-**학습자 모드에는 혼동쌍·깊이쌍이 나오지 않는다.** "V 와 W 를 헷갈린다" 를 알고 풀면 V 가
-나올 때마다 W 를 의심하게 되어 재려는 판별력이 오염된다 ([DECISIONS §52](DECISIONS.md)).
-그것은 교사 모드의 혼동 행렬에서 본다.
-
-### 학습자 모드
-
-탭 줄: **홈 · 글자 · 훈련 · 내 진행**, 오른쪽 끝에 작은 **[교사 모드]**.
-
-#### 홈
-처음 여는 화면. 무엇을 하는 곳인지, 처음이면 **글자 → 훈련 → 내 진행** 순서로 가라는 안내,
-세 메뉴 버튼, "훈련은 이렇게 진행됩니다" 네 줄, 이 손이 만드는 글자 타일이 있다. 선생님이
-승인한 세션이 열려 있으면 여기서도 알린다.
-
-#### 글자 (공부)
-**글자를 눌러 그 손 모양을 보는 곳. 채점도 기록도 없다.** 처음이거나 모양을 다시 볼 때 쓴다.
-
-| 버튼 | 하는 일 |
-|---|---|
-| [글자 보기 시작] | 이름 없이 누른다. 로봇손을 잡는다 (훈련과 같은 락). 누가 공부했는지는 남지 않는다 ([§63](DECISIONS.md)) |
-| 글자 카드 (파랑) | 누르면 손이 그 자세를 만든다. 목록은 서버가 `poses.json` 에서 준다 |
-| 글자가 아닌 자세 (초록) | **중립**(훈련에서 글자 사이에 지나가는 자세)과 **쉬는 자세**. 둘은 다른 자세다 |
-| [멈추기] | 손이 움직이는 동안만 보인다. 손을 멈춘다 |
-| [글자 보기 마치기] | 정상 종료. 손을 놓는다 |
-
-손이 움직이는 동안에는 화면이 **어두워지고** 상태 한 줄만 남는다 — 화면이 아니라 손을 보라는
-뜻이다. 혼동쌍 힌트는 여기에도 없다 ([§56](DECISIONS.md)).
-
-#### 훈련
-**시작 화면**
-- **답 입력 방법** 셋 중 하나: **타자**(자판) · **버튼**(글자 단추를 차례로) · **끌어 놓기**
-  (글자 조각을 답 칸으로). 세션 중에는 바꿀 수 없다 — 섞이면 응답 시간이 두 방법의 혼합이 된다.
-- **이름** 칸 → [세션 시작]. 기록은 이 이름으로 남고, 내 진행에서 같은 이름으로 본다.
-- 선생님이 승인한 세션이 있으면 이름 칸 대신 **[시작] / [나중에]** 가 나온다. [나중에] 는
-  세션을 살려 둔 채 빠져나오고, "세션 N 으로 참여하기" 버튼으로 돌아올 수 있다.
-
-**문항** — 상태 배지가 차례를 알려 준다.
-
-| 단계 | 화면 | 할 일 |
+| 증상 | 원인 | 처리 |
 |---|---|---|
-| 손을 보세요 | 어두운 화면, 입력 숨김 | 손을 본다. [멈추기] 로 멈출 수 있다 |
-| 확인 중 | | 기다린다 |
-| 답할 차례 | 입력이 열린다 | 읽은 글자를 넣고 **[제출]**. **[다시 보기]** 로 한 번 더 볼 수 있다 |
-| 결과 | 정답·내 답을 나란히 | **[다음 문항]**. 두 번 틀렸으면 **[시범 다시 보기]** 도 있다 |
-| 멈춤 | "정지했습니다" | [다시 보기] 로 이어서 본다 |
+| `No module named 'fastapi'` (또는 uvicorn, server) | 다른 파이썬(Anaconda `(base)`, 전역 python)으로 실행했다 | 1-2 의 3번. 명령을 `.\.venv\Scripts\python.exe` 로 시작한다 |
+| `No module named 'server'` | 저장소 루트가 아닌 폴더에서 실행했다 | `cd D:\projects\fitsam` 뒤 다시 |
+| `.\.venv\Scripts\python.exe` 를 찾을 수 없다 | 폴더가 다르거나 `.venv` 가 없다 | 프롬프트가 `PS D:\projects\fitsam>` 인지 확인, 없으면 1-3 설치 |
+| "이 시스템에서 스크립트를 실행할 수 없으므로…" | PowerShell 실행 정책 | `powershell -ExecutionPolicy Bypass -File scripts\...ps1` 형태로 부른다 |
+| 명령 문법이 안 맞는다 (`$env:` 가 안 됨, `.\` 가 안 됨) | 터미널이 Command Prompt · Git Bash 다 | 1-2 의 2번. PowerShell 로 바꾼다 |
+| `py` 를 찾을 수 없다 | Python launcher 없음 | Python 3.12 재설치(py launcher 켜기) |
+| pip 설치 중 `Invalid requirement` · 이상한 글자 | `requirements.txt` 를 다른 인코딩으로 다시 저장했다 | `git checkout requirements.txt` 로 되돌린다 |
+| 8000 포트가 이미 쓰인다 / 실물 포트를 못 연다 | 이전 서버(python)가 남아 있다 | 아래 "남은 python 정리". 아두이노 IDE 시리얼 모니터도 닫는다 |
+| 브라우저에 화면 대신 다른 응답이 온다 | Docker · WSL 등이 8000 을 쥐었다. `localhost` 는 그쪽으로 갈 수 있다 | 주소를 `127.0.0.1` 로. `netstat -ano \| findstr :8000` 으로 누가 쥐었는지 |
+| 휴대폰이 접속하지 못한다 | 방화벽, 다른 와이파이, 학교망 차단 | 2-2 방화벽, 같은 와이파이, 휴대용 공유기 |
+| QR 로 들어가면 403 | QR 주소가 이 PC 가 아닌 이름이다 | ① 에서 같은 와이파이 주소를 고르거나 `$env:FITSAM_JOIN_HOST` |
+| 교사로 들어가기가 꺼져 있다 | 교사 PC 가 아닌 기기이거나, 교사 PC 에서 LAN 주소로 열었다 | 교사 PC 에서 `http://127.0.0.1:8000/` 으로 연다 |
+| 교사 화면 주소를 직접 열면 첫 화면으로 돌아간다 | 교사 로그인을 안 했다 | 첫 화면에서 [교사로 들어가기] |
+| verify 에서 `test_page_js` · `test_qrcode` 실패 | Node.js 가 없다 | Node.js 설치 뒤 새 터미널 |
+| 서버가 해시 불일치로 뜨지 않는다 (실물) | 펌웨어가 지금 `poses.json` 과 다르다 | 5장 1~3단계 재실행. 건너뛸 수 없다 |
+| 실물인데 손이 안 움직인다 | 기동 로그가 `device adapter: mock` | `.env` 의 `DEVICE_MODE` 오타, 또는 터미널의 `$env:DEVICE_MODE` 가 덮었다 |
+| "다른 사람이 쓰고 있다" (`LOCK_UNAVAILABLE`) | 끝나지 않은 세션이 로봇손을 쥐고 있다 | 60초 기다리거나 ① [수업 끝내기], 또는 `curl.exe -X POST http://127.0.0.1:8000/api/device/reset` |
+| 1:1 처방을 승인했는데 세션이 사라졌다 | 승인 뒤 60초 안에 학습자가 [시작] 을 안 눌렀다 | 학습자가 화면 앞에 있을 때 승인 |
+| 수업 중 1:1 승인이 거부된다 (`CLASS_ALREADY_OPEN`) | 의도된 동작 | 수업을 끝낸 뒤 1:1 처방 |
+| 기록이 엉뚱한 파일에 쌓였다 | 같은 터미널에 `$env:FITSAM_DB_PATH` 가 남았다 | 2-5. 기동 로그의 `database:` 줄 확인 |
 
-버튼·끌어 놓기 방식의 글자 단추는 문항과 무관하게 **표현 가능한 글자 전부**다.
-[한 글자 지우기] · [모두 지우기] 가 있다.
+**남은 python 정리.** `.venv` 의 python 은 실제 인터프리터를 하나 더 띄우므로 서버 하나가 두 줄로 보인다.
 
-**요약** — 세션이 끝나면 **판별 / 단어 표가 따로** 나온다. 합친 수치는 없다. 한 번 틀려 다시
-본 문항은 두 번 답한 것으로 센다. 순서 오류율(글자는 맞고 순서만 바뀐 비율), 평균 응답(손이
-멈춘 뒤 답할 때까지)이 있다. [처음으로] 로 돌아간다.
+```powershell
+Get-CimInstance Win32_Process -Filter "name='python.exe'" | Select-Object ProcessId, ParentProcessId, CommandLine
+Stop-Process -Id <ProcessId>
+```
 
-#### 내 진행
-이름을 넣고 [보기].
-- **누적** — 트랙별 답한 횟수와 정확도
-- **지금 난이도** — 다음 세션이 시작할 유지 시간·글자 수·경계. "(처음)" 은 기록이 없다는 뜻
-- **깊이쌍 단계** — 비슷한 손 모양이 굽힘 깊이로만 달라지는 짝이 문항에 나오기 시작하는
-  단계. 최근 판별 문항 정확도가 기준을 넘으면 열린다. **어느 글자인지는 적지 않는다**
-- **세션별 정확도** — 트랙별로 따로
-
-#### 맨 아래 [세션 끝내고 손 놓기]
-**복구 수단이다.** 손이 멈춘 채 풀리지 않거나 "다른 사람이 쓰고 있다" 며 시작이 안 될 때만
-쓴다. 로봇손 락이 실제로 잡혀 있을 때만 보이고, 진행 중인 세션이 `aborted` 로 끝나므로
-**8초 안에 두 번**("정말 끝냅니다 — 한 번 더") 눌러야 실행된다. [멈추기]는 손만 멈추고 세션을
-살려 두는 비상 정지라 둘은 다르다.
-
-### 교사 모드
-
-학습자 모드 오른쪽 끝 [교사 모드] 또는 <http://127.0.0.1:8000/station.html?mode=teacher>.
-**세션 중에는 잠긴다** ("세션 중에는 잠깁니다"). 돌아갈 때는 [학습자 모드로]. 핏샘 v2 에서는 첫 화면의
-교사 로그인이 먼저다 (DECISIONS §68).
-
-#### 로봇손 상태 카드 (1. 수업 준비)
-손이 안 움직이면 여기부터 본다. 세 행(이름 · 값):
-- **연결** — "실제 로봇손" 또는 "모의 장치 (하드웨어 없음)"
-- **펌웨어 설정** — "일치"(초록) / "불일치"(붉은) / "대조 없음 — 모의 장치에는 펌웨어가 없습니다" /
-  "확인 전"(붉은). 불일치면 "전기팀에 펌웨어 재업로드를 요청하세요" 가 크게 뜬다
-- **사용 중 세션** — "없음 — 지금 로봇손을 쓰는 사람 없음" 또는 "세션 N 이 로봇손을 쓰는 중"
-
-**[기술 정보 — 전기팀·개발자용]** 을 펼치면 원래 값(`mode`, 캘리브레이션 해시,
-`calibration_hash_state`, `lock_holder`)이 나온다. 해시는 전기팀과 `CAL_HASH` 를 맞춰 볼 때 쓴다.
-이 카드는 교사 모드 진입·로그 연결·승인/거부/손 놓기·수업 열기/끝내기 때만 다시 읽는다.
-
-#### 계획 만들기 · 승인
-1. **학습자 이름**(학습자 화면과 같은 이름이어야 그 기록으로 계획한다), **요청**(평소 말로,
-   예: "V와 W가 계속 헷갈린다고 한다…"), **판별 / 단어 문항 수**를 넣는다.
-2. **[계획 생성]** — 모델을 부르면 20초 안팎. 모델을 쓸 수 없거나 검증에 두 번 실패하면
-   **규칙 폴백**으로 만든다. **이 단계는 세션도 락도 만들지 않는다.**
-3. 화면에 **만든 계획**(계획 번호 · 만든 방법 · 모델에 물은 횟수 · 예상 시간), 근거, 문항 표,
-   **검증 결과**(한국어 문장 + 아래 작은 줄에 검사 이름·원문)가 나온다.
-4. **[승인 — 세션 시작]** — 여기서 처음으로 세션이 생기고 로봇손을 잡는다. **수업이 열려 있으면 이 버튼 대신
-   [승인 · 이 세트로 수업하기] 만 보이고**, 서버도 1:1 승인을 `CLASS_ALREADY_OPEN` 으로 거부한다(DECISIONS §73).
-   [부스 체험 3문항] 은 판별 3 · 단어 0 규칙 계획을 바로 만든다(§75). **학습자가 화면
-   앞에 있을 때 누른다.** 학습자가 60초 안에 [시작] 을 누르지 않으면 락이 만료되어 세션이
-   사라진다 — 고치지 않기로 한 설계다 ([§50.5](DECISIONS.md)).
-   **[거부]** — 계획을 버린다. 세션은 만들어지지 않는다.
-5. 승인이 막히면 할 일이 첫 줄, 거부 코드와 서버 원문이 아래 작은 줄에 나온다. 락이 물린
-   경우에만 [세션 끝내고 손 놓기] 가 함께 나온다.
-
-#### 계획 표의 각 열
-
-| 열 | 뜻 |
-|---|---|
-| # | 문항 순서 |
-| 트랙 | 판별 / 단어 |
-| 글자 | 손이 보여 줄 글자열 |
-| 유지 | 손이 한 글자를 보여 주는 시간 ("글자당 3.0초") |
-| 경계 | **또박또박** = 글자 사이에 중립 자세, **연결** = 곧바로 이어짐 |
-
-#### 혼동 행렬
-모든 학습자의 기록을 합쳐, 로봇손이 보여 준 글자를 무엇으로 읽었는지 센 격자.
-- **세로**(왼쪽) = 보여 준 글자, **가로**(위) = 학습자가 고른 답, 숫자 = 횟수
-- **대각선**(하늘색) = 맞힌 횟수. **대각선 밖**(노란 칸) = 다른 글자로 읽은 횟수 —
-  "V 를 W 로" 와 "W 를 V 로" 는 다른 칸이다
-- **주황 테두리** = 설정의 혼동쌍 목록에 있는 칸. 한 번도 안 틀렸으면 0
-- 글자 수가 다르거나 순서만 바뀐 답은 칸에 넣지 않고 격자 아래에 문항 수만 적는다
-- **[판별] · [단어]** 로 트랙을 고른다. 합친 화면은 없다. 저절로 갱신되지 않으니 훈련 뒤
-  **[새로고침]**
-
-#### MCP 호출 로그 (실시간)
-Claude Desktop 과 에이전트가 스테이션의 도구를 부를 때마다 한 줄씩, 최신이 위로 쌓인다.
-줄 종류는 **도구 호출 / 호출 결과 / 계획·승인 / 차단**(붉은 줄, 거부 코드와 사유). 보기만
-하는 패널이고 여기서 실행되는 것은 없다. 제목 옆 점과 문구가 실시간 연결 상태다. 예시는
-[4장 (라)](#라-실제-사용-예시).
-
-#### 모의 손 화면 (새 창)
-**1. 수업 준비** 의 로봇손 상태 카드 안 **[모의 손 화면 열기 (실물이 없을 때)]** 가 `mockhand.html` 을 따로 연다. 손가락별 flex 값과 자세를
-그린다. 실물 손이 없을 때(Mock, 발표 폴백) 쓴다. 팝업이 막히면 주소창에
-<http://127.0.0.1:8000/mockhand.html>. 교사 모드는 세션 중 잠기므로 **세션 전에** 띄워 둔다.
-알려진 결함: 주먹 자세에서 손가락이 겹쳐 그려진다 (시각화만의 문제).
+`uvicorn` 과 `tools\pilot.py` 가 포트를 쥐는 프로세스다. `mcp_server.server` 는 Claude Desktop 이 띄운 것이다.
 
 ---
 
@@ -650,148 +578,214 @@ end_session →               세션 1 요약
 
 ---
 
-## 5. 하드웨어 연결
+## 5. 실물 로봇손 연결
 
-> **`serial` 은 전기팀이 있을 때만 돌린다.** 헤더 생성과 펌웨어 업로드도 승인 항목이다
-> ([CLAUDE.md](CLAUDE.md)).
+> **실물(`serial`)은 전기팀이 있을 때만 돌린다.** 헤더 생성과 펌웨어 업로드도 사람 승인 항목이다
+> ([CLAUDE.md](CLAUDE.md)). 전체 확인 목록은 [`docs/리허설_체크리스트.md`](docs/리허설_체크리스트.md) 2부.
 
-| | `DEVICE_MODE=mock` | `DEVICE_MODE=serial` |
+| | 모의 손 (`DEVICE_MODE=mock`) | 실물 (`DEVICE_MODE=serial`) |
 |---|---|---|
 | 손 | 없음. 시간만 실제로 흐르고 `mockhand.html` 로 그린다 | UNO R4 WiFi 에 물린 실물 |
-| 펌웨어 해시 대조 | 없음 ("대조 없음") | 연결 직후 필수 |
-| 필요한 것 | 없음 | `SERIAL_PORT`(예: `COM3`), 속도 **115200** |
+| 펌웨어 해시 대조 | 없음 | 연결 직후 필수 |
+| 필요한 것 | 없음 | `SERIAL_PORT`(예: `COM3`), 속도 115200 |
 
 순서는 **헤더 → 업로드 → 서버**다.
 
 ```powershell
-# 1) poses.json 에서 펌웨어 헤더 firmware/hand_controller/calibration.h 를 만든다
+# 1) poses.json 에서 펌웨어 헤더 firmware\hand_controller\calibration.h 를 만든다
 .\.venv\Scripts\python.exe tools\gen_calibration.py
 # 2) 헤더가 poses.json 과 맞는지 확인 (보드와 통신하지 않는다)
 .\.venv\Scripts\python.exe tools\gen_calibration.py --check
 ```
 
-`gen_calibration.py` 가 만드는 `calibration.h` 에는 손가락별 각도 표·핀·중립/안전 자세와,
-그것들의 SHA-256 앞자리인 **`CAL_HASH`** 가 들어간다. 생성 산출물이라 손으로 고치지 않고
-커밋하지 않는다(`.gitignore`).
+3. Arduino IDE 로 `firmware\hand_controller\hand_controller.ino` 를 열고, 보드 **Arduino UNO R4 WiFi**,
+   포트(예: COM3)를 골라 업로드한다. **업로드 뒤 시리얼 모니터를 닫는다** — 열려 있으면 서버가 포트를 못 연다.
+4. `.env` 를 `DEVICE_MODE=serial`, `SERIAL_PORT=COM3` 으로 두고 2장 명령으로 띄운다. 기동 로그가
+   `device adapter: serial on COM3 @ 115200 baud` 여야 한다.
 
-3) Arduino IDE 로 `firmware/hand_controller/hand_controller.ino` 를 열고, 보드
-**Arduino UNO R4 WiFi**, 포트(예: COM3)를 골라 업로드한다. **업로드 뒤 시리얼 모니터를 닫는다**
-— 열려 있으면 서버가 포트를 못 연다.
+`calibration.h` 에는 손가락별 각도 표·핀·중립/안전 자세와 그 해시(`CAL_HASH`)가 들어간다. 생성물이라
+손으로 고치지 않고 커밋하지 않는다. 서버는 연결 직후 펌웨어의 `CAL_HASH` 를 받아 `poses.json` 으로
+계산한 값과 대조하고, **다르면 연결을 거부하고 뜨지 않는다. 건너뛰는 방법은 없다** — 손이 의도와 다른
+자세를 조용히 만드는 것을 막는 장치다. 다르면 1~3단계를 다시 한다.
 
-4) `.env` 를 `DEVICE_MODE=serial`, `SERIAL_PORT=COM3` 으로 두고 2장과 같은 명령으로 띄운다.
-**`--reload` 를 붙이지 않는다** (같은 포트를 두 번 잡다가 죽는다). 기동 로그가
-`device adapter: serial on COM3 @ 115200 baud` 여야 한다.
-
-**해시가 안 맞으면 연결이 거부되고 서버가 뜨지 않는다. 건너뛰는 방법은 없다.** 서버는 연결
-직후 펌웨어에 `H` 를 보내 `CAL_HASH` 를 받고 자기가 `poses.json` 으로 계산한 값과 대조한다.
-다르면 `poses.json` 을 고치고 재업로드를 잊은 것이다 — 1~3단계를 다시 한다. 손이 의도와 다른
-자세를 조용히 만드는 것을 막는 장치라 우회 옵션을 두지 않았다.
-
-프로토콜(`P` 이동 · `N` 중립 · `Z` 비상 정지 · `H` 해시)은 [PRD 6.5·7장](docs/개발_PRD_v2.1.md).
-PRD 에는 보드가 `Arduino Uno` 로 적혀 있지만 실제는 UNO R4 WiFi 다 — 핀은 `poses.json` 에서
-오고 펌웨어는 보드를 모른다.
+통신은 한 줄 명령 `P`(자세) · `N`(중립) · `Z`(비상 정지) · `H`(해시)이고 자세한 것은
+[PRD 6.5·7장](docs/개발_PRD_v2.1.md)에 있다.
 
 ---
 
-## 6. 문제 해결
+## 6. 프로젝트 소개
 
-| 증상 | 원인과 처리 |
-|---|---|
-| 시리얼 포트를 열 수 없다 / 8000 포트가 이미 쓰인다 | **남은 python 프로세스가 물고 있다.** 실제로 4개가 남아 COM 포트를 막은 적이 있다. 아래 명령으로 찾아 정리한다. 아두이노 IDE 시리얼 모니터도 닫는다 |
-| 브라우저에 스테이션 화면 대신 `{"error":{"code":"not_found",...}}` 같은 다른 응답이 온다 | 다른 프로그램(개발 PC 에서는 Docker · WSL)이 `0.0.0.0:8000` / `[::1]:8000` 을 쥐고 있다. `localhost` 는 `::1` 로 풀려 그쪽으로 갈 수 있다. **주소는 `127.0.0.1` 로 쓴다.** 누가 쥐었는지는 `netstat -ano \| findstr :8000` |
-| MCP 커넥터에 spellhand 가 안 보인다 | 4장 (다) "연결이 안 될 때 볼 곳". 대부분 깨진 JSON, `PYTHONPATH` 누락, 상대 경로, 완전 종료 안 함 |
-| 서버가 기동 중 해시 불일치로 죽는다 | 펌웨어가 지금 `poses.json` 과 다르다. 5장 1~3단계 재실행. 건너뛸 수 없다 |
-| 실기인데 손이 안 움직인다 | 기동 로그가 `device adapter: mock` 이다. `DEVICE_MODE` 오타이거나 셸의 `$env:DEVICE_MODE` 가 `.env` 를 덮었다 |
-| 훈련·글자 보기가 시작되지 않는다 ("다른 사람이 쓰고 있다", `LOCK_UNAVAILABLE`) | 끝나지 않은 세션이 락을 쥐고 있다. 락은 마지막 신호 뒤 **60초**에 만료된다. 기다리거나 화면 아래 [세션 끝내고 손 놓기] (두 번), 또는 `curl.exe -X POST http://127.0.0.1:8000/api/device/reset`. 교사 화면 1. 수업 준비의 로봇손 상태 카드 "사용 중 세션" 행으로 누가 쥐었는지 본다 |
-| 승인했는데 세션이 사라졌다 | 승인 뒤 60초 안에 학습자가 [시작] 을 누르지 않았다. 설계대로다. 계획을 다시 만들어 학습자가 화면 앞에 있을 때 승인한다 |
-| 교사 화면에 영어 코드(`LOCK_UNAVAILABLE` 등)와 원문이 작은 글씨로 뜬다 | **일부러 남긴 것이다.** 첫 줄의 한국어 문장이 할 일이고, 아래 줄은 교사가 옮겨 적어 개발자에게 전하라고 남긴 원문이다. 학습자 화면에는 영어·코드가 나오지 않는다 |
+### 6-1. 왜 만들었나
 
-**남은 python 프로세스 찾기와 정리.** `.venv` 의 `python.exe` 는 실제 인터프리터를 자식으로
-띄우므로 **서버 하나가 두 줄로 보인다.** 둘 다 정리한다.
+- 지문자는 사람 이름, 지명, 전문 용어처럼 합의된 수어가 없는 단어에 쓰여 대화에서 정보가 가장 많이
+  담긴 부분을 맡는다.
+- 손 모양은 금방 외우지만 **남이 만든 지문자를 읽는 능력**은 가장 늦게 숙달된다. 읽기를 연습하려면
+  누군가 앞에서 만들어 줘야 하고, 책·영상·3D 아바타는 각도가 고정된 화면 속 손이다.
+- 교실에서는 문제가 하나 더 있다. 교사 한 명이 학생 수십 명 중 **누가 V 와 W 를, 누가 E 와 S 를
+  헷갈리는지** 수업 중에 알 수 없고, 손으로 직접 보여 주면 매번 속도와 모양이 달라 같은 조건으로 잴 수 없다.
 
-```powershell
-Get-CimInstance Win32_Process -Filter "name='python.exe'" |
-  Select-Object ProcessId, ParentProcessId, CommandLine
+### 6-2. 구성
 
-Stop-Process -Id <ProcessId>
+```
+[교사 PC + 로봇손]   교탁 위, 반 전체가 보는 자리. 교사 PC 가 수업 서버
+        │  같은 와이파이 (인터넷 불필요)
+[학생 기기 × N]      각자 휴대폰·태블릿, QR 로 접속. 브라우저만 있으면 된다
 ```
 
-`uvicorn` 과 `tools\pilot.py` 가 포트를 쥐는 프로세스다. `mcp_server.server` 는 Claude Desktop
-이 띄운 것이고 시리얼 포트를 열지 않는다.
+<p align="center">
+  <img src="docs/images/hand.jpg" alt="로봇손 실물" height="260">
+  &nbsp;
+  <img src="docs/images/hand_inside.jpg" alt="로봇손 내부 서보 5개" height="180">
+  &nbsp;
+  <img src="docs/images/hardware.jpg" alt="하드웨어 구성" height="180">
+</p>
+<p align="center"><sub>로봇손 실물 · 손목 안 서보 5개 · 하드웨어 구성 (하드웨어는 전기공학 팀원 제작)</sub></p>
+
+| 부분 | 내용 |
+|---|---|
+| 로봇손 | 3D 프린팅 텐던(낚싯줄) 손, 서보 MG996R × 5, Arduino UNO R4 WiFi (Renesas RA4M1), 3S Li-Po + Buck |
+| 서버 | Python 3.12, FastAPI(REST + WebSocket), SQLite, 시리얼 115200 baud |
+| 화면 | HTML + JS (빌드 도구 없음). 글꼴·QR 모두 저장소 안 파일이라 인터넷 없이 돈다 |
+| AI | Anthropic API 로 문제 세트 계획(선택). MCP 서버로 Claude Desktop 연결(4장) |
+| 글자 | 11자 B D E F I L O S V W Y (손가락마다 굽힘 축 하나라 표현 가능한 글자), 혼동쌍 15개, 단어 32개 |
+
+### 6-3. 수업 흐름 (50분)
+
+| 시간 | 단계 | 교사 화면 | 학생 화면 |
+|---|---|---|---|
+| 0~5분 | 접속 | ① 수업 준비: 반 이름, QR, 들어온 학생 | QR → 학번·이름 → 대기실 |
+| 5~10분 | 도입 | ② 글자 시범: 헷갈리는 짝을 번갈아 (기록 없음) | 시범 글자가 크게 |
+| 10~35분 | 문제 | ③ 문제 세트 승인 → ④ 수업 진행 (자동) | 손을 보세요 → 답하기 → 정답 공개 |
+| 35~45분 | 두 번째 세트 | 짧은 세트 또는 오답 많은 문항 다시 | 같음 |
+| 45~50분 | 정리 | ⑤ 결과: 반 약점 쌍, 학생별 진단 | 수업 끝 → 내 기록 |
+
+자동 진행: 로봇손이 보여 줌 → 학생 답 받기 → 모두 내거나 15초 → 정답 공개 → 3초 뒤 다음 문항.
+교사는 [자동 멈추기]로 언제든 직접 조작한다(천천히 한 번 더, 두 글자 비교 시범, 손 멈추기).
+
+### 6-4. 화면
+
+<sub>아래는 모의 손 모드에서 예시 학생으로 찍은 화면이다. 이름과 수치는 예시다.</sub>
+
+**첫 화면 — 역할 선택**
+
+<p align="center"><img src="docs/images/first.png" alt="첫 화면" width="720"></p>
+
+**교사 화면 (교사 PC)**
+
+| ① 수업 준비 — QR, 들어온 학생 | ② 글자 시범 |
+|---|---|
+| <img src="docs/images/t_setup.png" alt="수업 준비" width="420"> | <img src="docs/images/t_demo.png" alt="글자 시범" width="420"> |
+| **③ 문제 세트 — AI·규칙 계획, 검증, 교사 승인** | **④ 수업 진행 — 실시간 응답** |
+| <img src="docs/images/t_plan.png" alt="문제 세트" width="420"> | <img src="docs/images/t_live.png" alt="수업 진행" width="420"> |
+
+**⑤ 결과 — 혼동 행렬, 학생별 강점·약점, 다음 수업 준비**
+
+<p align="center"><img src="docs/images/t_result.png" alt="결과" width="720"></p>
+
+**학생 화면 (휴대폰)**
+
+| 대기실 | 글자 시범 | 손을 보세요 | 답하기 |
+|---|---|---|---|
+| <img src="docs/images/s_lobby.png" width="180"> | <img src="docs/images/s_demo.png" width="180"> | <img src="docs/images/s_watch.png" width="180"> | <img src="docs/images/s_answer.png" width="180"> |
+| **정답 공개** | **수업 끝** | **내 기록** | |
+| <img src="docs/images/s_reveal.png" width="180"> | <img src="docs/images/s_done.png" width="180"> | <img src="docs/images/s_me.png" width="180"> | |
+
+- 로봇손이 움직이는 동안 학생 화면은 어두워지고 글자가 나오지 않는다. 읽기는 **실물 손으로만** 한다.
+- 문항 중(손을 보세요 · 답하기)에는 정답과 헷갈리는 짝 힌트가 없다. 짝 힌트는 시범 · 정답 공개 · 내 기록에만.
+- 디자인 원본은 [`docs/design/FITSAM_최종_화면시안.pdf`](docs/design/FITSAM_최종_화면시안.pdf) (14장).
+
+### 6-5. 반도체(MCU) 관점 — AI 는 각도를 모르고, MCU 는 글자를 모른다
+
+- AI 가 다루는 값은 **글자 이름과 유지 시간(0.8~3초)뿐**이다. 출력 형식에 각도 칸 자체가 없다.
+- 모든 구동은 서버 안전 게이트 7단계를 지난다: 세션 락 → 글자 존재 → 커리큘럼 → flex 제한 → 각도 제한 →
+  속도 제한 → 장치 대기.
+- MCU(Arduino UNO R4 WiFi)가 각도를 **한 번 더** 제한하고, 20ms 주기 비차단 상태 기계로 다섯 손가락을
+  동시에 도착시킨다. 펌웨어는 글자를 모르고 숫자 다섯 개만 받는다.
+- 하드웨어 값은 `config/poses.json` 한 파일에만 있다. 펌웨어 헤더를 이 파일에서 만들고, 연결할 때 해시로
+  대조해 다르면 연결을 거부한다.
+- 비상 정지: 900ms 이동 중 405ms 지점에서 정지 명령에 3.3ms 만에 응답했다 (CURI 실측).
+- 핏샘에서 더한 것: 학생 기기가 수십 대 붙어도 **로봇손 구동 권한은 교사 PC 의 교사 화면에만** 있다.
+
+### 6-6. CURI(v1)와 달라진 점
+
+| 항목 | CURI (DU-SEMI STAR) | 핏샘 (SIF 2027) |
+|---|---|---|
+| 주인공 | 학습자 한 명 | 교사와 반 전체 |
+| 수업 방식 | 1:1 개인 훈련, PC 한 대를 번갈아 | 교사 1 + 로봇손 1 + 학생 N 동시 수업, 각자 기기 |
+| 문제 | 학습자 한 명에 맞춘 적응형 | 반 공통 세트, 결과는 학생별 |
+| 진단 | 전체 혼동 행렬 | 학생별 혼동 행렬, 강점·약점, 다음 수업 준비 |
+| 권한 | 로컬 전용, 인증 없음 | 교사 PC 교사 화면만 구동, 학생 기기 요청은 차단·기록 |
+| 1:1 훈련 | 주 기능 | "개별 처방 (1:1)" 탭으로 그대로 |
+
+하드웨어, 안전 게이트, AI 계획 → 검증 10항목 → 교사 승인, MCP 서버는 CURI 것을 그대로 쓴다.
+
+### 6-7. 한계
+
+| 한계 | 다음 단계 |
+|---|---|
+| 로봇손으로 연습한 것이 사람 지문자 읽기로 이어지는지 사람 대상 검증이 아직 없다 | 제3자 판별 파일럿(`tools/pilot.py`) → 실데이터 → 대조군 |
+| 손가락당 굽힘 축 하나라 11자만 표현한다 | 엄지 대향 · 벌림 · 손목 축으로 15 → 22자 |
+| 사람(글자당 0.2~0.3초)보다 느리다 | 고속 서보 |
+| 로봇손 1대라 수업 중 학생마다 난이도를 따로 못 바꾼다 | 수업 뒤 1:1 처방 |
+| 교사 비밀번호는 임시 인증이다 | 학교 계정 인증 |
+| 무응답 수는 수업 중에만 센다 (서버를 끄면 사라진다) | 기록 구조 확장 |
+
+### 6-8. 팀
+
+| 이름 | 전공 | 맡은 일 |
+|---|---|---|
+| 김연섭 | 전기공학 | 로봇손 설계·제작, 전원 회로, 자세·타이밍 실측 |
+| 김동언 | 전기공학 | 하드웨어 조립, 텐던 조정, 실물 연동 테스트 |
+| 최강우 | 컴퓨터소프트웨어 | 소프트웨어·AI 전체 (펌웨어, 서버, 화면, MCP, AI 계획, 안전 구조) |
 
 ---
 
 ## 7. 하면 안 되는 것
 
-- **`config/poses.json` 의 값을 바꾸지 않는다.** 전기팀 측정값이다. 바꾸려면 전기팀 확인 →
-  헤더 재생성 → 재업로드까지 함께 간다.
-- **코드에 각도·flex 리터럴을 쓰지 않는다.** 하드웨어 값은 `poses.json` 에만 있다.
-  `scripts/verify.ps1` 이 `server/` 를 검사한다.
-- **`station.db` 를 직접 열어 고치거나 지우지 않는다.** 마이그레이션 스크립트로만.
-- **`tools/pilot_key_*.txt` 를 커밋하지 않는다.** 제3자 판별 파일럿의 정답지다. 참가자가 보면
-  파일럿이 무효가 된다 (`.gitignore` 에 있다).
-- **`.env` 를 커밋하지 않는다.** API 키가 들어 있다.
+- **`config/poses.json` 값을 바꾸지 않는다.** 전기팀 측정값이다. 바꾸려면 전기팀 확인 → 헤더 재생성 → 재업로드까지 함께 간다.
+- **코드에 각도·flex 숫자를 쓰지 않는다.** 하드웨어 값은 `poses.json` 에만 있다 (`verify.ps1` 이 검사).
+- **`station.db` 를 직접 열어 고치거나 지우지 않는다.** 바꿀 때는 `tools/migrate_db.py` 로만.
+- **`.env` 와 `tools/pilot_key_*.txt` 를 커밋하지 않는다.** API 키와 파일럿 정답지다.
 - `firmware/hand_controller/calibration.h` 를 손으로 고치지 않는다. `gen_calibration.py` 로만.
+- `requirements.txt` 를 다른 인코딩으로 다시 저장하지 않는다.
 
 ---
 
-## 8. 프로젝트 구조
+## 8. 프로젝트 구조와 문서
 
 ```
-config/poses.json        11자 자세·캘리브레이션·핀·타이밍·혼동쌍 — 하드웨어 값의 유일한 출처
-config/words.json        단어 트랙 목록 (지원 글자로 자동 필터)
-server/                  스테이션 서버 (FastAPI)
-  routes/                REST + WebSocket, 정적 파일
-  device/                DeviceAdapter · Mock · Serial (해시 핸드셰이크)
-  safety.py              안전 게이트 ①~⑦, 세션 락
-  session.py study.py    훈련 세션 / 글자(공부) 세션. drive_item · drive_demo = 채점 없는 구동(수업용)
-  classroom.py           (v2) 1:N 수업 — 교사 세션 + 학생 기록 세션, 자동 진행
-  auth.py                (v2) 교사 = 교사 PC(루프백) + 브라우저면 쿠키, Origin · Host 검사, /api 기본 거부
-  agent.py               LLM 계획 생성, 검증 10항목, HITL, 규칙 폴백
-  calibration.py         flex ↔ 각도, 이중 clamp, CAL_HASH
-  items.py judge.py stats.py db.py env.py config.py
-mcp_server/server.py     MCP 서버 (stdio). 스테이션 REST 의 얇은 클라이언트
-web/index.html           (v2) 첫 화면 — 역할 선택
-web/join.html            (v2) 학생 화면 — 참여 · 대기 · 시범 · 손을 보세요 · 답하기 · 공개 · 끝 · 내 기록
-web/station.html         학습자·교사 두 모드 한 화면 (교사 모드 = 핏샘 교사 탭 ①~⑤)
-web/mockhand.html        모의 손 시각화 (새 창)
-web/vendor/qrcode.js     (v2) 오프라인 QR 부호기 (직접 작성)
-firmware/hand_controller/ 아두이노 펌웨어 (calibration.h 는 생성물)
-tools/gen_calibration.py poses.json → calibration.h, --check
-tools/pilot.py           제3자 판별 파일럿 (임시 도구, 세션·DB 를 거치지 않음)
-tools/migrate_db.py      옛 DB 의 sessions.learner_id 를 NULL 허용으로 (--check / --apply)
-scripts/verify.ps1       완료 판정
-scripts/run_class.ps1    (v2) 수업용 실행 — --host 0.0.0.0, 학생 접속 주소 · 방화벽 안내
-tests/                   pytest
-docs/                    현재_상태.md(인수인계), 기획서 v3, 개발 PRD v2.1(기준)·v2(구본), 하드웨어 측정 요청서, UI 점검 기록
-DECISIONS.md             설계 결정 기록 §1~§75 (§65~ 는 핏샘 v2) (맨 위에 색인) — 무엇을 왜 그렇게 정했는가. 문서와 코드가 어긋나 보이면 여기를 먼저 본다
-CLAUDE.md                작업 규칙과 현재 상태
+config/poses.json         11자 자세·캘리브레이션·핀·타이밍·혼동쌍 — 하드웨어 값의 유일한 출처
+config/words.json         단어 목록
+server/                   수업 서버 (FastAPI)
+  routes/                 REST + WebSocket, 화면 파일
+  classroom.py            1:N 수업 — 교사 세션 + 학생 기록, 자동 진행
+  auth.py                 교사 판정 (교사 PC + 쿠키, Origin · Host 검사)
+  session.py study.py     1:1 훈련 / 글자 시범, 채점 없는 구동
+  safety.py               안전 게이트 ①~⑦, 세션 락
+  agent.py                AI 계획, 검증 10항목, 규칙 대체
+  calibration.py          flex ↔ 각도, 이중 제한, CAL_HASH
+  device/                 모의 손 · 실물(시리얼, 해시 대조)
+mcp_server/server.py      MCP 서버 (Claude Desktop 연결)
+web/index.html            첫 화면 — 역할 선택
+web/join.html             학생 화면 (휴대폰)
+web/station.html          교사 화면 (① ~ ⑤, 개별 처방, 운영 안내) + CURI 1:1 학습자 화면
+web/mockhand.html         모의 손 (새 창)
+web/vendor/qrcode.js      오프라인 QR
+firmware/hand_controller/ 아두이노 펌웨어
+tools/                    gen_calibration.py · pilot.py · migrate_db.py
+scripts/                  run_class.ps1 (수업 실행) · verify.ps1 (완료 검사)
+tests/                    pytest
+docs/                     명세서, 디자인 시안, 리허설 체크리스트, 기획서, PRD
+docs/images/              README 사진·화면
 ```
 
----
+| 문서 | 내용 |
+|---|---|
+| [`docs/핏샘_v2_명세서.md`](docs/핏샘_v2_명세서.md) | 화면 · 동작 · 데이터 · API 명세 |
+| [`docs/리허설_체크리스트.md`](docs/리허설_체크리스트.md) | 휴대폰 리허설, 실물 로봇손 확인 목록 |
+| [`docs/REVIEW_QUEUE.md`](docs/REVIEW_QUEUE.md) | 사람이 결정하거나 확인할 것 |
+| [`DECISIONS.md`](DECISIONS.md) | 설계 결정 §1~ (§65~ 는 핏샘 v2). 문서와 코드가 어긋나 보이면 여기를 먼저 본다 |
+| [`CLAUDE.md`](CLAUDE.md) | 개발 규칙(승인 필요 항목)과 현재 상태 |
+| [`docs/지문자_학습_로봇손_기획서_v3.md`](docs/지문자_학습_로봇손_기획서_v3.md) · [`docs/개발_PRD_v2.1.md`](docs/개발_PRD_v2.1.md) | CURI 기획서 · 개발 PRD |
 
-## 9. 개발
-
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts\verify.ps1
-```
-
-`verify.ps1` 은 세 가지를 하고 하나라도 실패하면 완료가 아니다.
-**verify 에는 Node.js(`node`)가 필요하다** — 페이지 스크립트 구문 검사(`tests/test_page_js.py`)와 QR 부호기 검사
-(`tests/test_qrcode.py`)가 `node` 를 부르고, 없으면 건너뛰지 않고 실패한다.
-
-1. **`pytest` 전체** — clamp · 세션 락 · 캘리브레이션 해시 테스트는 최소 방어선이라 약화시키지 않는다
-2. **각도 리터럴 검사** — `server/` 의 `.py` 에 서보 각도로 보이는 숫자가 있으면 실패 (R1)
-3. **캘리브레이션 해시** — `gen_calibration.py --check`. `calibration.h` 가 `poses.json` 과 맞는지.
-   갓 복제한 저장소에는 헤더가 없어 `skip: ... has not been generated yet` 으로 나오고 통과한다
-
-테스트만 돌릴 때: `.\.venv\Scripts\python.exe -m pytest -q`.
-API 를 실제로 부르는 테스트는 기본으로 건너뛴다. 한 번 돌려 보려면:
-
-```powershell
-$env:SPELLHAND_LIVE_LLM="1"
-.\.venv\Scripts\python.exe -m pytest tests/test_agent.py -k live -s
-```
-
-남은 일(제3자 판별 파일럿, 실데이터 수집, 시연 리허설)과 알려진 한계는
-[CLAUDE.md](CLAUDE.md) "현재 상태" 와 [기획서](docs/지문자_학습_로봇손_기획서_v3.md)에 있다.
+CURI 1:1 화면(학습자 모드 홈·글자·훈련·내 진행)의 자세한 설명은 이 README 의 이전 판(커밋 `95074f6`)에 있다.
