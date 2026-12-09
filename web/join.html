@@ -257,7 +257,7 @@
   </section>
   <section class="card lastRow">
     <div class="grow">
-      <div class="label">지난 수업 판별</div>
+      <div class="label" id="lobbyLastLabel">지난 수업 판별</div>
       <div><span class="big" id="lobbyLast">—</span> <span class="title" style="font-size: 13px">오늘은 몇 %?</span></div>
     </div>
     <button class="linkBtn" type="button" data-go="me" disabled>내 기록</button>
@@ -618,6 +618,16 @@ function renderLobby(view) {
   for (const button of el("modes").querySelectorAll("button")) {
     button.disabled = view.input_mode_fixed;
     button.setAttribute("aria-pressed", String(button.dataset.mode === view.input_mode));
+  }
+  // 같은 수업의 다음 세트를 기다릴 때는 방금 끝난 세트의 판별 정답률 (§87)
+  // 이번 세트에 답한 것이 없으면(세트 사이에 처음 들어온 학생) 예전대로 "지난 수업 판별" · "첫 수업이에요"
+  const between = view.phase === "set_done" && view.summary && view.summary.by_track.discrimination.answered > 0;
+  el("lobbyLastLabel").textContent = between ? "방금 세트 판별" : "지난 수업 판별";
+  if (between) {
+    const set = view.summary.by_track.discrimination;
+    el("lobbyLast").textContent = set.answered ? percent(set.correct / set.answered) : "—";
+    el("lobbyLast").classList.remove("firstClass");
+    return;
   }
   const disc = view.progress && view.progress.by_track.discrimination;
   const sessions = disc ? disc.sessions : [];

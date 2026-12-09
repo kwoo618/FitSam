@@ -1713,7 +1713,7 @@
           <div class="joinRow">
             <div>
               <div class="qrBox" id="qrBox" role="img" aria-label="학생 접속 QR 코드"><span id="qrEmpty">수업을 열면 QR이 나옵니다</span><canvas id="qrCanvas" hidden></canvas></div>
-              <p class="address" id="joinAddress"></p>
+              <p class="address" id="joinAddress" hidden></p>
               <!-- 주소는 하나만 보인다 — 나머지(가상 어댑터 등)는 접어 둔다 -->
               <details class="explain" id="joinMore" hidden>
                 <summary>다른 주소</summary>
@@ -4568,7 +4568,7 @@ function startTeacher() {
     return;
   }
   ui.teacherStarted = true;
-  el("joinAddress").textContent = `${location.host}/join`;
+  el("joinAddress").hidden = true;  // 수업이 열리면 renderQr 가 학생 접속 주소로 채운다 (§88)
   renderDemoKeys();
   loadClass();
   openLogSocket();
@@ -4790,10 +4790,16 @@ function renderQr(url) {
   if (!url) {
     canvas.hidden = true;
     el("qrEmpty").hidden = false;
+    // 수업은 열렸는데 학생이 쓸 주소가 없으면(같은 망 어댑터 없음) 그렇게 말한다
+    el("qrEmpty").textContent = room.id
+      ? "학생 기기가 쓸 주소를 찾지 못했습니다. 교사 PC 가 학생과 같은 와이파이에 연결됐는지 보세요."
+      : "수업을 열면 QR이 나옵니다";
   }
   room.joinUrl = url || "";
   try { if (url) localStorage.setItem(JOIN_URL_KEY, url); } catch (error) { /* TV 는 첫 주소를 쓴다 */ }
-  el("joinAddress").textContent = url ? url.replace(/^http:\/\//, "") : `${location.host}/join`;
+  // 수업이 없으면 주소를 숨긴다 — 교사 PC 주소(127.0.0.1)는 학생이 쓸 수 없다 (§88)
+  el("joinAddress").hidden = !url;
+  el("joinAddress").textContent = url ? url.replace(/^http:\/\//, "") : "";
 }
 
 function renderRoster(students) {

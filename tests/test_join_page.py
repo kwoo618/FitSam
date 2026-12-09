@@ -295,3 +295,23 @@ def test_the_navy_card_turns_into_the_set_or_class_summary(client):
     end = end[:end.index("\n}\n")]
     assert "room.live = ended;" in end and end.index("detachClass();") < end.index("room.live = ended;")
 
+
+
+def test_the_lobby_between_sets_shows_the_set_just_finished(client):
+    """같은 수업의 다음 세트를 기다리는 대기실은 "지난 수업 판별" 대신 "방금 세트 판별" (§87)."""
+    join = _page(client, "/join.html")
+    lobby = join[join.index("function renderLobby("):]
+    lobby = lobby[:lobby.index("\n}\n")]
+    assert '"방금 세트 판별"' in lobby and '"지난 수업 판별"' in lobby
+    assert 'view.phase === "set_done" && view.summary && view.summary.by_track.discrimination.answered > 0' in lobby
+
+
+def test_setup_hides_the_join_address_when_no_class_is_open(client):
+    """수업이 닫힌 뒤 ① 접속 주소에 교사 PC 주소(127.0.0.1)가 남지 않는다 — 수업이 없으면 숨긴다 (§88)."""
+    station = _page(client, "/station.html")
+    qr = station[station.index("function renderQr("):]
+    qr = qr[:qr.index("\n}\n")]
+    assert 'el("joinAddress").hidden = !url;' in qr
+    # 처음 열 때도 교사 PC 주소로 채우지 않는다
+    assert "${location.host}/join" not in station
+    assert '<p class="address" id="joinAddress" hidden></p>' in station
