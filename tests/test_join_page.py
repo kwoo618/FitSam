@@ -204,3 +204,14 @@ def test_the_tv_page_has_no_answer_slot_and_reuses_the_mock_hand(client):
     station = _page(client, "/station.html")
     assert "TV에는 [TV 화면 열기] 창을 띄우세요" in station
     assert 'id="liveHideBtn"' in station and 'room.hideAnswer ? "● ● ●" : live.item.letters' in station
+
+
+def test_a_set_end_shows_the_summary_then_the_lobby_and_the_teacher_gets_next_steps(client):
+    """세트 끝(§78) — 학생은 요약 → [대기실로], 교사 ④ 는 [다음 세트 만들기] [결과 보기] [수업 끝내기]."""
+    join = _page(client, "/join.html")
+    assert 'return state.chosenScreen === "lobby" ? "lobby" : "done";' in join
+    assert 'data-go="lobby" id="doneLobbyBtn"' in join
+    station = _page(client, "/station.html")
+    for button in ('id="setNextBtn"', 'id="setResultBtn"', 'id="setEndBtn"'):
+        assert button in station
+    assert '["lobby", "set_done"].includes(live.phase)' in station

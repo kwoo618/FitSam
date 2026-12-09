@@ -1563,7 +1563,7 @@ def class_me(request: Request, class_id: int, token: str = Query("")) -> Dict[st
     student = room.student(token)
     # 내 기록(짝 힌트 · 정오 수)은 문항 밖에서만 싣는다. 답 받는 중에 실으면 [천천히 한 번 더]
     # 의 2차 시도 동안 1차 답의 정오와 짝이 보여 정답이 샌다 (§65 · 명세서 9장 6번).
-    if view["phase"] in (Phase.LOBBY, Phase.FINISHED):
+    if view["phase"] in (Phase.LOBBY, Phase.SET_DONE, Phase.FINISHED):
         view["progress"] = learner_progress(request, student.learner_name)
         view["letters"] = _student_letters(station, student.learner_id)
         view["response_ms"] = _student_response_ms(station, student)

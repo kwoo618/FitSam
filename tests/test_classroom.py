@@ -135,7 +135,7 @@ def test_three_students_run_a_whole_class_on_the_mock_hand(station, app, teacher
         seen = 0
         while True:
             live = teacher.get(f"/api/class/{class_id}/live").json()
-            if live["phase"] == Phase.FINISHED:
+            if live["phase"] == Phase.SET_DONE:
                 break
             assert live["phase"] == Phase.ANSWERING, live["phase"]
             seen += 1
@@ -161,11 +161,15 @@ def test_three_students_run_a_whole_class_on_the_mock_hand(station, app, teacher
             scheduler.fire()
 
         assert seen == total
-        # 끝난 뒤 학생 화면은 요약을 받는다
+        # 세트가 끝난 뒤 학생 화면은 요약을 받는다 — 수업은 열린 채, 손은 이 수업이 쥐고 있다 (§78)
         done = a.get(f"/api/class/{class_id}/me", params={"token": ta}).json()
-        assert done["phase"] == Phase.FINISHED
+        assert done["phase"] == Phase.SET_DONE
         disc = done["summary"]["by_track"]["discrimination"]
         assert disc["correct"] == disc["answered"] == 3
+        assert station.lock.holder() is not None
+        # 수업은 교사가 [수업 끝내기] 를 눌러야 닫힌다
+        assert teacher.post(f"/api/class/{class_id}/end").status_code == 200
+        assert a.get(f"/api/class/{class_id}/me", params={"token": ta}).json()["phase"] == Phase.FINISHED
 
     with station.database.session() as db:
         learners = {row.name: row.id for row in db.query(Learner).all()}
@@ -601,7 +605,7 @@ def test_the_response_time_runs_from_the_hand_stopping_to_the_submission(station
             assert revealed["phase"] == Phase.REVEAL and "response_ms" not in revealed
             teacher.post(f"/api/class/{class_id}/next")
         done = a.get(f"/api/class/{class_id}/me", params={"token": ta}).json()
-    assert done["phase"] == Phase.FINISHED
+    assert done["phase"] == Phase.SET_DONE
     with station.database.session() as db:
         stored = {
             row.track: (row.answered_at - row.ready_at).total_seconds() * 1000
@@ -633,6 +637,8 @@ STUDENT_EVENT_KEYS = {
     Phase.ANSWERING: {"roster": {"type", "count"}, "phase": PHASE_KEYS | {"length", "answer_seconds"}},
     Phase.REVEAL: {"roster": {"type", "count"}, "phase": PHASE_KEYS | {"expected"}, "demo": PAIR_DEMO_KEYS},
     Phase.PAUSED: {"roster": {"type", "count"}, "phase": PHASE_KEYS, "demo": DEMO_KEYS},
+    # 세트 끝 — 다음 세트 전이라 시범이 된다 (§78)
+    Phase.SET_DONE: {"roster": {"type", "count"}, "phase": PHASE_KEYS, "demo": DEMO_KEYS},
     Phase.FINISHED: {"roster": {"type", "count"}, "phase": PHASE_KEYS},
 }
 PAIR_ENTRY_KEYS = {"letter", "hint"}
@@ -725,7 +731,7 @@ def test_student_socket_events_carry_only_the_allowed_keys_in_every_phase(statio
             first, item = True, 0
             while True:
                 live = teacher.get(f"/api/class/{class_id}/live").json()
-                if live["phase"] == Phase.FINISHED:
+                if live["phase"] == Phase.SET_DONE:
                     break
                 assert live["phase"] == Phase.ANSWERING, live["phase"]
                 expected = live["item"]["letters"]
@@ -755,6 +761,11 @@ def test_student_socket_events_carry_only_the_allowed_keys_in_every_phase(statio
                 sock.drain()
                 teacher.post(f"/api/class/{class_id}/next")
             sock.drain()
+            # 세트 끝 — 시범 하나, 그리고 교사가 수업을 닫는다 (§78)
+            assert teacher.post(f"/api/class/{class_id}/demo-letter", json={"letter": "V", "hidden": False}).status_code == 200
+            sock.drain()
+            assert teacher.post(f"/api/class/{class_id}/end").status_code == 200
+            sock.drain()
 
     # 기존 검사(최근 이벤트 목록) — 지우지 않는다
     for event in _students_events(station, class_id):
@@ -766,6 +777,7 @@ def test_student_socket_events_carry_only_the_allowed_keys_in_every_phase(statio
     assert "phase" in sock.seen[Phase.ANSWERING]
     assert sock.seen[Phase.REVEAL] >= {"phase", "demo"}
     assert sock.seen[Phase.PAUSED] >= {"phase", "demo"}
+    assert sock.seen[Phase.SET_DONE] >= {"phase", "demo"}
     assert "phase" in sock.seen[Phase.FINISHED]
 
 
@@ -797,3 +809,87 @@ def test_the_allowlist_check_catches_a_leaked_key_and_a_leaked_letter(station, a
                                           "attempt": 1, "students": expected})
             with pytest.raises(AssertionError, match=r"\('answering', '[A-Z]'"):
                 sock.drain(secret)
+
+
+# --------------------------------------------------------------------------- #
+# 세트가 끝나도 수업은 열린 채 — 같은 학생들로 다음 세트 (DECISIONS §78, 후속 U3)
+# --------------------------------------------------------------------------- #
+
+def _run_set(teacher, a, ta, class_id):
+    while True:
+        live = teacher.get(f"/api/class/{class_id}/live").json()
+        if live["phase"] == Phase.SET_DONE:
+            return live
+        assert live["phase"] == Phase.ANSWERING, live["phase"]
+        a.post(f"/api/class/{class_id}/answer", json={"token": ta, "answer": live["item"]["letters"]})
+        teacher.post(f"/api/class/{class_id}/reveal")
+        teacher.post(f"/api/class/{class_id}/next")
+
+
+def test_a_second_set_runs_with_the_same_students_in_new_record_sessions(station, app, teacher):
+    class_id, plan_id = _open_and_plan(teacher, discrimination=2, word=1)
+    with _student(app, 1) as a, _student(app, 2) as b:
+        ta = _join(a, class_id, "20261034", "김민지")
+        teacher.post(f"/api/class/{class_id}/auto", json={"enabled": False})
+        teacher.post(f"/api/class/{class_id}/start", json={"plan_id": plan_id})
+        first = _run_set(teacher, a, ta, class_id)
+        assert first["sets_done"] == 1 and station.open_class() is station.classes[class_id]
+        holder = station.lock.holder()
+        assert holder is not None
+        # 세트 사이에 늦게 온 학생은 다음 세트 처음부터
+        tb = _join(b, class_id, "20261077", "이서준")
+        # 두 번째 세트 — 새 계획, 같은 수업, 같은 학생, 락은 그대로
+        plan2 = teacher.post("/api/agent/plan", json={"learner_name": "수어 기초 반", "request": "둘째 세트", "discrimination_items": 1, "word_items": 1}).json()
+        assert teacher.post(f"/api/class/{class_id}/start", json={"plan_id": plan2["plan_id"]}).status_code == 200
+        assert station.lock.holder() == holder
+        live = teacher.get(f"/api/class/{class_id}/live").json()
+        assert (live["seq"], live["total"], live["submitted"], live["eligible"]) == (1, 2, 0, 2)
+        b.post(f"/api/class/{class_id}/answer", json={"token": tb, "answer": live["item"]["letters"]})
+        _run_set(teacher, a, ta, class_id)
+        me = a.get(f"/api/class/{class_id}/me", params={"token": ta}).json()
+        # 요약은 이 세트 것 — 앞 세트와 합치지 않는다
+        assert sum(t["answered"] for t in me["summary"]["by_track"].values()) == 2
+        assert teacher.post(f"/api/class/{class_id}/end").status_code == 200
+    room = station.classes[class_id]
+    assert room.phase == Phase.FINISHED and station.lock.holder() is None
+    with station.database.session() as db:
+        rows = db.query(TrainingSession).filter(TrainingSession.id.in_(room.record_session_ids)).all()
+        # A 는 세트마다 한 행(2), B 는 두 번째 세트 한 행 — 문항 번호가 겹쳐도 섞이지 않는다
+        assert len(rows) == 3 and all(r.status == "done" for r in rows)
+        per_session = {r.id: db.query(Item).filter(Item.session_id == r.id).count() for r in rows}
+        assert sorted(per_session.values()) == [1, 2, 3]
+
+
+def test_the_class_stays_open_after_a_set_until_the_teacher_ends_it(station, app, teacher):
+    class_id, plan_id = _open_and_plan(teacher, discrimination=1, word=0)
+    with _student(app, 1) as a:
+        ta = _join(a, class_id, "20261034", "김민지")
+        teacher.post(f"/api/class/{class_id}/auto", json={"enabled": False})
+        teacher.post(f"/api/class/{class_id}/start", json={"plan_id": plan_id})
+        _run_set(teacher, a, ta, class_id)
+        assert a.get("/api/class/current").json()["class_id"] == class_id
+        # 세트가 끝났다고 다음 문항으로 가지는 않는다
+        assert teacher.post(f"/api/class/{class_id}/next").status_code == 409
+        again = teacher.post("/api/class", json={"name": "또"})
+        assert again.status_code == 409 and again.json()["code"] == "CLASS_ALREADY_OPEN"
+
+
+def test_between_sets_pause_and_stale_timers_do_nothing_and_the_mode_can_change(station, app, teacher, scheduler):
+    """세트 끝(§78) — 멈춤 · 남은 자동 타이머는 단계를 바꾸지 않고, 학생은 다음 세트 입력 방법을 고를 수 있다."""
+    class_id, plan_id = _open_and_plan(teacher, discrimination=1, word=0)
+    with _student(app, 1) as a:
+        ta = _join(a, class_id, "20261034", "김민지")
+        teacher.post(f"/api/class/{class_id}/start", json={"plan_id": plan_id})
+        live = teacher.get(f"/api/class/{class_id}/live").json()
+        a.post(f"/api/class/{class_id}/answer", json={"token": ta, "answer": live["item"]["letters"]})
+        teacher.post(f"/api/class/{class_id}/reveal")  # 자동 진행이 [다음] 을 예약했다
+        teacher.post(f"/api/class/{class_id}/next")    # 교사가 먼저 눌렀다 — 세트 끝
+        room = station.classes[class_id]
+        assert room.phase == Phase.SET_DONE and room.sets_done == 1
+        scheduler.fire()  # 남은 타이머
+        teacher.post(f"/api/class/{class_id}/stop")
+        assert room.phase == Phase.SET_DONE and room.sets_done == 1
+        me = a.get(f"/api/class/{class_id}/me", params={"token": ta}).json()
+        assert me["input_mode_fixed"] is False
+        assert a.post(f"/api/class/{class_id}/input-mode", json={"token": ta, "mode": "buttons"}).status_code == 200
+

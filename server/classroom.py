@@ -92,7 +92,8 @@ class Phase:
     ANSWERING = "answering"  # 손이 멈췄다 — 답을 받는다
     REVEAL = "reveal"        # 정답 공개
     PAUSED = "paused"        # 손 멈추기 · 비상 정지
-    FINISHED = "finished"
+    SET_DONE = "set_done"    # 한 세트가 끝났다 — 수업은 열린 채, 같은 학생들로 다음 세트 (DECISIONS §78)
+    FINISHED = "finished"    # 교사가 [수업 끝내기] 를 눌렀다
 
 
 # --------------------------------------------------------------------------- #
@@ -172,6 +173,8 @@ class Student:
     # 공개된 결과. 학생 자신에게만 나간다.
     results: List[Dict[str, object]] = field(default_factory=list)
     no_answers: int = 0
+    # 이 학생의 기록 세션이 열려 있는가. 세트가 끝나면 닫고, 다음 세트를 시작할 때 새로 연다 (§78).
+    session_open: bool = True
 
 
 Scheduler = Callable[[float, Callable[[], None]], object]
@@ -239,6 +242,9 @@ class Classroom:
         self._tick = 0                # 예약된 타이머가 아직 유효한가
         self.demo: Optional[Dict[str, object]] = None
         self.item_stats: Dict[Tuple[int, int], Dict[str, object]] = {}
+        # 끝난 세트 수, 이 수업에서 연 학생 기록 세션 전부 — "오늘 수업" 결과의 범위 (§78)
+        self.sets_done = 0
+        self.record_session_ids: List[int] = []
 
     # ------------------------------------------------------------------ #
     # 열기 · 닫기
@@ -328,6 +334,7 @@ class Classroom:
                 )
                 db.add(row)
                 db.commit()
+                self.record_session_ids.append(row.id)
                 student = Student(
                     token=secrets.token_urlsafe(24),
                     student_no=student_no,
@@ -337,7 +344,11 @@ class Classroom:
                     session_id=row.id,
                     first_time=first_time,
                     # 손이 아직 보여 주지 않은 문항(READY)부터는 답할 수 있다
-                    first_seq=self._seq if self.phase == Phase.READY else self._seq + 1,
+                    first_seq=(
+                        self._seq if self.phase == Phase.READY
+                        else 1 if self.phase == Phase.SET_DONE   # 다음 세트는 처음부터
+                        else self._seq + 1
+                    ),
                 )
             self.students[student.token] = student
         self._publish("students", {"type": "roster", "count": len(self.students)})
@@ -355,7 +366,8 @@ class Classroom:
         if mode not in INPUT_MODES:
             raise ClassStateError(f"input_mode is {mode!r}, expected one of {list(INPUT_MODES)}")
         with self._guard:
-            if self.index >= 0 and student.first_seq <= self._seq:
+            started = self.phase not in (Phase.LOBBY, Phase.SET_DONE)  # 세트 사이에는 다음 세트 방법을 고른다 (§78)
+            if started and self.index >= 0 and student.first_seq <= self._seq:
                 # 시작 후 변경 불가 (명세서 4장 학생 1)
                 if student.input_mode == mode:
                     return
@@ -392,23 +404,49 @@ class Classroom:
     # ------------------------------------------------------------------ #
 
     def start(self, items: List[PlannedItem], *, plan_id: Optional[int], depth_unlocked: bool) -> None:
+        """세트를 시작한다 — 대기(LOBBY)에서, 또는 앞 세트가 끝난 뒤(SET_DONE)에 같은 학생들로 (§78)."""
         if not items:
             raise ClassStateError("the plan has no item")
         with self._guard:
-            if self.phase != Phase.LOBBY:
+            if self.phase not in (Phase.LOBBY, Phase.SET_DONE):
                 raise ClassStateError(f"the class has already started ({self.phase})")
             self.items = list(items)
             self.plan_id = plan_id
             self._depth_unlocked = depth_unlocked
             self.index = 0
             self.attempt = 1
+            # 세트마다 새로 센다 — 문항 번호가 1부터 다시 시작하므로 (seq, attempt) 열쇠도 새로
+            self.item_stats = {}
+            self._revealed = set()
+            self._answer_key = None
+            self._shown = None
+            self.demo = None
             self.phase = Phase.READY
             for student in self.students.values():
+                student.answers = {}
+                student.results = []
+                student.no_answers = 0
+                student.first_seq = 1
                 with self._db.session() as db:
-                    row = db.get(TrainingSession, student.session_id)
-                    if row is not None:
-                        row.plan_json = self._student_plan(student.input_mode).as_json()
+                    if not student.session_open:
+                        # 앞 세트의 기록 세션은 닫혔다 — 이 세트의 기록 세션을 새로 연다
+                        row = TrainingSession(
+                            learner_id=student.learner_id,
+                            status="running",
+                            source=CLASS_SOURCE,
+                            plan_json=self._student_plan(student.input_mode).as_json(),
+                            started_at=self._clock(),
+                        )
+                        db.add(row)
                         db.commit()
+                        student.session_id = row.id
+                        student.session_open = True
+                        self.record_session_ids.append(row.id)
+                    else:
+                        row = db.get(TrainingSession, student.session_id)
+                        if row is not None:
+                            row.plan_json = self._student_plan(student.input_mode).as_json()
+                            db.commit()
         self.present()
 
     def present(self) -> None:
@@ -482,7 +520,7 @@ class Classroom:
             self._scheduler(self.reveal_seconds, lambda: self._on_timer(tick, self.next))
 
     def next(self) -> None:
-        """다음 문항. 답 받는 중이면 먼저 공개한다. 마지막이면 수업을 끝낸다."""
+        """다음 문항. 답 받는 중이면 먼저 공개한다. 마지막이면 **세트를 끝낸다** — 수업은 열린 채다 (§78)."""
         with self._guard:
             if self.phase == Phase.ANSWERING or (
                 self.phase == Phase.PAUSED and self._answer_key == (self._seq, self.attempt)
@@ -499,9 +537,33 @@ class Classroom:
                 self.attempt = 1
                 self.phase = Phase.READY
         if finished:
-            self.end(status="done")
+            self._finish_set()
             return
         self.present()
+
+    def _finish_set(self) -> None:
+        """세트 끝 — 학생 기록 세션을 닫고 손을 안전 자세로. 교사 세션과 로봇손 락은 그대로 둔다
+        (같은 학생들로 다음 세트를 바로 시작한다). 수업은 교사가 [수업 끝내기] 를 눌러야 닫힌다."""
+        with self._guard:
+            if self.phase == Phase.SET_DONE:
+                return  # 마지막 문항의 [다음] 과 자동 타이머가 겹쳤다 — 한 번만 끝낸다
+            self._tick += 1
+            self.phase = Phase.SET_DONE
+            self.sets_done += 1
+            self.demo = None
+            closing = []
+            for student in self.students.values():
+                if student.session_open:
+                    closing.append(student.session_id)
+                    student.session_open = False
+            session_id = self._teacher()
+        for record_id in closing:
+            self._close_row(record_id, "done")
+        try:
+            self._device.safe()  # 안전 자세가 먼저 — 락 갱신이 실패해도 손은 쉬게 한다
+            self._lock.heartbeat(session_id)
+        finally:
+            self._emit_phase()
 
     def replay(self) -> None:
         """[천천히 한 번 더] — 같은 문항을 느린 유지 · 또박또박으로. 두 번째 시도로 기록한다."""
@@ -630,7 +692,9 @@ class Classroom:
                 "student_no": student.student_no,
                 "name": student.name,
                 "input_mode": student.input_mode,
-                "input_mode_fixed": self.index >= 0 and student.first_seq <= self._seq,
+                # 대기 · 세트 사이에는 다음 세트 방법을 고른다 (§78)
+                "input_mode_fixed": self.phase not in (Phase.LOBBY, Phase.SET_DONE)
+                and self.index >= 0 and student.first_seq <= self._seq,
                 "answer_seconds": self.answer_seconds,
                 "eligible": student.first_seq <= self._seq,
                 "demo": self.demo,
@@ -645,7 +709,7 @@ class Classroom:
                 last = student.results[-1]
                 if (last["seq"], last["attempt"]) == (self._seq, self.attempt):
                     view["result"] = last
-            if self.phase == Phase.FINISHED:
+            if self.phase in (Phase.SET_DONE, Phase.FINISHED):
                 view["summary"] = self._student_summary(student)
             return view
 
@@ -735,6 +799,7 @@ class Classroom:
                     for s in sorted(self.students.values(), key=lambda s: s.student_no)
                 ],
                 "demo": self.demo,
+                "sets_done": self.sets_done,
             }
 
     # ------------------------------------------------------------------ #
