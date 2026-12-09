@@ -355,3 +355,26 @@ def test_ending_the_class_and_starting_an_empty_class_ask_first(client):
     assert start.index("await ask(") < start.index("/start`")
     assert 'el("classEndBtn").addEventListener("click", endClass);' in station
     assert 'el("setEndBtn").addEventListener("click", endClass);' in station
+
+
+def test_an_open_class_keeps_the_teacher_on_the_class_screens(client):
+    """수업이 열려 있으면 (§92) — 머리 줄 [학습자 모드로] 는 숨고 1:1 탭 버튼으로만, 새로 고침하면 세트 중 · 세트 끝은 ④ 로,
+    ① 반 이름 칸에 지금 반 이름, 세트 진행 중 꺼진 [승인 · 이 세트로 수업하기] 옆에 까닭."""
+    station = _page(client, "/station.html")
+    assert 'body[data-mode="teacher"].classOpen #modeBtn { display: none; }' in station
+    assert 'id="rxLearnerBtn"' in station
+    render = station[station.index("function renderClass()"):]
+    render = render[:render.index("\n}\n")]
+    assert 'document.body.classList.toggle("classOpen", open);' in render
+    assert 'el("className").value = live.class_name' in render
+    refresh = station[station.index("async function refreshClass("):]
+    refresh = refresh[:refresh.index("\n}\n")]
+    assert 'if ([...SET_RUNNING, "set_done"].includes(room.live.phase)) showView("live");' in refresh
+    assert "room.routeOnLoad = true;" in station[station.index("async function loadClass("):station.index("async function openClass(")]
+    # 처음 붙을 때 한 번만 — 다른 곳에서 다시 켜지 않는다. 실패해도 내린다
+    assert station.count("room.routeOnLoad = true") == 1
+    assert "room.routeOnLoad = false;  // 첫 읽기가 실패했으면" in refresh
+    # 까닭은 세트 진행 중에만 — 대기 · 세트 끝에는 버튼이 켜진다
+    assert 'el("classApproveNote").hidden = !(open && live && SET_RUNNING.includes(live.phase)' in station
+    assert '<span class="note" id="classApproveNote" hidden>세트가 끝나면 승인할 수 있어요</span>' in station
+    assert station.index("const SET_RUNNING") < station.index("function renderClassControls(")

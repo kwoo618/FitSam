@@ -1003,6 +1003,8 @@
     padding: var(--sp-6); border: 3px solid var(--navy); border-radius: 16px; color: var(--navy);
   }
   #askDialog p { margin: 0 0 var(--sp-4); font-weight: 700; line-height: 1.5; }
+  /* 수업이 열려 있으면 머리 줄 [학습자 모드로] 를 숨긴다 — 1:1 탭의 버튼으로만 (§92) */
+  body[data-mode="teacher"].classOpen #modeBtn { display: none; }
   #teacherMode .card {
     background: #fff;
     border: 1px solid var(--letter-line);
@@ -1901,6 +1903,7 @@
               <!-- 수업이 열려 있으면 [이 세트로 수업하기] 만, 없으면 1:1 [승인] 만 (renderClassControls).
                    수업 중 1:1 승인은 서버도 거부한다 — 반 이름이 학습자로 생기지 않게 (§73) -->
               <button class="primary" id="classApproveBtn" hidden>승인 · 이 세트로 수업하기</button>
+              <span class="note" id="classApproveNote" hidden>세트가 끝나면 승인할 수 있어요</span>
               <button class="primary" id="approveBtn">승인 — 1:1 연습 시작</button>
               <button class="danger" id="rejectBtn">거부</button>
               <details class="explain full">
@@ -4638,7 +4641,9 @@ async function renderDemoKeys() {
 // 장치 상태를 다시 읽는 것이 아니다 — 락을 붙잡는 것이다.
 const CLASS_HEARTBEAT_MS = 10000;
 
-const room = { id: null, live: null, socket: null, beat: null, joinUrl: "", pickedUrl: "", hideAnswer: false, lastPhase: "" };
+const room = { id: null, live: null, socket: null, beat: null, joinUrl: "", pickedUrl: "", hideAnswer: false, lastPhase: "", routeOnLoad: false };
+// 세트가 진행 중인 단계 — 끝내면 지금 문항이 멈춘다 (§91 · §92)
+const SET_RUNNING = ["ready", "moving", "answering", "reveal", "paused"];
 // TV 화면이 같은 브라우저 저장소에서 고른 학생 주소를 읽는다 (tv.html 의 JOIN_URL_KEY 와 같다)
 const JOIN_URL_KEY = "fitsam.joinUrl";
 
@@ -4656,6 +4661,7 @@ const PHASE_TEXT = {
 async function loadClass() {
   try {
     const current = await teacherCall("GET", "/api/class/current");
+    room.routeOnLoad = true;  // 새로 고침 — 첫 상태를 읽으면 세트 중 · 세트 끝은 ④ 로 (§92)
     attachClass(current.class_id);
   } catch (error) {
     if (error.code !== "CLASS_NOT_FOUND") el("classOpenNote").textContent = error.message;
@@ -4699,9 +4705,6 @@ function ask(text, okLabel) {
     el("askCancel").focus();  // 기본은 취소 — 실수로 Enter 를 눌러도 끝나지 않게
   });
 }
-
-// 세트가 진행 중인 단계 — 끝내면 지금 문항이 멈춘다
-const SET_RUNNING = ["ready", "moving", "answering", "reveal", "paused"];
 
 async function endClass() {
   if (!room.id) return;
@@ -4774,6 +4777,7 @@ async function refreshClass() {
   try {
     room.live = await teacherCall("GET", `/api/class/${room.id}/live`);
   } catch (error) {
+    room.routeOnLoad = false;  // 첫 읽기가 실패했으면 나중에 갑자기 ④ 로 넘기지 않는다
     el("classOpenNote").textContent = error.message;
     return;
   }
@@ -4786,6 +4790,10 @@ async function refreshClass() {
   }
   if (room.id) room.lastPhase = room.live.phase;
   renderClass();
+  if (room.routeOnLoad && room.id) {
+    room.routeOnLoad = false;
+    if ([...SET_RUNNING, "set_done"].includes(room.live.phase)) showView("live");
+  }
 }
 
 function renderClass() {
@@ -4795,6 +4803,9 @@ function renderClass() {
   el("classOpenBtn").disabled = open;
   el("classEndBtn").hidden = !open;
   el("className").disabled = open;
+  // 열린 수업의 반 이름을 칸에 — 새로 고침한 뒤에도 지금 반이 보이게 (§92)
+  if (open && live && live.class_name) el("className").value = live.class_name;
+  document.body.classList.toggle("classOpen", open);
   const urls = open && live ? live.join_urls || [] : [];
   // 서버가 준 순서가 기본 선택이다(FITSAM_JOIN_HOST → 기본 경로 어댑터 → 나머지). 교사가 고른
   // 주소가 목록에 남아 있으면 그것을 따른다. QR 은 고른 주소다.
@@ -4891,6 +4902,8 @@ function renderClassControls() {
   // 학습자로 만들 수 있었다 (§73, 서버도 거부한다).
   el("classApproveBtn").hidden = !open;
   el("classApproveBtn").disabled = !canStart;
+  // 세트 진행 중이라 꺼져 있으면 까닭을 옆에 (§92)
+  el("classApproveNote").hidden = !(open && live && SET_RUNNING.includes(live.phase) && teacher.plan && teacher.plan.status === "pending");
   el("approveBtn").hidden = open;
   el("classSpeed").hidden = !open;
   renderPlanTarget();
