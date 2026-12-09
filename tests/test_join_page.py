@@ -262,3 +262,7 @@ def test_the_demo_view_draws_the_mock_hand_and_alternates_pairs(client):
     assert 'const DEMO_PAIRS = [["V", "W"], ["E", "S"], ["D", "L"]];' in station
     assert "if (await demoLetter(pair[turn % 2])) turn += 1;" in station
 
+
+def test_the_lobby_says_first_class_for_a_first_timer(client):
+    join = _page(client, "/join.html")
+    assert 'view.first_time ? "첫 수업이에요" : "—"' in join

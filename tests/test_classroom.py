@@ -999,3 +999,16 @@ def test_today_keeps_the_tracks_apart(station, app, teacher):
 def test_today_without_any_class_is_empty(teacher):
     today = teacher.get("/api/class/today", params={"track": "discrimination"}).json()
     assert today["class_id"] is None and today["students"] == [] and today["items"] == 0
+
+
+def test_a_first_time_student_is_told_so_in_the_lobby(station, app, teacher):
+    """대기실 "지난 수업 판별" 칸 — 첫 참여면 "첫 수업이에요" (§83). 다시 온 학번은 첫 참여가 아니다."""
+    class_id, _plan = _open_and_plan(teacher)
+    with _student(app, 1) as a:
+        ta = _join(a, class_id, "20261034", "김민지")
+        assert a.get(f"/api/class/{class_id}/me", params={"token": ta}).json()["first_time"] is True
+    teacher.post(f"/api/class/{class_id}/end")
+    class_id, _plan = _open_and_plan(teacher)
+    with _student(app, 1) as a:
+        ta = _join(a, class_id, "20261034", "김민지")
+        assert a.get(f"/api/class/{class_id}/me", params={"token": ta}).json()["first_time"] is False

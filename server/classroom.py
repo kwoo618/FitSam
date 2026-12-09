@@ -709,6 +709,8 @@ class Classroom:
                 "students": len(self.students),
                 "student_no": student.student_no,
                 "name": student.name,
+                # 이 학번이 처음 온 수업인가 — 대기실 "지난 수업" 칸이 "첫 수업이에요" 가 된다 (§83). 자기 것만
+                "first_time": student.first_time,
                 "input_mode": student.input_mode,
                 # 대기 · 세트 사이에는 다음 세트 방법을 고른다 (§78)
                 "input_mode_fixed": self.phase not in (Phase.LOBBY, Phase.SET_DONE)

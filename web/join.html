@@ -76,6 +76,8 @@
   .progress .track { flex: 1; height: 5px; border-radius: 3px; background: #DCE6F5; }
   .progress .fill { display: block; height: 100%; width: 0; border-radius: 3px; background: var(--blue); }
   body[data-screen="watch"] .progress .n { color: #fff; }
+  #lobbyLast { font-size: 26px; }
+  #lobbyLast.firstClass { font-size: 18px; }
   .letterStep { margin: 0; font: 700 20px/1.3 var(--latin); color: var(--yellow); font-variant-numeric: tabular-nums; }
   body[data-screen="watch"] .progress .track { background: rgba(255, 255, 255, 0.25); }
   body[data-screen="watch"] .progress .fill { background: var(--yellow); }
@@ -256,7 +258,7 @@
   <section class="card lastRow">
     <div class="grow">
       <div class="label">지난 수업 판별</div>
-      <div><span class="big" id="lobbyLast" style="font-size: 26px">—</span> <span class="title" style="font-size: 13px">오늘은 몇 %?</span></div>
+      <div><span class="big" id="lobbyLast">—</span> <span class="title" style="font-size: 13px">오늘은 몇 %?</span></div>
     </div>
     <button class="linkBtn" type="button" data-go="me" disabled>내 기록</button>
   </section>
@@ -620,7 +622,9 @@ function renderLobby(view) {
   const disc = view.progress && view.progress.by_track.discrimination;
   const sessions = disc ? disc.sessions : [];
   const last = sessions.length ? sessions[sessions.length - 1] : null;
-  el("lobbyLast").textContent = last ? percent(last.accuracy) : "—";
+  // 첫 참여면 지난 수업이 없다 — "—" 대신 말로 (§83)
+  el("lobbyLast").textContent = last ? percent(last.accuracy) : view.first_time ? "첫 수업이에요" : "—";
+  el("lobbyLast").classList.toggle("firstClass", !last && Boolean(view.first_time));
 }
 
 // 글자 시범의 손가락 설명 한 줄. 설정(poses.json)에 문구가 없어 여기 둔다 — 로봇손 자세(손가락별 굽힘)를
