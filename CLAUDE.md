@@ -195,7 +195,7 @@ R5. 추측으로 빈칸을 채우지 않는다. TBD는 TBD로 남긴다. 규칙�
 R6. `/api` 는 기본이 교사 전용이다. 학생이 부를 경로는 `server/auth.py` 의 `STUDENT_ROUTES` 에만 넣는다.
     교사 = 교사 PC(루프백)에서 온 요청만. 브라우저(`Origin`/`Sec-Fetch-Site` 있음)는 교사 쿠키까지, 비브라우저(MCP)만
     쿠키 없이. 다른 사이트 Origin · 낯선 Host 는 학생 경로 · WS 까지 거부 (§68). 교사 로그인은 루프백에서만 받는다.
-    (비브라우저 루프백 신뢰는 임시다 — REVIEW_QUEUE ★1, 정식 인증 때 다시 본다.)
+    (비브라우저 루프백 신뢰는 임시다 — REVIEW_QUEUE ★2, 정식 인증 때 다시 본다.)
 R7. 정답 · 짝 힌트는 공개 전에 학생 쪽(REST `/me`, WS 학생 채널)으로 나가지 않는다. 짝 힌트는 시범 ·
     정답 공개 · 내 기록에만 (§65). `tests/test_join_page.py` · `test_classroom.py` 가 고정한다.
 R8. 수업의 글자 구동은 `session.drive_item()` · `drive_demo()` 로만, 기준 자세(중립 · 편 손)는
@@ -204,14 +204,21 @@ R9. 학생 기록은 기존 `items` · `confusions` 에 "학번 이름" 학습�
     무응답은 오답이 아니다(기록하지 않는다).
 R10. 외부 라이브러리 · 글꼴을 내려받지 않는다. 교실은 오프라인일 수 있다 (QR 은 `web/vendor/qrcode.js` 자작).
 
-### v2 현재 상태 (2026-12-09)
+### v2 현재 상태 (2026-12-10)
 
-- 단계 0 이름 변경 · 1 디자인 · 2 1:N 수업 · 3 정리 완료. verify 통과 (797 + 1 건너뜀, 후속 A~C 뒤).
-- 1:N 수업: `server/classroom.py`, `server/auth.py`, `web/join.html`, `web/index.html`, 교사 탭 ①~④ 연결.
-  수업용 실행은 `scripts/run_class.ps1` (`--host 0.0.0.0`). 방화벽은 사용자가 직접 허용.
-- 실기 확인 전: QR 휴대폰 판독, 다른 기기에서의 403, 비상 정지 후 수업 멈춤, E 경유 — `docs/REVIEW_QUEUE.md` 5절.
-- 후속(2026-12-09): A 교사 판정 좁히기(§68), B 결과 탭 학생별 표 · 학생 상세(서버 수정 없음), C 학생 응답 시간
-  (`items.ready_at` → `answered_at`, 스키마 그대로).
-- 남은 것(기능): 결과 탭 "다음 수업 준비", 반 전체 대상 계획(`agent.py`, 명세서 8장 2차),
-  정식 인증(비브라우저 루프백 신뢰). 전부 REVIEW_QUEUE 에 있다.
+- **단계 0~3 과 후속(커밋 표기 A · B · C · E · F · G · I · J · Q · P1 · P2 · R1~R6)이 모두 끝났다.** D · H · K 는 확인 보고만이라 커밋이 없다. verify 통과 (843 + 1 건너뜀). 코드에서 막힌 것은 없다.
+  **남은 것은 실기 확인과 자료(사람이 하는 일)다.**
+- 1:N 수업: `server/classroom.py`, `server/auth.py`, `web/join.html`, `web/index.html`, 교사 탭 ①~⑤.
+  수업용 실행은 `scripts/run_class.ps1` (`--host 0.0.0.0`, 저장소 루트로 옮겨 감). 방화벽은 사용자가 직접 허용.
+- 후속에서 바뀐 규칙 (DECISIONS):
+  §68 교사 판정 좁히기(브라우저는 쿠키 필수, Origin · Host 검사) · §69 접속 주소 고르기(`FITSAM_JOIN_HOST`, 기본 경로 우선) ·
+  §70 응답 시간 = 손이 멈춘 때부터, 유지 시간 포함 · §71 DB 는 저장소 기준 절대 경로 + `FITSAM_DB_PATH`(리허설 · 부스 분리) ·
+  §72 학생 시범 손가락 설명 표(`join.html`) · §73 교사 화면 시안 배치 + 수업 중 1:1 승인 서버 거부 ·
+  §74 탭 아이콘(`<link rel="icon">` 한 줄만 허용) · §75 부스 체험 3문항(규칙 계획, `"planner": "rule"`, 승인 대기까지만).
+- 검사: verify 에 **Node.js 필요** (`tests/test_page_js.py` 페이지 JS 구문, `tests/test_qrcode.py`). `/ws/class` 학생 이벤트
+  허용 목록은 실제 소켓으로 검사(`tests/test_classroom.py`).
+- 사람이 할 일: `docs/리허설_체크리스트.md`(휴대폰 2대 모의 손 리허설 → 실물 손 뒤 목록), `docs/REVIEW_QUEUE.md` 맨 위
+  (결정 · 직접 확인할 것), 방화벽, `git push`.
+- 남은 것(기능, 지시 대기): 반 전체 대상 계획(`agent.py`, 명세서 8장 2차), 다음 세트 요청 문장 자동 작성(⑤ 버튼 자리만),
+  정식 인증(비브라우저 루프백 신뢰, REVIEW_QUEUE ★2), 다른 1:1 세션이 락을 쥔 상태의 승인 거부 때 남는 학습자 행(§73.4).
 
