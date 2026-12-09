@@ -17,6 +17,21 @@ Write-Host ("저장소 폴더: {0}" -f (Get-Location).Path)
 
 $PY = ".\.venv\Scripts\python.exe"
 
+# 교사 화면이 "학생 기기가 접속할 수 없는 실행" 경고를 끄는 표시 — 이 스크립트로 띄웠다는 뜻 (DECISIONS §80)
+$env:FITSAM_CLASS_RUN = "1"
+
+# 학생 접속 주소(QR)의 첫째 — 기본 게이트웨이가 있는 어댑터의 IPv4. 학생 기기와 같은 망일 가능성이 가장 크다.
+# 이미 정해 두었으면($env:FITSAM_JOIN_HOST) 그대로 쓴다. 찾지 못하면 서버가 스스로 고른다.
+if (-not $env:FITSAM_JOIN_HOST) {
+    $gateway = Get-NetIPConfiguration -ErrorAction SilentlyContinue |
+        Where-Object { $_.IPv4DefaultGateway -ne $null -and $_.NetAdapter.Status -eq "Up" } |
+        Select-Object -First 1
+    if ($gateway -and $gateway.IPv4Address) {
+        $env:FITSAM_JOIN_HOST = @($gateway.IPv4Address)[0].IPAddress
+    }
+}
+if ($env:FITSAM_JOIN_HOST) { Write-Host ("QR 에 넣을 주소: {0}" -f $env:FITSAM_JOIN_HOST) }
+
 if (-not $env:FITSAM_TEACHER_PASSWORD) {
     Write-Host "주의: FITSAM_TEACHER_PASSWORD 가 없습니다. 교사 PC 에서는 비밀번호 확인 없이 교사로 들어갑니다."
     Write-Host '      정하려면:  $env:FITSAM_TEACHER_PASSWORD = "..."  (이 창에서만 유효)'

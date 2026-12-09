@@ -1374,6 +1374,7 @@ from server.auth import (  # noqa: E402
     COOKIE_NAME,
     TeacherPasswordError,
     TeacherPcOnlyError,
+    class_run,
     default_route_address,
     join_host,
 )
@@ -1408,6 +1409,8 @@ def whoami(request: Request) -> Dict[str, Any]:
     if payload["teacher_pc"]:
         urls = _join_urls(request)
         payload["join_url"] = urls[0] if urls else None
+        # 학생 기기가 닿을 수 있는 실행인가 — 아니면 ① 에 경고 (DECISIONS "① 수업 준비 정리")
+        payload["class_run"] = class_run()
     return payload
 
 

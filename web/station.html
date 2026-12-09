@@ -928,9 +928,11 @@
   #teacherMode .card.navy h2, #teacherMode .card.navy .note { color: #fff; }
   #teacherMode .bigLetter { margin: var(--sp-2) 0; font: 900 5rem/1 var(--latin); color: var(--yellow); text-align: center; }
   #teacherMode .bigNote { margin: var(--sp-3) 0; font: 800 1.3rem/1.4 var(--sans); }
-  #teacherMode .qrRow { display: flex; gap: var(--sp-4); align-items: center; margin-top: var(--sp-4); flex-wrap: wrap; }
+  #teacherMode .joinRow { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--sp-6); align-items: start; margin-top: var(--sp-3); }
+  @media (max-width: 900px) { #teacherMode .joinRow { grid-template-columns: minmax(0, 1fr); } }
+  #teacherMode .joinRow .address { min-height: 1.6em; margin-top: var(--sp-2); max-width: 224px; }
   #teacherMode .qrBox {
-    width: 160px; height: 160px; flex: none;
+    width: 224px; height: 224px; flex: none;
     display: grid; place-items: center;
     border: 2px dashed var(--letter-line);
     border-radius: 12px;
@@ -939,7 +941,7 @@
     text-align: center;
   }
   #teacherMode .address { margin: 0; font: 800 1.2rem/1.3 var(--latin); color: var(--blue); overflow-wrap: anywhere; }
-  #teacherMode .qrBox canvas { width: 156px; height: 156px; image-rendering: pixelated; }
+  #teacherMode .qrBox canvas { width: 220px; height: 220px; image-rendering: pixelated; }
   #teacherMode .qrBox:has(canvas:not([hidden])) { border-style: solid; }
   /* 답 분포 — 답 · 막대 · 명수. 정답 막대는 파랑, 나머지는 분홍 (시안 수업 진행) */
   #teacherMode .answers { list-style: none; margin: var(--sp-2) 0 0; padding: 0; display: grid; gap: var(--sp-2); }
@@ -1686,18 +1688,11 @@
               <input type="text" id="className" autocomplete="off" placeholder="예: 수어 기초">
             </div>
           </div>
-          <div class="qrRow">
-            <div class="qrBox" id="qrBox" role="img" aria-label="학생 접속 QR 코드"><span id="qrEmpty">수업을 열면 QR이 나옵니다</span><canvas id="qrCanvas" hidden></canvas></div>
-            <div>
-              <p class="note">학생 접속 주소</p>
-              <p class="address" id="joinAddress"></p>
-              <div id="joinPick" role="radiogroup" aria-label="학생 접속 주소 고르기" hidden></div>
-              <p class="hint" id="joinPickHint" hidden>이 PC 에 주소가 여럿입니다. 학생 기기와 같은 와이파이의 주소를 고르세요. QR 도 따라 바뀝니다.</p>
-              <!-- 교사 화면은 정답이 보이므로 TV 에 띄우지 않는다. TV 에는 정답 없는 TV 화면(§77) -->
-              <p class="hint">TV에는 [TV 화면 열기] 창을 띄우세요. 큰 QR · 주소 · 진행만 나오고 정답은 나오지 않습니다. 학생이 QR을 찍으면 바로 이름 입력 화면이 열려요.</p>
-              <button type="button" id="tvBtn">TV 화면 열기 (새 창)</button>
-            </div>
-          </div>
+          <!-- 이 서버가 127.0.0.1 에서만 받는 실행이면 학생 기기가 닿지 않는다 — run_class.ps1 이 표시를 넘긴다 (§80) -->
+          <p class="alarm" id="classRunWarn" role="alert" hidden>지금은 학생 기기가 접속할 수 없는 실행입니다 → 서버를 끄고 <b>scripts\run_class.ps1</b> 로 다시 띄우세요.</p>
+          <!-- 교사 화면은 정답이 보이므로 TV 에 띄우지 않는다. TV 에는 정답 없는 TV 화면(§77) -->
+          <p class="hint">TV에는 [TV 화면 열기] 창을 띄우세요. 큰 QR · 주소 · 진행만 나오고 정답은 나오지 않습니다. 학생이 QR을 찍으면 바로 이름 입력 화면이 열려요.</p>
+          <button type="button" id="tvBtn">TV 화면 열기 (새 창)</button>
           <div class="row">
             <button class="primary" id="classOpenBtn" type="button">수업 열기</button>
             <button class="danger" id="classEndBtn" type="button" hidden>수업 끝내기</button>
@@ -1711,14 +1706,29 @@
             <h2 id="rosterTitle">들어온 학생</h2>
             <span class="count" id="rosterCount">0명</span>
           </div>
-          <p class="hint">들어오는 대로 아래에 이름이 붙습니다.</p>
-          <ul class="roster" id="roster"></ul>
+          <!-- QR 은 크게, 들어온 학생과 같은 줄에. 자리 크기는 수업 전후가 같다(화면이 튀지 않게, §80) -->
+          <div class="joinRow">
+            <div>
+              <div class="qrBox" id="qrBox" role="img" aria-label="학생 접속 QR 코드"><span id="qrEmpty">수업을 열면 QR이 나옵니다</span><canvas id="qrCanvas" hidden></canvas></div>
+              <p class="address" id="joinAddress"></p>
+              <!-- 주소는 하나만 보인다 — 나머지(가상 어댑터 등)는 접어 둔다 -->
+              <details class="explain" id="joinMore" hidden>
+                <summary>다른 주소</summary>
+                <p class="hint" id="joinPickHint">학생 기기와 같은 와이파이의 주소를 고르세요. QR 도 따라 바뀝니다.</p>
+                <div id="joinPick" role="radiogroup" aria-label="학생 접속 주소 고르기"></div>
+              </details>
+            </div>
+            <div>
+              <p class="hint">들어오는 대로 이름이 붙습니다.</p>
+              <ul class="roster" id="roster"></ul>
           <details class="explain">
             <summary>“첫 참여” · 같은 이름</summary>
             <p class="note">처음 온 학번은 “첫 참여” 로 표시하고, 이름이 같은 학생도 학번으로 따로 기록합니다.</p>
           </details>
           <p class="empty" id="rosterEmpty">아직 들어온 학생이 없습니다.</p>
           <p class="note">늦게 온 학생은 다음 문항부터 참여해요.</p>
+            </div>
+          </div>
           <div class="row">
             <button class="primary" id="classStartBtn" type="button" disabled>문제 세트 고르기 →</button>
           </div>
@@ -4499,7 +4509,7 @@ async function renderDemoKeys() {
 // 장치 상태를 다시 읽는 것이 아니다 — 락을 붙잡는 것이다.
 const CLASS_HEARTBEAT_MS = 10000;
 
-const room = { id: null, live: null, socket: null, beat: null, joinUrl: "", pickedUrl: "", hideAnswer: false };
+const room = { id: null, live: null, socket: null, beat: null, joinUrl: "", pickedUrl: "", hideAnswer: false, lastPhase: "" };
 // TV 화면이 같은 브라우저 저장소에서 고른 학생 주소를 읽는다 (tv.html 의 JOIN_URL_KEY 와 같다)
 const JOIN_URL_KEY = "fitsam.joinUrl";
 
@@ -4562,7 +4572,7 @@ function attachClass(id) {
   room.socket.onmessage = () => refreshClass();
   clearInterval(room.beat);
   room.beat = setInterval(classHeartbeat, CLASS_HEARTBEAT_MS);
-  refreshClass();
+  refreshClass();  // 처음 받은 단계(대기 · 세트 끝)에서 로봇손 상태를 다시 읽는다 (§80)
 }
 
 function detachClass() {
@@ -4572,7 +4582,9 @@ function detachClass() {
   room.live = null;
   room.socket = null;
   room.beat = null;
+  room.lastPhase = "";
   renderClass();
+  loadStation();  // 수업이 끝났다 — 손을 놓았는지 다시 읽는다 (§80)
 }
 
 async function classHeartbeat() {
@@ -4598,7 +4610,10 @@ async function refreshClass() {
     const ended = room.live;
     detachClass();
     room.live = ended;
+  } else if (room.live.phase !== room.lastPhase && ["lobby", "set_done"].includes(room.live.phase)) {
+    loadStation();  // 수업이 붙거나 세트가 끝날 때(대기 · 세트 끝으로 들어갈 때) 로봇손 상태 줄을 다시 읽는다
   }
+  if (room.id) room.lastPhase = room.live.phase;
   renderClass();
 }
 
@@ -4624,8 +4639,7 @@ function renderClass() {
 function renderJoinPick(urls, chosen) {
   const box = el("joinPick");
   const many = urls.length > 1;
-  box.hidden = !many;
-  el("joinPickHint").hidden = !many;
+  el("joinMore").hidden = !many;
   const shown = Array.from(box.querySelectorAll("input")).map((input) => input.value);
   if (shown.join("\n") !== urls.join("\n")) {
     clear(box);
@@ -5366,7 +5380,11 @@ renderLetterSet();
 // 바로 열었으면 첫 화면의 교사 로그인으로 보낸다.
 fetch("/api/auth/whoami")
   .then((response) => response.json())
-  .then((me) => { if (!me.teacher) location.replace("/"); })
+  .then((me) => {
+    if (!me.teacher) location.replace("/");
+    // run_class.ps1 이 아닌 실행(127.0.0.1 에서만 받음)이면 ① 에 경고 (§80)
+    el("classRunWarn").hidden = me.class_run !== false;
+  })
   .catch((error) => console.warn("교사 확인을 하지 못했다", error));
 
 </script>

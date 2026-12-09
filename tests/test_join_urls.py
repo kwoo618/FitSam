@@ -185,7 +185,7 @@ def test_whoami_gives_a_student_device_no_join_address(adapters, config, clock):
     )
     with TestClient(create_app(station), client=("192.168.0.23", 51000)) as student:
         me = student.get("/api/auth/whoami").json()
-    assert "join_url" not in me
+    assert "join_url" not in me and "class_run" not in me
 
 
 def test_the_home_page_shows_the_join_address_instead_of_loopback():
@@ -194,3 +194,42 @@ def test_the_home_page_shows_the_join_address_instead_of_loopback():
     # 교사 칩은 노랑 (시안)
     assert 'class="pill teacherPill"' in home
     assert ".pill.teacherPill { background: var(--yellow)" in home
+
+
+# --------------------------------------------------------------------------- #
+# ① 수업 준비 정리 (DECISIONS §80, 후속 U5)
+# --------------------------------------------------------------------------- #
+
+def test_whoami_says_whether_this_is_the_class_run(adapters, teacher, monkeypatch):
+    monkeypatch.delenv("FITSAM_CLASS_RUN", raising=False)
+    assert teacher.get("/api/auth/whoami").json()["class_run"] is False
+    monkeypatch.setenv("FITSAM_CLASS_RUN", "1")
+    assert teacher.get("/api/auth/whoami").json()["class_run"] is True
+
+
+def test_the_run_script_marks_the_class_run_and_passes_the_gateway_address():
+    script = (REPO_ROOT / "scripts" / "run_class.ps1").read_text(encoding="utf-8-sig")
+    assert '$env:FITSAM_CLASS_RUN = "1"' in script
+    assert "IPv4DefaultGateway" in script and "$env:FITSAM_JOIN_HOST =" in script
+    # 이미 정해 둔 주소는 덮지 않는다
+    assert "if (-not $env:FITSAM_JOIN_HOST)" in script
+    assert script.index('$env:FITSAM_CLASS_RUN = "1"') < script.index("-m uvicorn")
+
+
+def test_the_setup_shows_one_address_folds_the_rest_and_warns_on_a_loopback_run():
+    text = PAGE.read_text(encoding="utf-8")
+    roster = text[text.index('aria-labelledby="rosterTitle"'):text.index('id="classStartBtn"')]
+    # QR 은 들어온 학생과 같은 카드 · 같은 줄
+    assert 'class="joinRow"' in roster and 'id="qrCanvas"' in roster and 'id="roster"' in roster
+    # 첫 주소 하나만 보이고 나머지는 "다른 주소" 접기 안
+    more = roster[roster.index('id="joinMore"'):roster.index("</details>")]
+    assert "<summary>다른 주소</summary>" in more and 'id="joinPick"' in more
+    assert 'id="classRunWarn"' in text and "지금은 학생 기기가 접속할 수 없는 실행입니다" in text
+    assert 'el("classRunWarn").hidden = me.class_run !== false;' in text
+    # 수업이 붙고 · 끝나고 · 세트가 바뀌면 로봇손 상태를 다시 읽는다
+    detach = text[text.index("function detachClass("):]
+    assert "loadStation();" in detach[:detach.index("\n}\n")]
+    refresh = text[text.index("async function refreshClass("):]
+    refresh = refresh[:refresh.index("\n}\n")]
+    assert 'room.live.phase !== room.lastPhase && ["lobby", "set_done"].includes(room.live.phase)' in refresh
+    assert "loadStation();" in refresh

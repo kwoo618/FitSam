@@ -51,11 +51,14 @@ __all__ = [
     "is_student_route",
     "is_student_socket",
     "join_host",
+    "class_run",
 ]
 
 PASSWORD_ENV = "FITSAM_TEACHER_PASSWORD"
 # 학생 접속 주소로 맨 앞에 내놓을 이 PC 의 주소(또는 이름). 어댑터가 여럿인 PC 에서 교사가 고정한다.
 JOIN_HOST_ENV = "FITSAM_JOIN_HOST"
+# `scripts/run_class.ps1` 이 넘기는 표시 — 모든 주소에서 받는 수업용 실행이다. 없으면 교사 화면이 경고한다 (DECISIONS 의 "① 수업 준비 정리" 절).
+CLASS_RUN_ENV = "FITSAM_CLASS_RUN"
 _HOST_NAME = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$")
 # 기본 경로를 묻는 데만 쓰는 주소(TEST-NET-1, RFC 5737). UDP connect 는 패킷을 보내지 않는다.
 _ROUTE_PROBE = ("192.0.2.1", 9)
@@ -110,6 +113,11 @@ def default_route_address() -> Optional[str]:
     if address.startswith("127.") or address == "0.0.0.0":
         return None
     return address
+
+
+def class_run() -> bool:
+    """수업용 실행(`run_class.ps1`, `--host 0.0.0.0`)인가. 표시일 뿐 — 실제로 무엇에 묶였는지는 보지 않는다."""
+    return (os.environ.get(CLASS_RUN_ENV) or "").strip() == "1"
 
 
 def join_host() -> Optional[str]:
