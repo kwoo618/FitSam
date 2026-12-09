@@ -748,7 +748,18 @@ function renderDone(view) {
   el("doneDiscBar").style.width = rate === null ? "0" : `${Math.round(rate * 100)}%`;
   el("doneDiscNote").textContent = `${disc.answered}문제 중 ${disc.correct}개 · 못 낸 문제 ${disc.no_answer}개`;
   el("doneWord").textContent = word.answered ? `${word.correct} / ${word.answered}` : "—";
-  el("doneTime").textContent = "—";
+  el("doneTime").textContent = speedText(view.response_ms && view.response_ms.this_class);
+}
+
+/** 평균 답한 시간 — 손이 멈춘 때부터 답을 낸 때까지. 판별과 단어는 따로 적는다. */
+function speedText(byTrack) {
+  if (!byTrack) return "—";
+  const parts = [];
+  for (const [track, label] of [["discrimination", "판별"], ["word", "단어"]]) {
+    const value = byTrack[track];
+    if (value !== null && value !== undefined) parts.push(`${label} ${(value / 1000).toFixed(1)}초`);
+  }
+  return parts.length ? parts.join(" · ") : "—";
 }
 
 function renderMe(view) {
@@ -758,7 +769,7 @@ function renderMe(view) {
   el("meTitle").textContent = `${view.name}의 기록`;
   el("meCount").textContent = `${progress.sessions}번`;
   el("meAcc").textContent = `${percent(disc.accuracy)} / ${percent(word.accuracy)}`;
-  el("meSpeed").textContent = "—";
+  el("meSpeed").textContent = speedText(view.response_ms && view.response_ms.overall);
   const trend = el("meTrend");
   clear(trend);
   for (const point of disc.sessions) {

@@ -1520,7 +1520,25 @@ def class_me(request: Request, class_id: int, token: str = Query("")) -> Dict[st
     if view["phase"] in (Phase.LOBBY, Phase.FINISHED):
         view["progress"] = learner_progress(request, student.learner_name)
         view["letters"] = _student_letters(station, student.learner_id)
+        view["response_ms"] = _student_response_ms(station, student)
     return view
+
+
+def _student_response_ms(station, student) -> Dict[str, Dict[str, Optional[float]]]:
+    """평균 답한 시간 — 손이 멈춘 때(`items.ready_at`)부터 낸 때(`items.answered_at`)까지, 서버 시각
+    (명세서 6장). 스키마는 그대로다 — 두 칸은 CURI 때부터 문항마다 남는다. 트랙은 합치지 않는다.
+    `this_class` 는 이 수업의 기록 세션, `overall` 은 이 학번 이름의 모든 기록이다."""
+    with station.database.session() as db:
+        return {
+            "this_class": {
+                track: track_summary(db, track, session_id=student.session_id).avg_response_ms
+                for track in TRACKS
+            },
+            "overall": {
+                track: track_summary(db, track, learner_id=student.learner_id).avg_response_ms
+                for track in TRACKS
+            },
+        }
 
 
 def _student_letters(station, learner_id: int) -> Dict[str, Any]:

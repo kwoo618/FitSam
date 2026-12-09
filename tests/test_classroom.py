@@ -471,3 +471,44 @@ def test_starting_without_a_plan_is_a_structured_failure(teacher):
     class_id, _plan = _open_and_plan(teacher)
     response = teacher.post(f"/api/class/{class_id}/start", json={})
     assert response.status_code == 400 and response.json()["code"] == "PLAN_REQUIRED"
+
+
+# --------------------------------------------------------------------------- #
+# 응답 시간 — 손이 멈춘 때부터 낸 때까지, 서버 시각 (명세서 6장)
+# --------------------------------------------------------------------------- #
+
+def test_the_response_time_runs_from_the_hand_stopping_to_the_submission(station, app, teacher, clock):
+    """스키마를 바꾸지 않는다 — `items.ready_at` · `answered_at` 두 칸에 이미 남는다. 학생 화면은
+    수업 끝 · 대기에서만 받고(문항 중에는 없다), 트랙은 합치지 않는다."""
+    class_id, plan_id = _open_and_plan(teacher, discrimination=1, word=1)
+    with _student(app, 1) as a:
+        ta = _join(a, class_id, "20261034", "김민지")
+        teacher.post(f"/api/class/{class_id}/auto", json={"enabled": False})
+        teacher.post(f"/api/class/{class_id}/start", json={"plan_id": plan_id})
+        # 판별은 2.5초, 단어는 6초 뒤에 낸다 — 두 값이 서로의 칸으로 새지 않는지 본다
+        for wait in (2.5, 6.0):
+            expected = teacher.get(f"/api/class/{class_id}/live").json()["item"]["letters"]
+            clock.advance(wait)
+            a.post(f"/api/class/{class_id}/answer", json={"token": ta, "answer": expected})
+            during = a.get(f"/api/class/{class_id}/me", params={"token": ta}).json()
+            assert during["phase"] == Phase.ANSWERING and "response_ms" not in during
+            teacher.post(f"/api/class/{class_id}/reveal")
+            revealed = a.get(f"/api/class/{class_id}/me", params={"token": ta}).json()
+            assert revealed["phase"] == Phase.REVEAL and "response_ms" not in revealed
+            teacher.post(f"/api/class/{class_id}/next")
+        done = a.get(f"/api/class/{class_id}/me", params={"token": ta}).json()
+    assert done["phase"] == Phase.FINISHED
+    with station.database.session() as db:
+        stored = {
+            row.track: (row.answered_at - row.ready_at).total_seconds() * 1000
+            for row in db.query(Item).all()
+        }
+    assert set(stored) == {"discrimination", "word"}
+    assert stored["discrimination"] >= 2500 and stored["word"] >= 6000
+    assert stored["discrimination"] != stored["word"]
+    assert done["response_ms"]["this_class"] == stored
+    assert done["response_ms"]["overall"] == stored
+    # 교사 결과 탭이 쓰는 기존 창구에도 같은 값이 나온다
+    stats = teacher.get("/api/learners/20261034%20김민지/stats").json()
+    for track, value in stored.items():
+        assert stats["by_track"][track]["avg_response_ms"] == value
