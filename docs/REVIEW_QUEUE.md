@@ -109,6 +109,7 @@ Claude Code가 작업 중 내린 선택, 보류한 일, 실기에서만 확인�
 | 2 | `test_the_page_has_no_build_step_and_no_cdn` 을 "`vendor/qrcode.js` 하나만 허용" 으로 좁힘 | 사용자 지시(QR 은 web/vendor/ 에) 와 "단일 파일" 테스트가 부딪힘. CDN · 프레임워크 금지는 그대로 | QR 코드를 station.html 안에 넣기 | `tests/test_routes.py` |
 | 2 | (해결, 후속 E — §69) 교사 PC 주소가 여럿이면 순서는 `FITSAM_JOIN_HOST` → 기본 경로 어댑터 → 나머지(OS 순서), ① 에서 교사가 라디오로 고르고 QR 이 따른다. 글자 순 정렬 없음 | 이 PC 에 3개(192.168.1.8 + 가상 어댑터 2)가 잡혔고, 글자 순이면 가상 어댑터가 첫째가 될 수 있었다 | 서버가 한 주소만 주기 | `web/station.html` `renderClass` · `renderJoinPick`, `server/routes/api.py` `_join_urls`, `server/auth.py` `default_route_address` · `join_host` |
 | 2 | (후속 E) `scripts/run_class.ps1` 이 찍는 주소는 `Get-NetIPAddress` 순서이고 `FITSAM_JOIN_HOST` 를 모른다 — ① 화면 순서와 다를 수 있다 | 스크립트는 안내용, 기준은 ① 화면 | 스크립트도 같은 순서로 | `scripts/run_class.ps1` |
+| 2 | (후속 J) `tests/test_page_js.py` 는 Node 가 없으면 **실패**한다 — 이제 verify 통과에 Node 가 필요하다. `tests/test_qrcode.py` 는 여전히 건너뛴다(정책이 다르다) | 사용자 지시(건너뛰면 검사가 조용히 꺼진다). QR 쪽은 이번 지시 범위 밖이라 두었다 | QR 테스트도 실패로 맞추기 · CLAUDE.md 스택 줄에 Node 추가 | `tests/test_qrcode.py`, `CLAUDE.md` |
 | 2 | (해결, 후속 C) 학생 화면 "평균 답한 시간" · "읽는 속도" 는 "—" | 학생별 응답 시간 요약 API 가 아직 없다 | 응답 시간 계산 추가 | `web/join.html` `renderDone` · `renderMe` |
 | 2 | 첫 화면에서 학번 · 이름을 넣고 [참여하기] → `/join?go=1` 이 열린 수업에 바로 참여 | 두 번 누르지 않게 | join 화면에서 다시 누르기 | `web/index.html`, `web/join.html` `findClass` |
 
