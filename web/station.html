@@ -1191,6 +1191,9 @@
      발표장 뒤에서 읽혀야 한다. 본문보다 크게 두고, blocked 는 한 눈에 갈리게
      한다 (PRD 14.2, 15.2). */
   #teacherMode .logHead { display: flex; justify-content: space-between; align-items: baseline; gap: var(--sp-4); }
+  #teacherMode summary.logHead { cursor: pointer; }
+  #teacherMode .demoHand iframe { display: block; width: 100%; height: 360px; border: 0; border-radius: 12px; background: #fff; }
+  #teacherMode .devInfo > summary { cursor: pointer; color: var(--text-2); }
   #teacherMode .logHead .count { font: 800 1rem var(--sans); color: var(--text-2); font-variant-numeric: tabular-nums; }
   /* MCP 설명 — 접혀 있다. 펼쳐도 로그보다 작게 둔다. 로그가 주인공이다. */
   #teacherMode details.mcpAbout { margin-top: var(--sp-3); }
@@ -1304,7 +1307,7 @@
       <button class="navItem" type="button" data-view="demo">2. 글자 시범</button>
       <button class="navItem" type="button" data-view="plan" title="문제 세트를 만들고 승인하며, 에이전트의 호출 기록을 봅니다">3. 문제 세트</button>
       <button class="navItem" type="button" data-view="live">4. 수업 진행</button>
-      <button class="navItem" type="button" data-view="confusion" title="로봇손이 보여 준 글자와 학습자가 고른 답을 트랙별 격자로 봅니다">5. 결과</button>
+      <button class="navItem" type="button" data-view="confusion" title="로봇손이 보여 준 글자와 학생이 고른 답을 판별 · 단어 따로 격자로 봅니다">5. 결과</button>
       <button class="navItem" type="button" data-view="rx">개별 처방 (1:1)</button>
       <button class="navItem" type="button" data-view="guide">운영 안내</button>
       <!-- 비상 정지. 기존 `/api/device/stop` 그대로 — 손을 안전 자세로, 세션은 살린다 (§45) -->
@@ -1760,7 +1763,9 @@
         <div class="card navy" aria-labelledby="demoNowTitle">
           <h2 id="demoNowTitle">지금 로봇손이 보여주는 글자</h2>
           <p class="bigLetter" id="demoLetter">—</p>
-          <p class="note">모의 손 그림은 1. 수업 준비의 [모의 손 화면 열기] 새 창에서 봅니다.</p>
+          <!-- 실물 손이 없으면(모의 장치) 모의 손 그림을 여기에 — mockhand.html 을 그대로 넣는다 (§77 · §82) -->
+          <div class="demoHand" id="demoHand" hidden><iframe id="demoHandFrame" title="모의 손" src="about:blank"></iframe></div>
+          <p class="note" id="demoHandNote">실물 손이 없으면 여기에 모의 손 그림이 나옵니다.</p>
         </div>
         <div class="card" aria-labelledby="demoScreenTitle">
           <h2 id="demoScreenTitle">학생 화면</h2>
@@ -1775,6 +1780,9 @@
         <div class="card" aria-labelledby="demoKeysTitle">
           <h2 id="demoKeysTitle">글자를 눌러 보여주기</h2>
           <div class="keys" id="demoKeys"></div>
+          <!-- 헷갈리는 짝 번갈아 보여주기 — 누를 때마다 짝의 다른 글자 (시안 글자 시범, §82) -->
+          <h3 class="sub">짝 번갈아 보여주기</h3>
+          <div class="keys" id="demoPairs"></div>
           <div class="keys">
             <button type="button" id="demoNeutral" disabled>중립 자세</button>
             <button type="button" id="demoSafe" disabled>편 손</button>
@@ -1822,7 +1830,7 @@
               <div>
                 <label for="wordCount">단어 문항 수</label>
                 <input type="number" id="wordCount" value="4" min="0" max="40">
-                <p class="hint">영어 단어를 보여 주는 문항. 두 트랙의 기록은 따로 셉니다</p>
+                <p class="hint">영어 단어를 보여 주는 문항. 판별과 단어 기록은 따로 셉니다</p>
               </div>
             </div>
             <!-- 수업 속도 — 글자 하나를 잡고 있는 시간. 수업할 때만 쓴다 (§79). 1:1 은 계획의 값 그대로 -->
@@ -1840,7 +1848,7 @@
             <span class="note" id="planNote"></span>
             <p class="note full">
               모델을 부르므로 20초 안팎 걸립니다. 모델을 쓸 수 없거나 검증에 두 번 실패하면
-              규칙으로 만듭니다(규칙 폴백). 어느 쪽이든 승인 전에는 실행되지 않습니다.
+              규칙으로 만듭니다. 어느 쪽이든 승인 전에는 실행되지 않습니다.
               [부스 체험 3문항] 은 모델을 부르지 않아 바로 나옵니다(판별 3 · 단어 0).
             </p>
           </div>
@@ -1851,17 +1859,17 @@
 
             <h3 class="sub">만든 계획</h3>
             <p class="note" id="planMeta"></p>
-            <p class="hint">계획 번호 · 만든 방법(모델 또는 규칙 폴백) · 모델에 물은 횟수 · 예상 시간</p>
+            <p class="hint">만든 방법(AI 모델 또는 규칙) · 모델에 물은 횟수 · 예상 시간</p>
             <p id="planRationale"></p>
 
             <table>
               <caption>계획된 문항</caption>
-              <thead><tr><th>#</th><th>트랙</th><th>글자</th><th>유지</th><th>경계</th></tr></thead>
+              <thead><tr><th>#</th><th>판별 · 단어</th><th>글자</th><th>유지</th><th>글자 사이 쉼</th></tr></thead>
               <tbody id="planItems"></tbody>
             </table>
             <p class="hint">
-              유지는 손이 한 글자를 보여 주는 시간입니다. 경계가 또박또박이면 글자 사이에 중립 자세가
-              지나가고, 연결이면 곧바로 이어집니다.
+              유지는 손이 한 글자를 보여 주는 시간입니다. 글자 사이 쉼이 있으면 글자 사이에 중립 자세가
+              지나가고, 없으면 곧바로 이어집니다.
             </p>
 
             <h3 class="sub">검증 결과</h3>
@@ -1902,11 +1910,12 @@
       </section>
 
       <section id="logPanel">
-        <div class="card">
-          <div class="logHead">
-            <h2>MCP 호출 로그</h2>
+        <!-- 개발자 정보 — AI 도구 호출 기록(MCP). 교사가 매번 볼 것이 아니라 접어 둔다 (§82) -->
+        <details class="card devInfo" id="devLog">
+          <summary class="logHead">
+            <h2><span aria-hidden="true">▸ </span>개발자 정보 · MCP 호출 로그</h2>
             <span class="count" id="logCount">0건</span>
-          </div>
+          </summary>
           <!-- 시연 ⑥ 의 핵심 패널이다 (PRD 14.2, 15.2) -->
           <p class="note">최신이 위입니다. <strong>차단된 호출은 붉은 줄로</strong> 나옵니다.</p>
           <details class="explain">
@@ -1985,7 +1994,7 @@ end_session(session_id=1)
           </ul>
           <ul class="log" id="log"></ul>
           <p class="empty" id="logEmpty">아직 호출이 없습니다.</p>
-        </div>
+        </details>
       </section>
     </div>
 
@@ -2113,7 +2122,7 @@ end_session(session_id=1)
           <strong>판별과 단어는 따로 봅니다.</strong> 단어는 철자를 알면 짐작으로 맞힐 수 있어서,
           합치면 손을 읽는 능력이 흐려집니다.
         </p>
-        <p class="note">[판별] · [단어] 로 볼 트랙을 고릅니다. 격자는 저절로 바뀌지 않습니다 — 훈련이 끝난 뒤에는 [새로고침] 을 누릅니다.</p>
+        <p class="note">[판별] · [단어] 로 볼 쪽을 고릅니다. 격자는 저절로 바뀌지 않습니다 — 수업이 끝난 뒤에는 [새로고침] 을 누릅니다.</p>
         </details>
         <div id="statsView"></div>
         <div class="error" id="statsError"></div>
@@ -2125,7 +2134,7 @@ end_session(session_id=1)
         <details class="explain">
           <summary>표 읽는 법</summary>
           <p class="note">
-            판별과 단어는 따로 셉니다. 순서 오류 · 평균 응답 · 강점 · 약점 쌍은 위에서 고른 트랙 기준입니다.
+            판별과 단어는 따로 셉니다. 순서 오류 · 평균 응답 · 강점 · 약점 쌍은 위에서 고른 [판별] · [단어] 기준입니다.
             평균 응답은 손이 멈춘 때부터 답을 낸 때까지(서버 시각)입니다. 강점은 최근 문항에서 두 번 이상 보고
             한 번도 다른 글자와 헷갈리지 않은 글자입니다. 이름을 누르면 위 혼동 행렬이 그 학생 것으로 바뀝니다.
           </p>
@@ -3269,6 +3278,8 @@ setInterval(() => {
 // ===================================================================== //
 
 const BOUNDARY_LABEL = { explicit: "또박또박", direct: "연결" };
+// 교사 화면의 표기 — 글자 사이에 중립 자세(쉼)가 지나가는가 (§82). 학습자 화면은 위 표기 그대로
+const TEACHER_BOUNDARY_LABEL = { explicit: "쉼 있음", direct: "쉼 없음" };
 // 교사가 손 쓸 수 없는 검사. 접어서 회색으로 내린다 — `estimated_seconds` 는
 // 모델의 추정과 스테이션 계산이 어긋난 것이고, 교사가 할 일이 없다.
 // **의도적으로 좁게 둔다.** 여기 넣는 것은 "읽지 않아도 된다" 고 단언하는
@@ -3287,14 +3298,14 @@ const CHECK_TEXT = {
   hold_ms_range: "유지 시간이 설정 범위를 벗어나 범위 안으로 맞췄습니다",
   length_range: "글자 수가 허용 범위 밖입니다",
   no_adjacent_repeat: "같은 글자가 연달아 나옵니다",
-  depth_pair_locked: "이 학습자에게 아직 열리지 않은 깊이쌍이 들어 있습니다",
+  depth_pair_locked: "이 학습자에게 아직 열리지 않은 다음 단계 글자 쌍이 들어 있습니다",
   heavy_letter_ratio: "한 글자가 판별 문항에 너무 자주 나옵니다",
   weak_pairs_covered: "이 학습자의 약점 쌍이 한 판별 문항 안에 함께 나오지 않습니다",
   recent_duplicate: "최근에 나간 문항과 같습니다",
   estimated_seconds: "계획의 예상 시간이 스테이션 계산과 다릅니다",
-  track_valid: "트랙 값이 잘못됐습니다",
-  boundary_valid: "경계 값이 잘못됐습니다",
-  word_repeat_boundary: "같은 글자가 연달아 있는 단어라 또박또박으로 바꿨습니다",
+  track_valid: "판별 · 단어 구분 값이 잘못됐습니다",
+  boundary_valid: "글자 사이 쉼 값이 잘못됐습니다",
+  word_repeat_boundary: "같은 글자가 연달아 있는 단어라 글자 사이에 쉼을 넣었습니다",
 };
 
 /**
@@ -3468,6 +3479,8 @@ async function loadStation() {
   }
 
   const serial = status.mode === "serial";
+  teacher.deviceMode = status.mode;  // ② 글자 시범의 모의 손 그림을 띄울지 (§82)
+  if (ui.mode === "teacher" && ui.view.teacher === "demo") showDemoHand();
   const state = status.calibration_hash_state;
   clear(node);
   stationRow(node, "연결", MODE_LABEL[status.mode] || status.mode, serial ? "ok" : null);
@@ -3478,7 +3491,8 @@ async function loadStation() {
   // 먼저 볼 줄이다.
   stationRow(node, "사용 중 세션",
       status.lock_holder === null || status.lock_holder === undefined
-        ? "없음 — 지금 로봇손을 쓰는 사람 없음" : `세션 ${status.lock_holder} 이 로봇손을 쓰는 중`);
+        ? "없음 — 지금 로봇손을 쓰는 사람 없음"
+        : room.id ? "이 수업이 로봇손을 쓰는 중" : "다른 화면이 로봇손을 쓰는 중");  // 번호는 아래 기술 정보에 (§82)
 
   // 불일치 — 교사가 할 일을 크게. `calibration_hash_ok === false` 만 본다
   // (`null` 은 "해당 없음" 이지 불일치가 아니다, §48.3).
@@ -3502,8 +3516,8 @@ async function loadStation() {
 }
 
 function sourceLabel(source) {
-  if (source === "rule") return "규칙 폴백";
-  if (source === "llm") return "LLM";
+  if (source === "rule") return "규칙으로 만듦";
+  if (source === "llm") return "AI 모델로 만듦";
   return source || "출처 미상";
 }
 
@@ -3568,10 +3582,12 @@ function appendLog(event) {
   teacher.logged += 1;
   // 누적 건수와 화면에 남은 건수를 구분해서 보인다. 상한에 걸린 뒤에도 "몇 번
   // 지나갔는가" 는 알아야 한다.
+  // 접혀 있어도 차단은 보이게 — 건수 옆에 차단 수 (시연 ⑥, §82)
+  if (item.className === "blocked") teacher.blocked = (teacher.blocked || 0) + 1;
   el("logCount").textContent =
-    teacher.logged > LOG_LIMIT
+    (teacher.logged > LOG_LIMIT
       ? `${teacher.logged}건 (최근 ${LOG_LIMIT}건 표시)`
-      : `${teacher.logged}건`;
+      : `${teacher.logged}건`) + (teacher.blocked ? ` · 차단 ${teacher.blocked}건` : "");
   el("logEmpty").hidden = true;
 }
 
@@ -3638,7 +3654,7 @@ async function loadStats() {
   if (!payload.items) {
     // 빈 격자를 그리지 않는다. 0 으로 채운 격자는 "기록이 없다" 와 "전부 0" 을
     // 구분하지 못한다.
-    add(view, "p", "empty", `${label} 트랙에 아직 기록이 없습니다.`);
+    add(view, "p", "empty", `${label}에 아직 기록이 없습니다.`);
     renderSkipped(view, payload.skipped);
     renderNextPrep(payload, label);
     return;
@@ -3697,7 +3713,7 @@ function renderMatrix(view, payload, label) {
   }
 
   const table = add(view, "table", "matrix");
-  add(table, "caption", null, `${label} 트랙 — 답한 문항 ${payload.items}개의 글자를 한 칸씩 셈`);
+  add(table, "caption", null, `${label} — 답한 문항 ${payload.items}개의 글자를 한 칸씩 셈`);
   const head = add(add(table, "thead"), "tr");
   add(head, "th", "corner", "보여 준 글자 ↓ · 고른 답 →");
   for (const given of payload.letters) add(head, "th", null, given).scope = "col";
@@ -3849,7 +3865,7 @@ async function loadTodayStudents(ticket) {
       add(tr, "td", null, t.answered ? `${t.correct} / ${t.answered} (${Math.round((t.correct / t.answered) * 100)}%)` : "—");
     }
   }
-  add(view, "p", "note", "학생 상세(강점 · 약점 · 깊이 쌍)는 그 학생의 전체 기록 기준입니다.");
+  add(view, "p", "note", "학생 상세(강점 · 약점 · 다음 단계 글자 쌍)는 그 학생의 전체 기록 기준입니다.");
   // 고른 학생의 상세는 전체 기록 창구로 (서버를 늘리지 않는다)
   const picked = teacher.learner && students.find((row) => row.learner_id === teacher.learner.id);
   if (!picked) {
@@ -3879,7 +3895,7 @@ function renderStudents(students, hidden) {
   const table = add(view, "table", "students");
   const head = add(add(table, "thead"), "tr");
   for (const title of ["학생", "판별 정확도", "단어 정확도", `순서 오류 (${label})`,
-                       `평균 응답 (${label})`, `강점 (${label})`, `약점 쌍 (${label})`, "깊이 쌍 단계"]) {
+                       `평균 응답 (${label})`, `강점 (${label})`, `약점 쌍 (${label})`, "다음 단계 글자 쌍"]) {
     add(head, "th", null, title).scope = "col";
   }
   const body = add(table, "tbody");
@@ -3965,7 +3981,7 @@ function renderStudentDetail(row) {
   add(terms, "li", null, `강점: ${strongLetters(mine).join(" · ") || "아직 없음"}`);
   add(terms, "li", null, `약점 쌍: ${weakPairs(mine, 3).join(" · ") || "없음"}`);
   add(terms, "li", null, `평균 응답: ${secondsText(mine.avg_response_ms)}`);
-  add(terms, "li", null, `깊이 쌍: ${depthText(row.progress.depth_pairs)}`);
+  add(terms, "li", null, `다음 단계 글자 쌍: ${depthText(row.progress.depth_pairs)}`);
 }
 
 // --------------------------------------------------------------------- //
@@ -4098,7 +4114,7 @@ function renderPlan(plan) {
   renderClassControls();
   renderVerdict(plan);
 
-  const source = plan.source === "rule" ? "규칙 폴백" : "LLM";
+  const source = sourceLabel(plan.source);
   const usage = (plan.attempts || [])
     .map((a) => a.usage)
     .filter(Boolean)
@@ -4106,8 +4122,9 @@ function renderPlan(plan) {
     .join(" / ");
   // 모델 사용량은 여기 싣지 않는다 — 교사가 조치할 것이 아니다. 아래 접힌
   // "내부 정보" 에 그대로 있다 (§57).
+  // 계획 번호 · 세션 번호는 접힌 "개발자 정보" 에만 (§82)
   el("planMeta").textContent =
-    `계획 ${plan.plan_id} · ${source} · 시도 ${(plan.attempts || []).length}회` +
+    `${source} · 모델에 물은 횟수 ${(plan.attempts || []).length}회` +
     ` · 예상 ${plan.estimated_seconds}초`;
   teacher.usage = usage;
 
@@ -4122,7 +4139,7 @@ function renderPlan(plan) {
     add(row, "td", "letters", item.letters);
     // 초로 적는다. `hold_ms` 는 글자 하나를 보여 주는 시간이라 "글자당" 을 붙인다 (§60).
     add(row, "td", null, `글자당 ${seconds(item.hold_ms)}`);
-    add(row, "td", null, BOUNDARY_LABEL[item.boundary] || item.boundary);
+    add(row, "td", null, TEACHER_BOUNDARY_LABEL[item.boundary] || item.boundary);
   });
 
   renderFindings(plan.findings || []);
@@ -4207,17 +4224,18 @@ function renderVerdict(plan) {
   if (plan.status === "pending") {
     add(node, "strong", null, "승인 대기 — 아무것도 실행되지 않았습니다");
     add(node, "div", null,
-        "검증을 통과했지만 세션은 만들어지지 않았고 로봇손도 잡지 않았습니다.");
-    add(node, "code", null, "session_id: null");
+        "검증을 통과했지만 아직 시작하지 않았고 로봇손도 잡지 않았습니다.");
   } else if (plan.status === "approved") {
-    add(node, "strong", null, `승인됨 — 세션 ${plan.session_id} 시작`);
+    add(node, "strong", null, "승인됨 — 시작했습니다");
     add(node, "div", null,
-        "로봇손 락을 잡았습니다. 학습자 모드에서 [시작] 을 누르면 계획된 문항이 순서대로 나갑니다.");
-    add(node, "code", null, `session_id: ${plan.session_id}`);
+        "로봇손을 잡았습니다. 학습자 모드에서 [시작] 을 누르면 계획된 문항이 순서대로 나갑니다.");
   } else {
-    add(node, "strong", null, "거부됨 — 세션이 만들어지지 않았습니다");
-    add(node, "code", null, "session_id: null");
+    add(node, "strong", null, "거부됨 — 시작하지 않았습니다");
   }
+  // 계획 번호 · 세션 번호는 개발자용 — 접어 둔다 (§82)
+  const dev = add(node, "details", "devInfo");
+  add(dev, "summary", null, "개발자 정보");
+  add(dev, "code", null, `plan_id: ${plan.plan_id} · session_id: ${plan.session_id ?? "null"}`);
 }
 
 // --------------------------------------------------------------------- //
@@ -4316,8 +4334,7 @@ async function resetLock() {
     // 무엇을 끝냈는지 그대로 쓴다. 끝낸 것이 없으면 없다고 쓴다.
     el("lockResetNote").textContent =
       result.ended_sessions.length
-        ? `세션 ${result.ended_sessions.join(", ")} 을 종료하고 손을 놓았습니다.` +
-          " 다시 승인하세요."
+        ? "진행 중이던 것을 끝내고 손을 놓았습니다. 다시 승인하세요."
         : "잠긴 세션이 없습니다. 손을 안전 자세로 되돌렸습니다.";
     // 막고 있던 원인이 사라졌다. 낡은 거부 문구를 남겨 두지 않는다.
     el("planError").textContent = "";
@@ -4419,7 +4436,7 @@ const TEACHER_HEAD = {
   demo: ["글자 시범", "학생에게 로봇손 자세를 보여주고, 헷갈리는 글자를 비교해 보세요."],
   plan: ["문제 세트", "문제 세트를 만들어 검증 결과를 보고 승인합니다. 에이전트가 부른 도구는 오른쪽 기록에 남습니다."],
   live: ["수업 진행", "로봇손 구동과 학생들의 응답을 실시간으로 확인하세요."],
-  confusion: ["결과", "로봇손이 보여 준 글자를 학생이 무엇으로 읽었는지 트랙별로 봅니다."],
+  confusion: ["결과", "로봇손이 보여 준 글자를 학생이 무엇으로 읽었는지 판별과 단어를 따로 봅니다."],
   rx: ["개별 처방 (1:1)", "학생 한 명에게 맞춘 세트로 이 PC에서 1:1 훈련을 합니다."],
 };
 // 처음 여는 화면은 안내다. 무엇을 하는 도구인지 모르는 채로 세션 화면에
@@ -4503,6 +4520,7 @@ function showView(view) {
   if (ui.mode === "learner" && view === "progress") { enterProgress(); }
   if (ui.mode === "learner" && view === "study") { enterStudy(); }
   if (ui.mode === "teacher" && view === "confusion") { loadStats(); }
+  if (ui.mode === "teacher" && view === "demo") showDemoHand();
 }
 
 /**
@@ -4582,6 +4600,7 @@ async function renderDemoKeys() {
       button.dataset.letter = letter;
       button.addEventListener("click", () => demoLetter(letter));
     }
+    renderDemoPairs(body.letters);
   } catch (error) {
     box.textContent = `글자 목록을 읽지 못했습니다 — ${error.message}`;
   }
@@ -4788,6 +4807,7 @@ function renderClassControls() {
   const open = Boolean(room.id);
   const busy = open && live && ["moving", "answering"].includes(live.phase);
   for (const button of el("demoKeys").querySelectorAll("button")) button.disabled = !open || busy;
+  for (const button of el("demoPairs").querySelectorAll("button")) button.disabled = !open || busy;
   el("demoNeutral").disabled = !open || busy;
   el("demoSafe").disabled = !open || busy;
   el("demoNote").textContent = !open
@@ -4805,6 +4825,33 @@ function renderClassControls() {
   renderPlanTarget();
 }
 
+// 번갈아 보여줄 짝 (시안 글자 시범). 이 손에 없는 글자가 있는 짝은 내놓지 않는다.
+const DEMO_PAIRS = [["V", "W"], ["E", "S"], ["D", "L"]];
+
+function renderDemoPairs(letters) {
+  const box = el("demoPairs");
+  clear(box);
+  for (const pair of DEMO_PAIRS.filter((p) => p.every((letter) => letters.includes(letter)))) {
+    const button = add(box, "button", "letterKey", pair.join(" / "));
+    button.type = "button";
+    let turn = 0;
+    button.addEventListener("click", async () => {
+      // 누를 때마다 짝의 다른 글자 — 보여 주지 못했으면 다음에 같은 글자를 다시
+      if (await demoLetter(pair[turn % 2])) turn += 1;
+    });
+  }
+}
+
+/** ② 글자 시범을 열면 — 모의 장치일 때만 모의 손 그림을 붙인다(창을 열 때 한 번). */
+function showDemoHand() {
+  const mock = teacher.deviceMode === "mock";
+  el("demoHand").hidden = !mock;
+  el("demoHandNote").hidden = mock;
+  if (mock && el("demoHandFrame").getAttribute("src") === "about:blank") {
+    el("demoHandFrame").src = "/mockhand.html?embed=1";
+  }
+}
+
 async function demoLetter(letter) {
   if (!room.id) return;
   const hidden = document.querySelector('input[name="demoShow"]:checked').value === "hide";
@@ -4812,9 +4859,11 @@ async function demoLetter(letter) {
   try {
     await teacherCall("POST", `/api/class/${room.id}/demo-letter`, { letter, hidden });
     el("demoLetter").textContent = letter === "neutral" ? "중립" : letter === "safe" ? "편 손" : letter;
+    return true;
   } catch (error) {
     el("demoError").textContent = error.message;
     el("demoError").hidden = false;
+    return false;
   }
 }
 

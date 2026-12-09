@@ -233,3 +233,32 @@ def test_the_result_tab_starts_on_today_and_switches_to_all_records(client):
     assert 'id="scopeToday" aria-pressed="true"' in station and 'id="scopeAll" aria-pressed="false"' in station
     assert 'scope: "today",' in station
     assert "? `/api/class/today?track=${teacher.track}${scope}`" in station
+
+
+def test_the_teacher_screen_speaks_plainly_and_folds_developer_details(client):
+    """교사 화면 말 다듬기 (§82). 개발 용어는 쉬운 말로, 세션 번호 · MCP 로그는 "개발자 정보" 접기 안에."""
+    station = _page(client, "/station.html")
+    teacher = station[station.index('<div id="teacherMode"'):station.index("<script")]
+    visible = re.sub(r"<!--.*?-->", "", teacher, flags=re.S)
+    mcp = visible[visible.index('<details class="card devInfo" id="devLog">'):]
+    outside = visible[:visible.index('<details class="card devInfo" id="devLog">')]
+    for word in ("폴백", "트랙", "또박또박", "깊이쌍", "깊이 쌍", "session_id", "LLM"):
+        assert word not in outside, word
+    assert '<h2><span aria-hidden="true">▸ </span>개발자 정보 · MCP 호출 로그</h2>' in mcp
+    assert 'if (source === "rule") return "규칙으로 만듦";' in station
+    assert 'const TEACHER_BOUNDARY_LABEL = { explicit: "쉼 있음", direct: "쉼 없음" };' in station
+    assert '"다음 단계 글자 쌍"' in station
+    # 계획 · 세션 번호는 접힌 개발자 정보 안
+    verdict = station[station.index("function renderVerdict("):]
+    verdict = verdict[:verdict.index("\n}\n")]
+    assert 'add(dev, "summary", null, "개발자 정보");' in verdict
+    assert all("add(dev, \"code\"" in line for line in verdict.splitlines() if "session_id" in line)
+
+
+def test_the_demo_view_draws_the_mock_hand_and_alternates_pairs(client):
+    """② 글자 시범 — 모의 장치면 모의 손 그림, [V/W] [E/S] [D/L] 번갈아 보여주기 (§82)."""
+    station = _page(client, "/station.html")
+    assert 'id="demoHandFrame"' in station and 'el("demoHandFrame").src = "/mockhand.html?embed=1";' in station
+    assert 'const DEMO_PAIRS = [["V", "W"], ["E", "S"], ["D", "L"]];' in station
+    assert "if (await demoLetter(pair[turn % 2])) turn += 1;" in station
+
