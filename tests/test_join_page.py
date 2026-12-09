@@ -225,3 +225,11 @@ def test_the_watch_screen_shows_the_letter_number_and_the_teacher_picks_a_speed(
     for markup in ('value="3000"> 느리게 3.0초', 'value="1600" checked> 보통 1.6초', 'value="1000"> 빠르게 1.0초'):
         assert markup in station
     assert "hold_ms: Number(speed ? speed.value : CLASS_HOLD_DEFAULT_MS)" in station
+
+
+def test_the_result_tab_starts_on_today_and_switches_to_all_records(client):
+    """⑤ 결과 기본은 오늘 수업, [전체 기록] 으로 전환 (§81)."""
+    station = _page(client, "/station.html")
+    assert 'id="scopeToday" aria-pressed="true"' in station and 'id="scopeAll" aria-pressed="false"' in station
+    assert 'scope: "today",' in station
+    assert "? `/api/class/today?track=${teacher.track}${scope}`" in station

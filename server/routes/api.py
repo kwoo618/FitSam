@@ -24,7 +24,9 @@ from server.db import (
     TRACK_DISCRIMINATION,
     TRACK_WORD,
     TRACKS,
+    Item,
     Learner,
+    TrainingSession,
     count_answered_sessions,
     load_difficulty,
 )
@@ -54,6 +56,7 @@ from server.session import (
 from server.study import letters_payload
 from server.stats import (
     TrackSummary,
+    UnknownTrackError,
     accuracy_by_hold_ms,
     confusion_counts,
     confusion_matrix as build_confusion_matrix,
@@ -1496,6 +1499,77 @@ def open_class(request: Request, body: Dict[str, Any] = Body(default={})) -> Dic
     name = " ".join(str(body.get("name") or "").split())[:40] or "수업"
     room = station.new_class(name)
     return _class_payload(request, room)
+
+
+@router.get("/class/today")
+def class_today(
+    request: Request,
+    track: str = Query(..., description="discrimination | word. 필수다."),
+    learner_id: Optional[int] = Query(None),
+) -> Dict[str, Any]:
+    """⑤ 결과의 "오늘 수업" (교사 전용, DECISIONS §81).
+
+    가장 최근 수업(열려 있거나 이 서버가 켜진 뒤 마지막으로 닫힌 것)이 연 **학생 기록 세션만** 센다.
+    혼동 행렬은 `/stats/confusion` 과 같은 모양이고 세션마다 `stats.confusion_matrix(session_id=…)` 를 더한다 —
+    세는 법은 그대로다. 트랙은 필수이고 합치지 않는다. 학생별로는 트랙마다 답한 수 · 맞힌 수만.
+    """
+    if track not in TRACKS:
+        raise UnknownTrackError(f"track is {track!r}, expected one of {list(TRACKS)}")
+    station = _station(request)
+    room = station.classes[max(station.classes)] if station.classes else None
+    payload: Dict[str, Any] = {
+        "class_id": room.class_id if room else None,
+        "class_name": room.name if room else None,
+        "students": [],
+        "track": track,
+        "letters": [],
+        "cells": [],
+        "items": 0,
+        "skipped": {},
+        "listed_pairs": [list(p.pair) for p in station.config.confusion_pairs],
+    }
+    if room is None:
+        return payload
+    session_ids = list(room.record_session_ids)
+    with station.database.session() as db:
+        rows = db.scalars(select(TrainingSession).where(TrainingSession.id.in_(session_ids))).all() if session_ids else []
+        learners = {
+            row.id: row.name
+            for row in db.scalars(select(Learner).where(Learner.id.in_({r.learner_id for r in rows if r.learner_id})))
+        } if rows else {}
+        by_learner: Dict[int, Dict[str, Dict[str, int]]] = {}
+        for row in rows:
+            tracks = by_learner.setdefault(row.learner_id, {t: {"answered": 0, "correct": 0} for t in TRACKS})
+            for item in db.scalars(select(Item).where(Item.session_id == row.id, Item.result.is_not(None))):
+                tracks[item.track]["answered"] += 1
+                tracks[item.track]["correct"] += int(item.result == "correct")
+        payload["students"] = sorted(
+            (
+                {"learner_id": lid, "name": learners.get(lid, ""), "by_track": tracks}
+                for lid, tracks in by_learner.items()
+            ),
+            key=lambda entry: entry["name"],
+        )
+        scoped = [row.id for row in rows if learner_id is None or row.learner_id == learner_id]
+        letters: List[str] = []
+        cells: Dict[Any, Dict[str, Any]] = {}
+        skipped: Dict[str, int] = {}
+        for session_id in scoped:
+            matrix = build_confusion_matrix(db, station.config, track, session_id=session_id)
+            for letter in matrix.letters:
+                if letter not in letters:
+                    letters.append(letter)
+            for c in matrix.cells:
+                cell = cells.setdefault((c.expected, c.given), {
+                    "expected": c.expected, "given": c.given, "count": 0,
+                    "diagonal": c.diagonal, "listed": c.listed,
+                })
+                cell["count"] += c.count
+            payload["items"] += matrix.items
+            for key, value in matrix.skipped.items():
+                skipped[key] = skipped.get(key, 0) + value
+    payload.update(letters=letters, cells=list(cells.values()), skipped=skipped)
+    return payload
 
 
 @router.get("/class/tv")

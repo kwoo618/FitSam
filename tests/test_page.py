@@ -505,11 +505,13 @@ def test_the_confusion_matrix_is_reached_only_from_teacher_mode(client):
     assert sorted(callers) == sorted([
         "loadStats();",                                                          # setTrack · startTeacher
         "loadStats();",
+        "loadStats();",                                                          # setScope (§81 오늘 수업 · 전체 기록)
         'el("statsRefresh").addEventListener("click", loadStats);',
         'if (ui.mode === "teacher" && view === "confusion") { loadStats(); }',
     ]), callers
     assert "loadStats();" in _function(body, "setTrack")
     assert "loadStats();" in _function(body, "startTeacher")
+    assert "loadStats();" in _function(body, "setScope")
     learner = _learner_markup(body)
     for forbidden in ("matrix", "대각선", "statsView", "혼동"):
         assert forbidden not in learner, forbidden

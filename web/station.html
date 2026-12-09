@@ -2080,6 +2080,9 @@ end_session(session_id=1)
       <div class="toolbar">
         <button class="toggle" id="trackDiscrimination" aria-pressed="true">판별</button>
         <button class="toggle" id="trackWord" aria-pressed="false">단어</button>
+        <!-- 기본은 오늘 수업(이 수업의 학생 기록 세션), 전체 기록은 전환 (§81) -->
+        <button class="toggle" id="scopeToday" aria-pressed="true">오늘 수업</button>
+        <button class="toggle" id="scopeAll" aria-pressed="false">전체 기록</button>
         <button id="statsRefresh">새로고침</button>
         <p class="scope" id="statsScope">반 전체 (모든 학습자)</p>
       </div>
@@ -3336,6 +3339,7 @@ const teacher = {
   // 마지막 계획의 모델 사용량 한 줄. 접힌 "내부 정보" 에 싣는다.
   usage: "",
   track: "discrimination",
+  scope: "today",  // ⑤ 결과 범위 — "today"(가장 최근 수업의 학생 기록 세션) | "all" (§81)
   logged: 0,
   // 결과 화면에서 고른 학생 `{ name, id }`. 없으면 반 전체다.
   learner: null,
@@ -3575,6 +3579,14 @@ function appendLog(event) {
 // 혼동 행렬 — 트랙별로만
 // --------------------------------------------------------------------- //
 
+function setScope(scope) {
+  teacher.scope = scope;
+  el("scopeToday").setAttribute("aria-pressed", String(scope === "today"));
+  el("scopeAll").setAttribute("aria-pressed", String(scope === "all"));
+  teacher.learner = null;  // 범위가 바뀌면 고른 학생을 내려놓는다(다른 범위의 표에 없을 수 있다)
+  loadStats();
+}
+
 function setTrack(track) {
   teacher.track = track;
   el("trackDiscrimination").setAttribute(
@@ -3590,15 +3602,21 @@ async function loadStats() {
   const view = el("statsView");
   clear(view);
   add(view, "p", "note", "불러오는 중…");
-  el("statsScope").textContent = teacher.learner
-    ? `${teacher.learner.name} 의 기록만` : "반 전체 (모든 학습자)";
+  const today = teacher.scope === "today";
+  el("statsScope").textContent = today
+    ? (teacher.learner ? `오늘 수업 · ${teacher.learner.name}` : "오늘 수업 (이 수업에 들어온 학생)")
+    : (teacher.learner ? `${teacher.learner.name} 의 전체 기록` : "전체 기록 (모든 학습자)");
   loadStudents();
 
   // 학생을 고르면 그 학생의 격자다 (명세서 4장 ⑤ "학생 클릭 시 개인").
   const scope = teacher.learner ? `&learner_id=${teacher.learner.id}` : "";
+  // 오늘 수업 — 가장 최근 수업의 학생 기록 세션만, 같은 모양의 격자 (§81)
+  const url = today
+    ? `/api/class/today?track=${teacher.track}${scope}`
+    : `/api/stats/confusion?track=${teacher.track}${scope}`;
   let payload;
   try {
-    payload = await teacherCall("GET", `/api/stats/confusion?track=${teacher.track}${scope}`);
+    payload = await teacherCall("GET", url);
   } catch (error) {
     if (ticket !== teacher.statsLoad) return;
     clear(view);
@@ -3611,6 +3629,12 @@ async function loadStats() {
   if (ticket !== teacher.statsLoad) return;
   clear(view);
   const label = TRACK_LABEL[teacher.track];
+  if (today && payload.class_id === null) {
+    add(view, "p", "empty", "서버를 켠 뒤 연 수업이 아직 없습니다. 지난 기록은 [전체 기록] 에서 봅니다.");
+    renderNextPrep(null, label);
+    return;
+  }
+  if (today) el("statsScope").textContent += ` · ${payload.class_name}`;
   if (!payload.items) {
     // 빈 격자를 그리지 않는다. 0 으로 채운 격자는 "기록이 없다" 와 "전부 0" 을
     // 구분하지 못한다.
@@ -3647,7 +3671,8 @@ function renderNextPrep(payload, label) {
     add(item, "span", null, `${count}번 헷갈림`);
   }
   el("nextPrepEmpty").hidden = ranked.length > 0;
-  el("nextPrepScope").textContent = `${teacher.learner ? `${teacher.learner.name} 의 기록` : "반 전체"} · ${label} 트랙 · 많이 헷갈린 쌍 순`;
+  const span = teacher.scope === "today" ? "오늘 수업" : "전체 기록";
+  el("nextPrepScope").textContent = `${span} · ${teacher.learner ? teacher.learner.name : "반 전체"} · ${label} · 많이 헷갈린 쌍 순`;
 }
 
 /**
@@ -3750,6 +3775,10 @@ function depthText(depth) {
 async function loadStudents() {
   const ticket = ++teacher.studentsLoad;
   el("studentsError").textContent = "";
+  if (teacher.scope === "today") {
+    loadTodayStudents(ticket);
+    return;
+  }
   let rows;
   try {
     const names = (await teacherCall("GET", "/api/learners")).learners || [];
@@ -3781,6 +3810,62 @@ async function loadStudents() {
     return;
   }
   renderStudentDetail(picked || null);
+}
+
+/** 오늘 수업의 학생별 표 — 이 수업의 기록 세션에서 판별 · 단어를 따로 센 정답 수 (§81). */
+async function loadTodayStudents(ticket) {
+  let payload;
+  try {
+    payload = await teacherCall("GET", `/api/class/today?track=${teacher.track}`);
+  } catch (error) {
+    if (ticket === teacher.studentsLoad) {
+      clear(el("studentsView"));
+      el("studentsError").textContent = error.message;
+    }
+    return;
+  }
+  if (ticket !== teacher.studentsLoad) return;
+  const view = el("studentsView");
+  clear(view);
+  // 들어왔지만 아직 답하지 않은 학생도 남긴다("—") — 누가 왔는지 보이게. 무응답은 세지 않는다(R9)
+  const students = payload.students;
+  if (!students.length) {
+    add(view, "p", "empty", "오늘 수업에 들어온 학생이 없습니다.");
+    renderStudentDetail(null);
+    return;
+  }
+  const table = add(view, "table", "students");
+  const head = add(add(table, "thead"), "tr");
+  for (const title of ["학생", "판별 (오늘)", "단어 (오늘)"]) add(head, "th", null, title).scope = "col";
+  const body = add(table, "tbody");
+  for (const row of students) {
+    const tr = add(body, "tr");
+    const button = add(add(tr, "td"), "button", "namebtn", row.name);
+    button.type = "button";
+    button.setAttribute("aria-pressed", String(!!teacher.learner && teacher.learner.id === row.learner_id));
+    button.addEventListener("click", () => selectLearner({ name: row.name, stats: { learner_id: row.learner_id } }));
+    for (const track of ["discrimination", "word"]) {
+      const t = row.by_track[track];
+      add(tr, "td", null, t.answered ? `${t.correct} / ${t.answered} (${Math.round((t.correct / t.answered) * 100)}%)` : "—");
+    }
+  }
+  add(view, "p", "note", "학생 상세(강점 · 약점 · 깊이 쌍)는 그 학생의 전체 기록 기준입니다.");
+  // 고른 학생의 상세는 전체 기록 창구로 (서버를 늘리지 않는다)
+  const picked = teacher.learner && students.find((row) => row.learner_id === teacher.learner.id);
+  if (!picked) {
+    renderStudentDetail(null);
+    return;
+  }
+  try {
+    const name = encodeURIComponent(picked.name);
+    const [stats, progress] = await Promise.all([
+      teacherCall("GET", `/api/learners/${name}/stats`),
+      teacherCall("GET", `/api/learners/${name}/progress`),
+    ]);
+    if (ticket === teacher.studentsLoad) renderStudentDetail({ name: picked.name, stats, progress });
+  } catch (error) {
+    if (ticket === teacher.studentsLoad) el("studentsError").textContent = error.message;
+  }
 }
 
 function renderStudents(students, hidden) {
@@ -4290,6 +4375,8 @@ el("lockResetBtn").addEventListener("click", resetLock);
 el("trackDiscrimination").addEventListener("click", () => setTrack("discrimination"));
 el("trackWord").addEventListener("click", () => setTrack("word"));
 el("statsRefresh").addEventListener("click", loadStats);
+el("scopeToday").addEventListener("click", () => setScope("today"));
+el("scopeAll").addEventListener("click", () => setScope("all"));
 el("detailAllBtn").addEventListener("click", () => selectLearner(null));
 el("detailRxBtn").addEventListener("click", () => {
   if (!teacher.learner) return;

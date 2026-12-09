@@ -938,3 +938,64 @@ def test_watching_students_get_the_letter_number_but_not_the_letter(station, app
     # 손이 다 보여 준 뒤(답 받기)에는 번호가 빠진다
     assert room.phase == Phase.ANSWERING and "letter" not in room.tv_view()
 
+
+
+# --------------------------------------------------------------------------- #
+# ⑤ 결과 "오늘 수업" — 이 수업의 학생 기록 세션만 (DECISIONS §81, 후속 U6)
+# --------------------------------------------------------------------------- #
+
+def test_today_counts_only_this_class_records(station, app, teacher):
+    # 지난 수업 — 같은 학생이 틀린 기록이 있다
+    old_id, old_plan = _open_and_plan(teacher, discrimination=1, word=0)
+    with _student(app, 1) as a:
+        ta = _join(a, old_id, "20261034", "김민지")
+        teacher.post(f"/api/class/{old_id}/auto", json={"enabled": False})
+        teacher.post(f"/api/class/{old_id}/start", json={"plan_id": old_plan})
+        expected = teacher.get(f"/api/class/{old_id}/live").json()["item"]["letters"]
+        a.post(f"/api/class/{old_id}/answer", json={"token": ta, "answer": _wrong(expected)})
+        teacher.post(f"/api/class/{old_id}/next")
+        teacher.post(f"/api/class/{old_id}/end")
+    # 오늘 수업 — 맞힌다 (판별 2)
+    class_id, plan_id = _open_and_plan(teacher, discrimination=2, word=0)
+    with _student(app, 1) as a, _student(app, 2) as b:
+        ta = _join(a, class_id, "20261034", "김민지")
+        _join(b, class_id, "20261077", "이서준")  # 답하지 않는다
+        teacher.post(f"/api/class/{class_id}/auto", json={"enabled": False})
+        teacher.post(f"/api/class/{class_id}/start", json={"plan_id": plan_id})
+        _run_set(teacher, a, ta, class_id)
+    today = teacher.get("/api/class/today", params={"track": "discrimination"}).json()
+    assert today["class_id"] == class_id and today["class_name"] == "수어 기초"
+    mine = {row["name"]: row["by_track"] for row in today["students"]}
+    assert mine["20261034 김민지"]["discrimination"] == {"answered": 2, "correct": 2}
+    assert mine["20261077 이서준"]["discrimination"] == {"answered": 0, "correct": 0}
+    # 격자는 오늘 것만 — 대각선 밖(지난 수업의 오답)이 없다
+    assert today["items"] == 2 and all(cell["diagonal"] for cell in today["cells"])
+    every = teacher.get("/api/stats/confusion", params={"track": "discrimination"}).json()
+    assert every["items"] == 3 and not all(cell["diagonal"] for cell in every["cells"])
+    # 트랙은 합치지 않는다 · 학생 한 명으로 좁힌다 · 학생 기기는 못 본다
+    assert teacher.get("/api/class/today", params={"track": "word"}).json()["items"] == 0
+    assert teacher.get("/api/class/today", params={"track": "both"}).status_code == 400
+    other = [r["learner_id"] for r in today["students"] if r["name"] == "20261077 이서준"][0]
+    assert teacher.get("/api/class/today", params={"track": "discrimination", "learner_id": other}).json()["items"] == 0
+    with _student(app, 3) as phone:
+        assert phone.get("/api/class/today", params={"track": "discrimination"}).status_code == 403
+
+
+def test_today_keeps_the_tracks_apart(station, app, teacher):
+    class_id, plan_id = _open_and_plan(teacher, discrimination=2, word=1)
+    with _student(app, 1) as a:
+        ta = _join(a, class_id, "20261034", "김민지")
+        teacher.post(f"/api/class/{class_id}/auto", json={"enabled": False})
+        teacher.post(f"/api/class/{class_id}/start", json={"plan_id": plan_id})
+        _run_set(teacher, a, ta, class_id)
+    disc = teacher.get("/api/class/today", params={"track": "discrimination"}).json()
+    word = teacher.get("/api/class/today", params={"track": "word"}).json()
+    assert (disc["items"], word["items"]) == (2, 1)
+    assert disc["students"][0]["by_track"] == {
+        "discrimination": {"answered": 2, "correct": 2}, "word": {"answered": 1, "correct": 1},
+    }
+
+
+def test_today_without_any_class_is_empty(teacher):
+    today = teacher.get("/api/class/today", params={"track": "discrimination"}).json()
+    assert today["class_id"] is None and today["students"] == [] and today["items"] == 0
