@@ -723,6 +723,10 @@ def device_stop(request: Request) -> Dict[str, Any]:
     """
     station = _station(request)
     station.device.stop()
+    # 열린 수업이 있으면 멈춤으로 — 자동 진행이 손을 다시 움직이지 않게 (DECISIONS §67).
+    room = station.open_class()
+    if room is not None:
+        room.pause()
     return {"status": "stopped"}
 
 
@@ -1341,4 +1345,311 @@ def present_planned(request: Request, session_id: int) -> Dict[str, Any]:
     payload["status"] = "presented"
     payload["plan_id"] = stored.plan_id
     payload["remaining_items"] = len(stored.queue)
+    return payload
+
+
+# --------------------------------------------------------------------------- #
+# 핏샘 v2 — 교사 인증 · 1:N 수업 (명세서 2장 · 7.2, DECISIONS §67)
+#
+# `/api` 는 기본이 교사 전용이다 (`server/routes/__init__.py` 의 미들웨어). 학생이 부를 수
+# 있는 것은 `server/auth.py` 의 `STUDENT_ROUTES` 뿐이고, 학생 경로는 학생 토큰으로 **자기
+# 것만** 만진다.
+# --------------------------------------------------------------------------- #
+
+import socket  # noqa: E402
+
+from fastapi import Response  # noqa: E402
+
+from server.auth import (  # noqa: E402
+    COOKIE_NAME,
+    TeacherPasswordError,
+    TeacherPcOnlyError,
+)
+from server.classroom import (  # noqa: E402
+    ClassAlreadyOpenError,
+    ClassNotFoundError,
+    ClassPlanRequiredError,
+    Phase,
+    PlannedItem,
+)
+from server.db import Item, TrainingSession  # noqa: E402
+
+# 내 기록의 "잘 읽는 글자" 에 넣으려면 이만큼은 보여야 한다. 한 번 맞힌 것으로 잘 읽는다고
+# 하지 않는다. 표시 문턱이지 하드웨어 값이 아니다.
+STRONG_MIN_SHOWN = 2
+STRONG_TOP = 4
+WEAK_TOP = 2
+
+
+@router.get("/auth/whoami")
+def whoami(request: Request) -> Dict[str, Any]:
+    """첫 화면이 교사 카드를 열지 정한다. 학생 기기에서는 교사 카드가 비활성이다 (명세서 2장)."""
+    auth = _station(request).auth
+    return {
+        "teacher_pc": auth.is_teacher_pc(request),
+        "teacher": auth.has_cookie(request),
+        "password_required": auth.password_required,
+    }
+
+
+@router.post("/auth/teacher")
+def teacher_login(
+    request: Request, response: Response, body: Dict[str, Any] = Body(default={})
+) -> Dict[str, Any]:
+    """교사 로그인. **교사 PC 자신에서 온 요청만** — 다른 주소는 비밀번호가 맞아도 거부한다."""
+    station = _station(request)
+    auth = station.auth
+    if not auth.is_teacher_pc(request):
+        host = request.client.host if request.client else "?"
+        station.hub.publish(
+            MCP_LOG_CHANNEL,
+            {
+                "type": "blocked",
+                "reason": "TEACHER_PC_ONLY",
+                "name": "POST /api/auth/teacher",
+                "detail": f"teacher login from {host} refused",
+            },
+        )
+        raise TeacherPcOnlyError(f"teacher login is only accepted on the teacher PC, not {host}")
+    if not auth.check_password(str(body.get("password") or "")):
+        raise TeacherPasswordError("the teacher password does not match")
+    response.set_cookie(COOKIE_NAME, auth.issue(), httponly=True, samesite="strict")
+    return {"status": "teacher"}
+
+
+def _room(request: Request, class_id: int):
+    room = _station(request).classes.get(class_id)
+    if room is None:
+        raise ClassNotFoundError(f"class {class_id} does not exist")
+    return room
+
+
+def _join_urls(request: Request) -> List[str]:
+    """학생이 열 주소. 교사 PC 의 LAN 주소들 — 127.0.0.1 은 학생 기기에서 쓸 수 없다."""
+    port = request.url.port
+    suffix = f":{port}" if port else ""
+    hosts = set()
+    try:
+        for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
+            address = info[4][0]
+            if not address.startswith("127."):
+                hosts.add(address)
+    except OSError:
+        logger.warning("could not list the LAN addresses of this PC")
+    seen = request.url.hostname
+    if seen and seen not in ("127.0.0.1", "localhost", "::1", "testserver"):
+        hosts.add(seen)
+    return [f"http://{host}{suffix}/join" for host in sorted(hosts)]
+
+
+def _class_payload(request: Request, room) -> Dict[str, Any]:
+    return {
+        "class_id": room.class_id,
+        "class_name": room.name,
+        "phase": room.phase,
+        "students": len(room.students),
+        "join_urls": _join_urls(request),
+        "teacher_session_id": room.teacher_session_id,
+    }
+
+
+@router.post("/class", status_code=201)
+def open_class(request: Request, body: Dict[str, Any] = Body(default={})) -> Dict[str, Any]:
+    """수업을 연다 (교사). 교사 세션을 만들고 로봇손 락을 잡는다. 열린 수업은 하나뿐이다."""
+    station = _station(request)
+    if station.open_class() is not None:
+        raise ClassAlreadyOpenError("a class is already open; end it first")
+    name = " ".join(str(body.get("name") or "").split())[:40] or "수업"
+    room = station.new_class(name)
+    return _class_payload(request, room)
+
+
+@router.get("/class/current")
+def current_class(request: Request) -> Dict[str, Any]:
+    """지금 열린 수업 (학생도). 학생 참여 화면이 수업 이름을 그린다."""
+    room = _station(request).open_class()
+    if room is None:
+        raise ClassNotFoundError("no class is open")
+    return {
+        "class_id": room.class_id,
+        "class_name": room.name,
+        "phase": room.phase,
+        "students": len(room.students),
+    }
+
+
+@router.post("/class/{class_id}/join", status_code=201)
+def join_class(request: Request, class_id: int, body: Dict[str, Any] = Body(...)) -> Dict[str, Any]:
+    """학생 참여 — 학번 · 이름 → 학생 기록 세션과 학생 토큰."""
+    room = _room(request, class_id)
+    student = room.join(str(body.get("student_no") or ""), str(body.get("name") or ""))
+    return {
+        "token": student.token,
+        "class_id": room.class_id,
+        "class_name": room.name,
+        "student_no": student.student_no,
+        "name": student.name,
+        "first_time": student.first_time,
+    }
+
+
+@router.post("/class/{class_id}/input-mode")
+def class_input_mode(request: Request, class_id: int, body: Dict[str, Any] = Body(...)) -> Dict[str, Any]:
+    room = _room(request, class_id)
+    room.set_input_mode(str(body.get("token") or ""), str(body.get("mode") or ""))
+    return {"status": "ok"}
+
+
+@router.post("/class/{class_id}/answer")
+def class_answer(request: Request, class_id: int, body: Dict[str, Any] = Body(...)) -> Dict[str, Any]:
+    """학생 답. 공개 전까지 다시 내면 바꾼다. 채점·기록은 공개 때 그 학생의 기록 세션에."""
+    room = _room(request, class_id)
+    room.submit(str(body.get("token") or ""), str(body.get("answer") or ""))
+    return {"status": "received"}
+
+
+@router.get("/class/{class_id}/me")
+def class_me(request: Request, class_id: int, token: str = Query("")) -> Dict[str, Any]:
+    """학생 한 명의 화면 상태와 **자기** 기록 (내 기록). 다른 학생 것은 없다."""
+    station = _station(request)
+    room = _room(request, class_id)
+    view = room.student_view(token)
+    student = room.student(token)
+    # 내 기록(짝 힌트 · 정오 수)은 문항 밖에서만 싣는다. 답 받는 중에 실으면 [천천히 한 번 더]
+    # 의 2차 시도 동안 1차 답의 정오와 짝이 보여 정답이 샌다 (§65 · 명세서 9장 6번).
+    if view["phase"] in (Phase.LOBBY, Phase.FINISHED):
+        view["progress"] = learner_progress(request, student.learner_name)
+        view["letters"] = _student_letters(station, student.learner_id)
+    return view
+
+
+def _student_letters(station, learner_id: int) -> Dict[str, Any]:
+    """내 기록의 "잘 읽는 글자" · "조금 더 볼 글자" (판별 트랙만). 짝 힌트는 §65 로 연다."""
+    shown: Dict[str, int] = {}
+    with station.database.session() as db:
+        rows = db.execute(
+            select(Item.letters)
+            .join(TrainingSession, Item.session_id == TrainingSession.id)
+            .where(TrainingSession.learner_id == learner_id)
+            .where(Item.track == TRACK_DISCRIMINATION)
+            .where(Item.result.is_not(None))
+        ).scalars().all()
+        for letters in rows:
+            for letter in letters:
+                shown[letter] = shown.get(letter, 0) + 1
+        pairs = confusion_counts(
+            db, station.config, TRACK_DISCRIMINATION, learner_id=learner_id
+        )
+    missed = {letter for pc in pairs for letter in pc.pair}
+    strong = sorted(
+        (letter for letter, n in shown.items() if n >= STRONG_MIN_SHOWN and letter not in missed),
+        key=lambda letter: -shown[letter],
+    )[:STRONG_TOP]
+    hints = {frozenset(p.pair): p.hint for p in station.config.confusion_pairs}
+    weak = [
+        {"pair": list(pc.pair), "count": pc.count, "hint": hints.get(frozenset(pc.pair))}
+        for pc in pairs[:WEAK_TOP]
+    ]
+    return {"strong": strong, "weak": weak}
+
+
+def _class_items(station, stored) -> List[PlannedItem]:
+    return [
+        PlannedItem(
+            track=item.track,
+            letters=item.letters,
+            hold_ms=_clamp_hold_ms(station, item.hold_ms),
+            boundary=item.boundary,
+        )
+        for item in stored.plan.items
+    ]
+
+
+@router.post("/class/{class_id}/start")
+def start_class(request: Request, class_id: int, body: Dict[str, Any] = Body(...)) -> Dict[str, Any]:
+    """승인된 세트로 문제를 시작한다. **이 누름이 승인이다** — 계획은 여기서 approved 가 된다.
+
+    깊이쌍 해금은 계획을 검증한 학습자 기준이다(계획의 대상). 없으면 해금되지 않은 것으로
+    본다 — 게이트가 깊이쌍 문항을 거부한다 (보수적으로)."""
+    station = _station(request)
+    room = _room(request, class_id)
+    try:
+        plan_id = int(body.get("plan_id"))
+    except (TypeError, ValueError):
+        raise ClassPlanRequiredError("plan_id is required to start the class") from None
+    stored = station.plans.pending(plan_id)
+    if not stored.plan.items:
+        raise PlanStateError(f"plan {stored.plan_id} has no item left after validation")
+    learner_id = _learner_id_by_name(station, stored.learner_name)
+    with station.database.session() as db:
+        unlocked = (
+            depth_unlocked(db, station.config, TRACK_DISCRIMINATION, learner_id=learner_id)
+            if learner_id is not None
+            else False
+        )
+    items = _class_items(station, stored)
+    room.start(items, plan_id=stored.plan_id, depth_unlocked=unlocked)
+    station.plans.approve(stored.plan_id, room.teacher_session_id)
+    _publish_plan(station, "plan_decided", stored)
+    return room.live()
+
+
+def _class_action(name: str):
+    def action(request: Request, class_id: int) -> Dict[str, Any]:
+        room = _room(request, class_id)
+        getattr(room, name)()
+        return room.live()
+    action.__name__ = f"class_{name}"
+    return action
+
+
+for _path, _method in (
+    ("present", "present"),
+    ("reveal", "reveal"),
+    ("next", "next"),
+    ("replay", "replay"),
+    ("stop", "stop"),
+    ("heartbeat", "heartbeat"),
+):
+    router.add_api_route(f"/class/{{class_id}}/{_path}", _class_action(_method), methods=["POST"])
+
+
+@router.post("/class/{class_id}/demo-pair")
+def class_demo_pair(request: Request, class_id: int) -> Dict[str, Any]:
+    room = _room(request, class_id)
+    expected, given = room.demo_pair()
+    return {"status": "shown", "letters": [expected, given]}
+
+
+@router.post("/class/{class_id}/demo-letter")
+def class_demo_letter(request: Request, class_id: int, body: Dict[str, Any] = Body(...)) -> Dict[str, Any]:
+    """글자 시범 — 기록 없음. 학생 화면에도 방송한다 (가리고 맞혀 보기면 "?")."""
+    room = _room(request, class_id)
+    room.demo_letter(str(body.get("letter") or ""), hidden=bool(body.get("hidden")))
+    return {"status": "shown"}
+
+
+@router.post("/class/{class_id}/auto")
+def class_auto(request: Request, class_id: int, body: Dict[str, Any] = Body(...)) -> Dict[str, Any]:
+    room = _room(request, class_id)
+    room.set_auto(bool(body.get("enabled")))
+    return room.live()
+
+
+@router.post("/class/{class_id}/end")
+def end_class(request: Request, class_id: int) -> Dict[str, Any]:
+    room = _room(request, class_id)
+    session_id = room.teacher_session_id
+    room.end(status="done")
+    if session_id is not None:
+        _station(request).plans.forget_session(session_id)
+    return room.live()
+
+
+@router.get("/class/{class_id}/live")
+def class_live(request: Request, class_id: int) -> Dict[str, Any]:
+    """교사 화면 ④ — 제출 현황, 정답률, 답 분포. 정답 글자열은 교사에게만."""
+    room = _room(request, class_id)
+    payload = room.live()
+    payload["join_urls"] = _join_urls(request)
     return payload

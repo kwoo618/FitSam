@@ -51,3 +51,18 @@ def db():
 @pytest.fixture
 def clock():
     return FakeClock()
+
+
+@pytest.fixture(autouse=True)
+def teacher_pc_is_the_test_client(monkeypatch):
+    """TestClient 의 기본 주소 `"testclient"` 를 **교사 PC** 로 둔다 (핏샘 v2, DECISIONS §67).
+
+    CURI 때의 테스트는 전부 교사 PC 한 대에서 도는 흐름이다(1:1 훈련, MCP, 장치). v2 의
+    인증은 교사 PC 가 아닌 주소에서 온 구동·승인·장치 요청을 막으므로, 그 테스트들이 교사 PC
+    에서 왔다고 선언한다. 학생 기기를 흉내 내는 테스트는 `TestClient(client=("192.168.0.23",
+    …))` 처럼 다른 주소를 준다 — 그 주소는 여기 들어 있지 않다. 실제 서버의 교사 PC 주소는
+    `server.auth.LOOPBACK_HOSTS` 원래 값이다 (`tests/test_auth.py` 가 확인한다).
+    """
+    from server import auth
+
+    monkeypatch.setattr(auth, "LOOPBACK_HOSTS", auth.LOOPBACK_HOSTS | {"testclient"})

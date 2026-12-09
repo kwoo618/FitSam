@@ -118,6 +118,40 @@ DEVICE_MODE=mock
 
 `station.db` 는 이 명령을 친 폴더에 처음 기동할 때 생긴다.
 
+### 수업으로 띄우기 — 학생 기기가 붙을 때 (`--host 0.0.0.0`)
+
+위 명령은 교사 PC 자신(127.0.0.1)에서만 받는다. 1:N 수업은 학생 기기가 같은 와이파이로
+붙어야 하므로 모든 주소에서 받게 띄운다.
+
+```powershell
+$env:FITSAM_TEACHER_PASSWORD = "정한-비밀번호"   # 선택. 없으면 교사 PC 에서 확인 없이 들어간다
+powershell -ExecutionPolicy Bypass -File scripts\run_class.ps1
+# 같은 것:  .\.venv\Scripts\python.exe -m uvicorn server.routes:app --host 0.0.0.0 --port 8000
+```
+
+스크립트는 학생이 열 주소(`http://<교사 PC 주소>:8000/join`)를 찍어 준다. 교사 화면 ①
+수업 준비에서 [수업 열기] 를 누르면 같은 주소가 QR 로 나온다.
+
+**방화벽 — 처음 한 번.** 학생이 접속하지 못하면 Windows 방화벽이 8000번 포트를 막고 있는
+것이다. 스크립트는 방화벽을 건드리지 않는다. 관리자 PowerShell 에서 직접 허용한다.
+
+```powershell
+New-NetFirewallRule -DisplayName "FITSAM 8000" -Direction Inbound -Protocol TCP -LocalPort 8000 -Action Allow -Profile Private
+```
+
+와이파이 네트워크 프로필이 "개인(Private)" 이어야 한다. 학교 와이파이가 기기끼리의 연결을
+막으면 휴대용 공유기를 쓴다(인터넷 연결은 없어도 된다).
+
+**누가 무엇을 할 수 있나 (DECISIONS §67).**
+
+- 교사 PC 자신(127.0.0.1)에서 온 요청이 교사다. 로봇손 구동 · 계획 승인 · 장치 · 학생 기록 ·
+  혼동 행렬은 교사만 부른다. 다른 기기에서 부르면 403 `TEACHER_ONLY` 이고 교사 화면 MCP 로그에
+  "차단" 으로 남는다.
+- 교사 로그인(`POST /api/auth/teacher`)도 교사 PC 에서만 받는다. 다른 기기는 비밀번호가 맞아도
+  거부된다(`TEACHER_PC_ONLY`). **비밀번호는 정식 인증이 아닌 임시 인증이다.**
+- 학생 기기는 수업 참여 · 답 제출 · 자기 기록 보기만 한다. 학생 토큰으로 자기 것만 만진다.
+- MCP 서버는 교사 PC 에서 `http://127.0.0.1:8000` 을 부르므로 그대로 교사다.
+
 ---
 
 ## 3. 웹 화면 전체 설명

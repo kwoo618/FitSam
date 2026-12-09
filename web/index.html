@@ -127,14 +127,13 @@
       <h2 id="learnerTitle">수업에 참여하기</h2>
       <p>로봇손이 보여주는 글자를 읽고 답합니다. 내 답은 내 이름으로만 기록돼요.</p>
       <div class="fields">
-        <div><label for="studentNo">학번</label><input id="studentNo" inputmode="numeric" autocomplete="off" disabled></div>
-        <div><label for="studentName">이름</label><input id="studentName" autocomplete="off" disabled></div>
+        <div><label for="studentNo">학번</label><input id="studentNo" inputmode="numeric" autocomplete="off"></div>
+        <div><label for="studentName">이름</label><input id="studentName" autocomplete="off"></div>
       </div>
       <p class="why">기록은 학번으로 쌓여요. 이름이 같아도 섞이지 않습니다.</p>
       <div class="grow"></div>
-      <!-- 1:N 수업(2단계) 전에는 자리만 둔다 -->
-      <button class="go learner" id="joinBtn" type="button" disabled>참여하기</button>
-      <p class="why" id="joinNote">수업 참여는 준비 중이에요.</p>
+      <button class="go learner" id="joinBtn" type="button">참여하기</button>
+      <p class="why" id="joinNote" role="alert"></p>
     </section>
 
     <!-- 교사 -->
@@ -146,8 +145,8 @@
         <div><label for="teacherPassword">교사 비밀번호</label><input id="teacherPassword" type="password" autocomplete="off" disabled></div>
       </div>
       <div class="grow"></div>
-      <a class="go teacher" id="teacherBtn" href="/station.html?mode=teacher">교사로 들어가기</a>
-      <p class="why" id="teacherNote">비밀번호 확인은 아직 없습니다.</p>
+      <button class="go teacher" id="teacherBtn" type="button" disabled>교사로 들어가기</button>
+      <p class="why" id="teacherNote" role="alert">교사 PC인지 확인하고 있어요.</p>
     </section>
   </main>
 
@@ -158,7 +157,76 @@
 </div>
 <script>
 "use strict";
-document.getElementById("address").textContent = location.origin;
+
+// 첫 화면 — 역할 선택 (핏샘 v2 명세서 2장 · 3장).
+// 교사 카드는 교사 PC(이 서버가 도는 PC)에서만 열린다. 학생 기기에서는 비활성이다.
+// 서버도 같은 규칙으로 막는다 — 이 화면은 안내일 뿐 방어선이 아니다.
+const REMEMBER_KEY = "fitsam.student";
+
+function el(id) { return document.getElementById(id); }
+
+el("address").textContent = location.origin;
+
+try {
+  const saved = JSON.parse(localStorage.getItem(REMEMBER_KEY) || "null");
+  if (saved) { el("studentNo").value = saved.no || ""; el("studentName").value = saved.name || ""; }
+} catch (error) {
+  console.warn("저장된 학번을 읽지 못했다", error);
+}
+
+el("joinBtn").addEventListener("click", () => {
+  const no = el("studentNo").value.trim();
+  const name = el("studentName").value.trim();
+  if (!/^[0-9]+$/.test(no) || !name) {
+    el("joinNote").textContent = "학번은 숫자로, 이름과 함께 적어 주세요.";
+    return;
+  }
+  try { localStorage.setItem(REMEMBER_KEY, JSON.stringify({ no, name })); } catch (error) { /* 저장 못 해도 참여는 된다 */ }
+  location.href = "/join?go=1";
+});
+
+async function whoami() {
+  try {
+    const response = await fetch("/api/auth/whoami");
+    const me = await response.json();
+    if (!me.teacher_pc) {
+      el("teacherPassword").disabled = true;
+      el("teacherBtn").disabled = true;
+      el("teacherNote").textContent = "교사는 교사 PC에서 접속해 주세요.";
+      return;
+    }
+    el("teacherPassword").disabled = !me.password_required;
+    el("teacherBtn").disabled = false;
+    el("teacherNote").textContent = me.password_required ? "" : "비밀번호가 정해지지 않아 확인 없이 들어갑니다.";
+  } catch (error) {
+    el("teacherNote").textContent = "서버에 닿지 않아요. 잠시 뒤 다시 열어 주세요.";
+  }
+}
+
+el("teacherBtn").addEventListener("click", async () => {
+  el("teacherBtn").disabled = true;
+  try {
+    const response = await fetch("/api/auth/teacher", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password: el("teacherPassword").value }),
+    });
+    if (response.ok) {
+      location.href = "/station.html?mode=teacher";
+      return;
+    }
+    const failure = await response.json().catch(() => ({}));
+    el("teacherNote").textContent = failure.code === "TEACHER_PASSWORD"
+      ? "비밀번호가 맞지 않아요."
+      : "교사는 교사 PC에서 접속해 주세요.";
+  } catch (error) {
+    el("teacherNote").textContent = "서버에 닿지 않아요. 잠시 뒤 다시 해 보세요.";
+  }
+  el("teacherBtn").disabled = false;
+});
+el("teacherPassword").addEventListener("keydown", (event) => { if (event.key === "Enter") el("teacherBtn").click(); });
+
+whoami();
 </script>
 </body>
 </html>

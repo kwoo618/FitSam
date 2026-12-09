@@ -369,13 +369,33 @@
 <script>
 "use strict";
 
-// 1단계: 화면만. 수업 참여(1:N)는 2단계에서 붙는다.
+// 학생 화면 (핏샘 v2 명세서 4장, DECISIONS §65 · §67).
+// 화면은 서버가 내는 상태(GET /api/class/{id}/me)를 그대로 그린다. WS /ws/class/{id} 는
+// "바뀌었다" 는 신호로만 쓰고, 다시 읽어 온다. 정답은 공개된 뒤에만 서버가 보낸다.
 const SCREENS = ["join", "lobby", "demo", "watch", "answer", "reveal", "done", "me", "paused"];
 // 머리 대신 진행 막대를 쓰는 화면 (명세서 3장)
 const PROGRESS_SCREENS = new Set(["watch", "answer", "reveal"]);
 // 아래 탭이 있는 화면
 const TAB_SCREENS = new Set(["lobby", "me", "done"]);
 const REMEMBER_KEY = "fitsam.student";
+const TOKEN_KEY = "fitsam.token";
+const POLL_MS = 4000;
+
+// 서버의 실패 코드 → 학생에게 보이는 문장. 서버 원문은 화면에 내지 않는다.
+const ERROR_TEXT = {
+  STUDENT_INVALID: "학번은 숫자로, 이름은 20자 안으로 적어 주세요.",
+  STUDENT_NO_IN_USE: "이 학번은 다른 이름으로 이미 들어와 있어요. 선생님께 알려 주세요.",
+  STUDENT_UNKNOWN: "수업에서 나가졌어요. 다시 참여해 주세요.",
+  CLASS_NOT_FOUND: "열린 수업이 없어요. 선생님이 수업을 열면 참여할 수 있어요.",
+  CLASS_STATE: "지금은 할 수 없어요. 잠시 기다려 주세요.",
+  TEACHER_ONLY: "선생님만 할 수 있는 일이에요.",
+};
+const FALLBACK_ERROR = "잠시 연결이 고르지 않아요. 다시 해 보세요.";
+
+const state = {
+  classId: null, token: null, view: null, letters: [],
+  answer: "", answerKey: null, chosenScreen: null, socket: null, timerAt: 0,
+};
 
 function el(id) { return document.getElementById(id); }
 
@@ -393,15 +413,416 @@ function showScreen(name) {
   }
 }
 
-// 이 기기가 학번 · 이름을 기억한다 (명세서 4장 학생 0).
-try {
-  const saved = JSON.parse(localStorage.getItem(REMEMBER_KEY) || "null");
-  if (saved) { el("studentNo").value = saved.no || ""; el("studentName").value = saved.name || ""; }
-} catch (error) {
-  console.warn("저장된 학번을 읽지 못했다", error);
+function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); }
+
+function make(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
 }
 
+function percent(value) { return value === null || value === undefined ? "—" : `${Math.round(value * 100)}%`; }
+
+async function call(method, path, body) {
+  const response = await fetch(path, {
+    method,
+    headers: body ? { "Content-Type": "application/json" } : {},
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  let data = null;
+  try { data = await response.json(); } catch (error) { data = null; }
+  if (!response.ok) {
+    const failure = new Error("request failed");
+    failure.code = data && data.code;
+    throw failure;
+  }
+  return data;
+}
+
+function sayError(node, failure) {
+  node.textContent = ERROR_TEXT[failure && failure.code] || FALLBACK_ERROR;
+}
+
+// ------------------------------------------------------------------ 참여
+
+function remembered() {
+  try { return JSON.parse(localStorage.getItem(REMEMBER_KEY) || "null"); } catch (error) { return null; }
+}
+
+function savedToken(classId) {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(TOKEN_KEY) || "null");
+    return saved && saved.classId === classId ? saved.token : null;
+  } catch (error) { return null; }
+}
+
+async function findClass() {
+  try {
+    const current = await call("GET", "/api/class/current");
+    state.classId = current.class_id;
+    el("joinClassName").textContent = current.class_name;
+    el("joinBtn").disabled = false;
+    el("joinNote").textContent = "학번과 이름을 적고 참여해요.";
+    const token = savedToken(current.class_id);
+    if (token && !state.token) {
+      state.token = token;
+      connect();
+    } else if (!state.token && new URLSearchParams(location.search).get("go") && el("studentNo").value && el("studentName").value) {
+      // 첫 화면에서 학번 · 이름을 넣고 왔다 — 한 번 더 누르게 하지 않는다.
+      join();
+    }
+  } catch (error) {
+    state.classId = null;
+    el("joinClassName").textContent = "수업 대기 중";
+    el("joinBtn").disabled = true;
+    el("joinNote").textContent = "선생님이 수업을 열면 참여할 수 있어요.";
+    setTimeout(findClass, POLL_MS);
+  }
+}
+
+async function join() {
+  const no = el("studentNo").value.trim();
+  const name = el("studentName").value.trim();
+  el("joinError").textContent = "";
+  if (!no || !name) { el("joinError").textContent = "학번과 이름을 모두 적어 주세요."; return; }
+  el("joinBtn").disabled = true;
+  try {
+    const joined = await call("POST", `/api/class/${state.classId}/join`, { student_no: no, name });
+    state.token = joined.token;
+    try {
+      localStorage.setItem(REMEMBER_KEY, JSON.stringify({ no, name }));
+      sessionStorage.setItem(TOKEN_KEY, JSON.stringify({ classId: state.classId, token: joined.token }));
+    } catch (error) { console.warn("기기에 저장하지 못했다", error); }
+    connect();
+  } catch (failure) {
+    sayError(el("joinError"), failure);
+    el("joinBtn").disabled = false;
+  }
+}
+
+function connect() {
+  const scheme = location.protocol === "https:" ? "wss" : "ws";
+  try {
+    const socket = new WebSocket(`${scheme}://${location.host}/ws/class/${state.classId}`);
+    socket.onmessage = () => refresh();
+    socket.onclose = () => { state.socket = null; };
+    state.socket = socket;
+  } catch (error) { console.warn("소켓을 열지 못했다", error); }
+  refresh();
+  // 소켓이 끊겨도 화면이 멈추지 않게 (와이파이가 고르지 않은 교실)
+  setInterval(() => { if (!state.socket) refresh(); }, POLL_MS);
+}
+
+// ------------------------------------------------------------------ 상태 → 화면
+
+async function refresh() {
+  if (!state.token) return;
+  let view;
+  try {
+    view = await call("GET", `/api/class/${state.classId}/me?token=${encodeURIComponent(state.token)}`);
+  } catch (failure) {
+    if (failure.code === "STUDENT_UNKNOWN" || failure.code === "CLASS_NOT_FOUND") {
+      state.token = null;
+      try { sessionStorage.removeItem(TOKEN_KEY); } catch (error) { /* 무시 */ }
+      showScreen("join");
+      sayError(el("joinError"), failure);
+      findClass();
+    }
+    return;
+  }
+  state.view = view;
+  render(view);
+}
+
+function screenFor(view) {
+  if (state.chosenScreen === "me" && view.progress) return "me";
+  switch (view.phase) {
+    case "lobby": return view.demo ? "demo" : "lobby";
+    case "ready": return view.demo ? "demo" : "lobby";
+    case "moving": return view.eligible ? "watch" : "lobby";
+    case "answering": return view.eligible ? "answer" : "lobby";
+    case "reveal":
+      if (view.demo && view.demo.pair) return "demo";
+      return view.result ? "reveal" : "lobby";
+    case "paused": return "paused";
+    case "finished": return "done";
+    default: return "lobby";
+  }
+}
+
+function render(view) {
+  const screen = screenFor(view);
+  renderHead(view);
+  renderProgress(view, screen);
+  if (screen === "lobby") renderLobby(view);
+  if (screen === "demo") renderDemo(view.demo);
+  if (screen === "answer") renderAnswer(view);
+  if (screen === "reveal") renderReveal(view.result);
+  if (screen === "done") renderDone(view);
+  if (screen === "me") renderMe(view);
+  for (const button of document.querySelectorAll("[data-go]")) button.disabled = false;
+  showScreen(screen);
+}
+
+function renderHead(view) {
+  el("headPill").hidden = false;
+  el("headPill").textContent = `${view.student_no} ${view.name}`;
+}
+
+function renderProgress(view, screen) {
+  el("progressText").textContent = view.total ? `${view.seq} / ${view.total}` : "";
+  el("progressFill").style.width = view.total ? `${Math.round((view.seq / view.total) * 100)}%` : "0";
+  const timed = screen === "answer" && typeof view.seconds_left === "number";
+  el("timer").hidden = !timed;
+  if (timed) {
+    state.timerAt = Date.now() + view.seconds_left * 1000;
+    tick();
+  }
+}
+
+function tick() {
+  const left = Math.max(0, Math.round((state.timerAt - Date.now()) / 1000));
+  el("timer").textContent = `${left}초`;
+}
+setInterval(() => { if (!el("timer").hidden) tick(); }, 500);
+
+function renderLobby(view) {
+  const late = view.phase !== "lobby" && !view.eligible;
+  el("lobbyHello").textContent = "";
+  el("lobbyHello").append(
+    "반가워요!",
+    document.createElement("br"),
+    late ? "다음 문제부터 함께해요" : "선생님이 곧 시작해요",
+  );
+  el("lobbyCount").textContent = `함께하는 친구 ${Math.max(0, view.students - 1)}명`;
+  for (const button of el("modes").querySelectorAll("button")) {
+    button.disabled = view.input_mode_fixed;
+    button.setAttribute("aria-pressed", String(button.dataset.mode === view.input_mode));
+  }
+  const disc = view.progress && view.progress.by_track.discrimination;
+  const sessions = disc ? disc.sessions : [];
+  const last = sessions.length ? sessions[sessions.length - 1] : null;
+  el("lobbyLast").textContent = last ? percent(last.accuracy) : "—";
+}
+
+function pairNodes(row, letter, pairs) {
+  clear(row);
+  for (const pair of pairs) {
+    row.append(make("span", "letter", letter), make("span", "vs", pair.hint || "손가락을 비교해요"),
+      make("span", "letter", pair.letter));
+  }
+}
+
+function renderDemo(demo) {
+  if (!demo) return;
+  const pairs = demo.pairs || [];
+  if (demo.pair) {
+    el("demoLetter").textContent = `${demo.pair[0]} · ${demo.pair[1]}`;
+    el("demoFingers").textContent = "많이 헷갈린 두 글자를 차례로 보여줘요";
+    el("demoPair").hidden = pairs.length === 0;
+    pairNodes(el("demoPairRow"), demo.pair[0], pairs);
+    return;
+  }
+  if (demo.pose) {
+    el("demoLetter").textContent = "—";
+    el("demoFingers").textContent = demo.pose === "neutral" ? "중립 자세예요" : "편 손이에요";
+  } else {
+    el("demoLetter").textContent = demo.hidden || !demo.letter ? "?" : demo.letter;
+    el("demoFingers").textContent = demo.hidden ? "무슨 글자일까요? 손을 보고 맞혀 봐요" : "";
+  }
+  el("demoPair").hidden = pairs.length === 0;
+  if (pairs.length) pairNodes(el("demoPairRow"), demo.letter, pairs);
+}
+
+// ------------------------------------------------------------------ 답하기
+
+function renderAnswer(view) {
+  const key = `${view.seq}-${view.attempt}`;
+  if (state.answerKey !== key) {
+    state.answerKey = key;
+    state.answer = view.my_answer || "";
+    el("typed").value = state.answer;
+  }
+  const typing = view.input_mode === "typing";
+  el("typed").hidden = !typing;
+  el("keys").hidden = typing;
+  renderSlots(view.length || 1);
+  renderKeys(view.input_mode === "drag");
+  el("submitBtn").disabled = state.answer.length === 0;
+  el("submitBtn").textContent = view.my_answer ? "다시 제출하기" : "제출하기";
+}
+
+function renderSlots(length) {
+  const slots = el("slots");
+  clear(slots);
+  for (let i = 0; i < Math.max(length, state.answer.length); i++) {
+    const letter = state.answer[i];
+    slots.append(make("div", letter ? "slot" : "slot empty", letter || "·"));
+  }
+}
+
+function renderKeys(drag) {
+  const keys = el("keys");
+  if (keys.dataset.ready !== String(drag)) {
+    clear(keys);
+    for (const letter of state.letters) {
+      const button = make("button", "", letter);
+      button.type = "button";
+      button.dataset.letter = letter;
+      if (drag) {
+        button.draggable = true;
+        button.addEventListener("dragstart", (event) => event.dataTransfer.setData("text/plain", letter));
+      }
+      button.addEventListener("click", () => typeLetter(letter));
+      keys.append(button);
+    }
+    const erase = make("button", "erase", "지우기");
+    erase.type = "button";
+    erase.addEventListener("click", () => setAnswer(state.answer.slice(0, -1)));
+    keys.append(erase);
+    keys.dataset.ready = String(drag);
+  }
+}
+
+function typeLetter(letter) { if (state.answer.length < 12) setAnswer(state.answer + letter); }
+
+function setAnswer(text) {
+  state.answer = text;
+  if (el("typed").value !== text) el("typed").value = text;
+  renderSlots((state.view && state.view.length) || 1);
+  el("submitBtn").disabled = text.length === 0;
+}
+
+async function submitAnswer() {
+  if (!state.answer) return;
+  el("submitBtn").disabled = true;
+  try {
+    await call("POST", `/api/class/${state.classId}/answer`, { token: state.token, answer: state.answer });
+    el("submitBtn").textContent = "다시 제출하기";
+  } catch (failure) {
+    console.warn("답을 보내지 못했다", failure.code);
+  }
+  el("submitBtn").disabled = false;
+  refresh();
+}
+
+// ------------------------------------------------------------------ 공개 · 끝 · 내 기록
+
+function renderReveal(result) {
+  if (!result) return;
+  const correct = result.result === "correct";
+  const missed = result.result === "no_answer";
+  el("verdictBadge").textContent = correct ? "✓" : "!";
+  el("verdictBadge").classList.toggle("wrong", !correct);
+  el("verdictTitle").textContent = correct ? "맞았어요!" : missed ? "이번엔 답을 못 냈어요" : "아쉬워요";
+  const compare = el("compare");
+  clear(compare);
+  const row = (label, text, mark) => {
+    const cells = make("div", "cells");
+    for (let i = 0; i < text.length; i++) {
+      const cls = mark ? (text[i] === result.expected[i] ? "cell ok" : "cell bad") : "cell";
+      cells.append(make("span", cls, text[i]));
+    }
+    compare.append(make("div", "label", label), cells);
+  };
+  row("정답", result.expected, false);
+  if (!missed) row("내 답", result.answer, true);
+  const hints = result.hints || [];
+  el("revealPair").hidden = hints.length === 0;
+  const pairRow = el("revealPairRow");
+  clear(pairRow);
+  for (const hint of hints) {
+    pairRow.append(make("span", "letter", hint.expected), make("span", "vs", hint.hint || "손가락을 비교해요"),
+      make("span", "letter", hint.given));
+  }
+}
+
+function renderDone(view) {
+  const summary = view.summary && view.summary.by_track;
+  if (!summary) return;
+  const disc = summary.discrimination;
+  const word = summary.word;
+  const rate = disc.answered ? disc.correct / disc.answered : null;
+  el("doneDisc").textContent = percent(rate);
+  el("doneDiscBar").style.width = rate === null ? "0" : `${Math.round(rate * 100)}%`;
+  el("doneDiscNote").textContent = `${disc.answered}문제 중 ${disc.correct}개 · 못 낸 문제 ${disc.no_answer}개`;
+  el("doneWord").textContent = word.answered ? `${word.correct} / ${word.answered}` : "—";
+  el("doneTime").textContent = "—";
+}
+
+function renderMe(view) {
+  const progress = view.progress;
+  const disc = progress.by_track.discrimination;
+  const word = progress.by_track.word;
+  el("meTitle").textContent = `${view.name}의 기록`;
+  el("meCount").textContent = `${progress.sessions}번`;
+  el("meAcc").textContent = `${percent(disc.accuracy)} / ${percent(word.accuracy)}`;
+  el("meSpeed").textContent = "—";
+  const trend = el("meTrend");
+  clear(trend);
+  for (const point of disc.sessions) {
+    const col = make("div", "col");
+    const barItem = make("i");
+    barItem.style.height = `${Math.round((point.accuracy || 0) * 100)}%`;
+    col.append(make("span", "", percent(point.accuracy)), barItem, make("span", "", `${point.ordinal}회`));
+    trend.append(col);
+  }
+  const strong = el("meStrong");
+  clear(strong);
+  for (const letter of view.letters.strong) strong.append(make("span", "chip", letter));
+  const weak = el("meWeak");
+  clear(weak);
+  for (const item of view.letters.weak) {
+    weak.append(make("span", "chip", `${item.pair[0]} · ${item.pair[1]}`));
+    if (item.hint) weak.append(make("span", "label", item.hint));
+  }
+  const depth = progress.depth_pairs;
+  el("meNext").textContent = depth.unlocked
+    ? "다음 단계가 열렸어요"
+    : `${depth.items_remaining}문제 더 풀면 다음 단계를 볼 수 있어요`;
+  el("meNextBar").style.width = depth.unlocked ? "100%" : `${Math.round((depth.accuracy || 0) * 100)}%`;
+  el("meEmpty").hidden = disc.answered + word.answered > 0;
+}
+
+// ------------------------------------------------------------------ 연결
+
+el("joinBtn").addEventListener("click", join);
+el("submitBtn").addEventListener("click", submitAnswer);
+el("typed").addEventListener("input", () => {
+  setAnswer(el("typed").value.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 12));
+});
+el("slots").addEventListener("dragover", (event) => event.preventDefault());
+el("slots").addEventListener("drop", (event) => {
+  event.preventDefault();
+  const letter = event.dataTransfer.getData("text/plain");
+  if (state.letters.includes(letter)) typeLetter(letter);
+});
+for (const button of el("modes").querySelectorAll("button")) {
+  button.addEventListener("click", async () => {
+    try {
+      await call("POST", `/api/class/${state.classId}/input-mode`, { token: state.token, mode: button.dataset.mode });
+    } catch (failure) { console.warn("입력 방법을 바꾸지 못했다", failure.code); }
+    refresh();
+  });
+}
+for (const button of document.querySelectorAll("[data-go]")) {
+  button.addEventListener("click", () => {
+    state.chosenScreen = button.dataset.go;
+    if (state.view) render(state.view);
+  });
+}
+
+// 이 기기가 학번 · 이름을 기억한다 (명세서 4장 학생 0).
+const saved = remembered();
+if (saved) { el("studentNo").value = saved.no || ""; el("studentName").value = saved.name || ""; }
+
+call("GET", "/api/letters")
+  .then((data) => { state.letters = data.letters; })
+  .catch((error) => console.warn("글자 목록을 읽지 못했다", error.code));
+
 showScreen("join");
+findClass();
 </script>
 </body>
 </html>

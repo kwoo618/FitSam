@@ -6,6 +6,7 @@
 """
 
 import json
+import re
 
 import pytest
 from fastapi.testclient import TestClient
@@ -715,9 +716,15 @@ def test_the_station_page_is_served(client):
 
 
 def test_the_page_has_no_build_step_and_no_cdn(client):
-    """빌드 도구도 프레임워크도 CDN 도 쓰지 않는다. 단일 파일이다."""
+    """빌드 도구도 프레임워크도 CDN 도 쓰지 않는다.
+
+    핏샘 v2 에서 예외 하나: 학생 접속 QR 을 그리는 `vendor/qrcode.js` (DECISIONS §67).
+    이 서버가 내는 같은 출처 파일이고 외부 주소를 부르지 않는다. 그 밖의 `<script src=` 는
+    여전히 없다."""
     body = client.get("/station.html").text
-    assert "<script src=" not in body
+    sources = re.findall(r'<script src="([^"]+)"', body)
+    assert sources == ["vendor/qrcode.js"], sources
+    assert client.get("/vendor/qrcode.js").status_code == 200
     assert "<link rel=\"stylesheet\"" not in body
     for forbidden in ("react", "vue", "jquery", "tailwind", "cdn."):
         assert forbidden not in body.lower(), forbidden

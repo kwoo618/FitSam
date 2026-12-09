@@ -87,6 +87,8 @@ __all__ = [
     "SessionError",
     "SessionStateError",
     "SessionFinishedError",
+    "drive_item",
+    "drive_demo",
     "INPUT_MODES",
     "move_step",
 ]
@@ -1367,6 +1369,90 @@ def move_step(
             step.approach, timing.approach_transition_ms, timing.approach_hold_ms
         )
     device.move_to(step.pose, transition_ms, hold_ms)
+
+
+def drive_item(
+    config: Config,
+    device: DeviceAdapter,
+    gate: SafetyGate,
+    lock: SessionLock,
+    session_id: int,
+    letters: str,
+    *,
+    track: str,
+    hold_ms: int,
+    transition_ms: int,
+    boundary: str,
+    depth_unlocked: bool,
+    clock: Callable[[], datetime] = utcnow,
+    on_ready: Optional[Callable[[int], None]] = None,
+) -> Tuple[datetime, datetime]:
+    """**채점을 기다리지 않고** 문항 하나를 손으로 표현한다 (핏샘 v2 1:N 수업, DECISIONS §67).
+
+    `SessionController._present()` 와 같은 순서다 — 안전 게이트(`PURPOSE_ITEM`:
+    락 · 지원 글자 · 커리큘럼 · clamp · rate limit · idle) → 글자마다 heartbeat →
+    또박또박이면 글자 사이 중립 → `move_step()`. 다른 점은 하나다: 정답을 들고
+    답을 기다리지 않는다. 수업에서는 답이 학생마다 따로 들어오고, 채점과 기록은
+    수업(`server/classroom.py`)이 학생별 기록 세션에 한다.
+
+    돌려주는 것은 `(표현 시작, 마지막 글자 도달)` 이다. 응답 시간의 기준점은
+    도달 시점이다 (DECISIONS.md §24, §36).
+    """
+    if boundary not in BOUNDARIES:
+        raise SessionStateError(
+            f"boundary is {boundary!r}, expected one of {list(BOUNDARIES)}"
+        )
+    steps = gate.authorize_steps(
+        session_id,
+        letters,
+        track,
+        depth_unlocked=depth_unlocked,
+        purpose=PURPOSE_ITEM,
+    )
+    presented_at = clock()
+    for index, step in enumerate(steps):
+        lock.heartbeat(session_id)
+        if index and boundary == BOUNDARY_EXPLICIT:
+            device.neutral()
+        move_step(device, config, step, transition_ms, hold_ms)
+        if on_ready is not None:
+            on_ready(index)
+    arrived_at = device.last_arrival_at()
+    ready_at = (
+        arrived_at
+        if arrived_at is not None
+        else clock() - timedelta(milliseconds=hold_ms)
+    )
+    return presented_at, ready_at
+
+
+def drive_demo(
+    config: Config,
+    device: DeviceAdapter,
+    gate: SafetyGate,
+    lock: SessionLock,
+    session_id: int,
+    letters: str,
+    *,
+    hold_ms: int,
+) -> None:
+    """시범 — 글자 하나, 또는 두 글자를 중립을 사이에 두고. 기록하지 않는다.
+
+    `SessionController._demo_letters()` 와 같다 (`PURPOSE_DEMO`, 커리큘럼 면제 —
+    PRD 10장 ③). 락 · 지원 글자 · clamp · rate limit · idle 은 그대로 걸린다.
+    """
+    steps = gate.authorize_steps(
+        session_id,
+        letters,
+        TRACK_DISCRIMINATION,
+        depth_unlocked=True,
+        purpose=PURPOSE_DEMO,
+    )
+    for index, step in enumerate(steps):
+        lock.heartbeat(session_id)
+        if index:
+            device.neutral()
+        move_step(device, config, step, config.timing.transition_ms, hold_ms)
 
 
 def _outcome(

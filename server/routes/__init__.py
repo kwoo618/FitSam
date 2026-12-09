@@ -9,8 +9,11 @@ uvicorn server.routes:app
 (DECISIONS.md §27). 라우트가 게이트를 우회하는 길은 없다 — 라우트는 디바이스를
 직접 만지지 않고 컨트롤러만 부른다.
 
-인증도 CORS 도 없다. 단일 학습자가 같은 서버에서 정적 파일까지 받아 가는
-로컬 실행 전제다.
+CORS 는 없다 — 정적 파일까지 같은 서버가 낸다.
+
+**핏샘 v2 (DECISIONS §67):** 학생 기기가 같은 와이파이로 붙으므로 `/api` 는 기본이 교사
+전용이다. 학생이 부를 수 있는 경로는 `server/auth.py` 의 목록뿐이고, 나머지를 교사 PC
+가 아닌 곳에서 부르면 403 `TEACHER_ONLY` 로 거부하고 MCP 로그에 `blocked` 로 남긴다.
 """
 
 from __future__ import annotations
@@ -28,8 +31,10 @@ from typing import Callable, Dict, Optional, Tuple
 
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import JSONResponse, RedirectResponse
+from starlette.requests import HTTPConnection
 from fastapi.staticfiles import StaticFiles
 
+from server.auth import TeacherAuth, is_student_route, is_student_socket
 from server.agent import (
     AgentError,
     AnthropicClient,
@@ -60,6 +65,7 @@ from server.routes.events import MCP_LOG_CHANNEL, EventHub
 from server.safety import SafetyError, SafetyGate, SessionLock
 from server.session import SessionController, SessionError
 from server.stats import UnknownTrackError
+from server.classroom import Classroom, Scheduler, thread_scheduler
 from server.study import StudyController
 
 __all__ = ["Station", "create_app", "app"]
@@ -116,6 +122,38 @@ class Station:
     # 공부 세션 (DECISIONS.md §56). 훈련 컨트롤러와 **다른 표**다 — 참여 조회
     # (`/sessions/open`)가 공부를 훈련 세션으로 내주지 않게 한다.
     studies: Dict[int, StudyController] = field(default_factory=dict)
+    # 핏샘 v2 — 교사 인증과 1:N 수업 (DECISIONS §67)
+    auth: TeacherAuth = field(default_factory=TeacherAuth)
+    classes: Dict[int, Classroom] = field(default_factory=dict)
+    scheduler: Scheduler = thread_scheduler
+
+    def new_class(self, name: str) -> Classroom:
+        """수업을 연다 — 교사 세션을 만들고 락을 잡는다. 열린 수업은 하나뿐이다."""
+        class_id = max(self.classes, default=0) + 1
+        room = Classroom(
+            class_id,
+            name,
+            config=self.config,
+            database=self.database,
+            device=self.device,
+            gate=self.gate,
+            lock=self.lock,
+            clock=self.clock,
+            background=self.background,
+            publish=lambda audience, event: self.hub.publish(
+                class_channel(class_id, audience), event
+            ),
+            scheduler=self.scheduler,
+        )
+        room.open()
+        self.classes[class_id] = room
+        return room
+
+    def open_class(self) -> Optional[Classroom]:
+        for room in self.classes.values():
+            if room.phase != "finished":
+                return room
+        return None
 
     def new_controller(self) -> SessionController:
         """세션 하나를 위한 컨트롤러. 이벤트는 허브로 흘린다."""
@@ -226,6 +264,13 @@ class Station:
         if controller is None:
             # 공부 세션도 같은 길로 접는다. `end(status=...)` 모양이 같다.
             controller = self.studies.pop(session_id, None)
+        if controller is None:
+            # 수업의 교사 세션이면 수업을 접는다 (DECISIONS §67).
+            controller = next(
+                (room for room in self.classes.values()
+                 if room.teacher_session_id == session_id),
+                None,
+            )
         try:
             if controller is not None:
                 controller.end(status="aborted")
@@ -263,6 +308,12 @@ class Station:
         return tuple(targets)
 
 
+def class_channel(class_id: int, audience: str) -> int:
+    """수업 이벤트 채널. 허브의 채널은 정수라 음수를 쓴다 — 세션 id(양수)·MCP 로그(0)와
+    겹치지 않는다. 학생 채널과 교사 채널이 따로다: 정답 글자열은 교사 채널에만 간다."""
+    return -(2 * class_id + (1 if audience == "teacher" else 0))
+
+
 def _thread_background(work: Callable[[], None]) -> None:
     threading.Thread(target=work, daemon=True).start()
 
@@ -278,6 +329,8 @@ def build_station(
     rng: Optional[random.Random] = None,
     background: Optional[Callable[[Callable[[], None]], None]] = None,
     llm: Optional[LlmClient] = None,
+    auth: Optional[TeacherAuth] = None,
+    scheduler: Optional[Scheduler] = None,
 ) -> Station:
     """설정을 읽고 계층을 조립한다. 설정이 틀리면 여기서 예외가 나고 서버는 뜨지 않는다.
 
@@ -315,6 +368,8 @@ def build_station(
         background=background or _thread_background,
         agent=PlanAgent(config, words, db, llm=llm, rng=planner_rng),
         plans=PlanStore(clock=clock),
+        auth=auth or TeacherAuth(),
+        scheduler=scheduler or thread_scheduler,
     )
 
 
@@ -386,6 +441,64 @@ def create_app(station: Optional[Station] = None, **kwargs: object) -> FastAPI:
         )
 
 
+    # 기본 거부 — `/api` 는 교사 전용, 학생 경로만 열어 둔다 (DECISIONS §67).
+    @app.middleware("http")
+    async def _teacher_only(request: Request, call_next):
+        path = request.url.path
+        if (
+            path.startswith("/api/")
+            and not is_student_route(request.method, path)
+            and not station.auth.is_teacher(request)
+        ):
+            return _refuse(request, f"{request.method} {path}")
+        return await call_next(request)
+
+    def _refuse(conn: HTTPConnection, name: str) -> JSONResponse:
+        host = conn.client.host if conn.client else "?"
+        detail = f"{name} is for the teacher PC only; the request came from {host}"
+        station.hub.publish(
+            MCP_LOG_CHANNEL,
+            {"type": "blocked", "reason": "TEACHER_ONLY", "name": name, "detail": detail},
+        )
+        return JSONResponse(status_code=403, content={"code": "TEACHER_ONLY", "detail": detail})
+
+    async def _teacher_socket(websocket: WebSocket) -> bool:
+        """교사 전용 소켓. 아니면 기록을 남기고 닫는다."""
+        if station.auth.is_teacher(websocket) or is_student_socket(websocket.url.path):
+            return True
+        _refuse(websocket, f"WS {websocket.url.path}")
+        await websocket.close(code=4403)
+        return False
+
+    @app.websocket("/ws/class/{class_id}")
+    async def class_events(websocket: WebSocket, class_id: int) -> None:
+        """수업 이벤트. 학생은 학생 채널만, 교사는 교사 채널(현황 변경 알림)도 받는다.
+        **받지 않는다** — 명령은 REST 로만 들어온다."""
+        teacher = station.auth.is_teacher(websocket)
+        await websocket.accept()
+        channels = [class_channel(class_id, "students")]
+        if teacher:
+            channels.append(class_channel(class_id, "teacher"))
+        queues = [(c, station.hub.subscribe(c)) for c in channels]
+        merged: "asyncio.Queue" = asyncio.Queue()
+
+        async def pump(queue) -> None:
+            while True:
+                merged.put_nowait(await queue.get())
+
+        tasks = [asyncio.create_task(pump(q)) for _c, q in queues]
+        try:
+            while True:
+                event = await merged.get()
+                await websocket.send_json(dict(event))
+        except WebSocketDisconnect:
+            pass
+        finally:
+            for task in tasks:
+                task.cancel()
+            for channel, queue in queues:
+                station.hub.unsubscribe(channel, queue)
+
     @app.websocket("/ws/session/{session_id}")
     async def session_events(websocket: WebSocket, session_id: int) -> None:
         """세션 상태 브로드캐스트.
@@ -393,6 +506,8 @@ def create_app(station: Optional[Station] = None, **kwargs: object) -> FastAPI:
         **받지 않는다.** 이 소켓으로 들어온 것은 읽지 않는다 — 명령 경로는
         REST 하나뿐이다.
         """
+        if not await _teacher_socket(websocket):
+            return
         await websocket.accept()
         queue = station.hub.subscribe(session_id)
         try:
@@ -415,6 +530,8 @@ def create_app(station: Optional[Station] = None, **kwargs: object) -> FastAPI:
         **단방향이다.** 이 소켓으로 들어온 것은 읽지 않는다. 로그는
         `POST /api/mcp-log` 로만 들어오고, 그쪽도 명령 경로가 아니다.
         """
+        if not await _teacher_socket(websocket):
+            return
         await websocket.accept()
         queue = station.hub.subscribe(MCP_LOG_CHANNEL)
         try:
@@ -436,6 +553,8 @@ def create_app(station: Optional[Station] = None, **kwargs: object) -> FastAPI:
         **읽기 전용이고 Mock 전용이다.** 이 소켓으로 손을 움직일 수단은 없고,
         실기 모드에서는 열리지 않는다 — 실기는 실물을 보면 된다.
         """
+        if not await _teacher_socket(websocket):
+            return
         await websocket.accept()
 
         read_flex = getattr(station.device, "current_flex", None)
@@ -534,7 +653,10 @@ def __getattr__(name: str) -> object:
         # 두면 개발자 셸의 API 키가 테스트로 새어 들어가 돈을 쓴다
         # (DECISIONS.md §47). 키가 없으면 `AnthropicClient` 는 호출 시점에
         # 실패하고 에이전트가 규칙 폴백으로 내려간다.
-        _app = create_app(build_station(llm=AnthropicClient()))
+        # 교사 비밀번호도 여기서만 읽는다 (`FITSAM_TEACHER_PASSWORD`, DECISIONS §67).
+        _app = create_app(
+            build_station(llm=AnthropicClient(), auth=TeacherAuth.from_env())
+        )
     return _app
 
 

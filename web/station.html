@@ -910,6 +910,12 @@
     text-align: center;
   }
   #teacherMode .address { margin: 0; font: 800 1.2rem/1.3 var(--latin); color: var(--blue); overflow-wrap: anywhere; }
+  #teacherMode .qrBox canvas { width: 156px; height: 156px; image-rendering: pixelated; }
+  #teacherMode .qrBox:has(canvas:not([hidden])) { border-style: solid; }
+  #teacherMode .answers { list-style: none; margin: var(--sp-3) 0 0; padding: 0; display: grid; gap: var(--sp-2); }
+  #teacherMode .answers li { display: flex; justify-content: space-between; padding: var(--sp-2) var(--sp-3); border: 1px solid var(--letter-line); border-radius: 10px; font-weight: 700; }
+  #teacherMode .answers li.right { border-color: var(--green); }
+  #teacherMode .roster li.waiting { color: var(--text-3); }
   #teacherMode .roster { list-style: none; margin: var(--sp-3) 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: var(--sp-2); }
   #teacherMode .keys { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-3); }
   #teacherMode .keys button { min-width: 3.2rem; font: 800 1.3rem var(--latin); }
@@ -1589,11 +1595,11 @@
           <div class="fields">
             <div>
               <label for="className">반 이름</label>
-              <input type="text" id="className" autocomplete="off" placeholder="예: 수어 기초" disabled>
+              <input type="text" id="className" autocomplete="off" placeholder="예: 수어 기초">
             </div>
           </div>
           <div class="qrRow">
-            <div class="qrBox" id="qrBox" role="img" aria-label="접속 QR 코드 자리">QR · 자동 생성</div>
+            <div class="qrBox" id="qrBox" role="img" aria-label="학생 접속 QR 코드"><span id="qrEmpty">수업을 열면 QR이 나옵니다</span><canvas id="qrCanvas" hidden></canvas></div>
             <div>
               <p class="note">학생 접속 주소</p>
               <p class="address" id="joinAddress"></p>
@@ -1601,8 +1607,9 @@
             </div>
           </div>
           <div class="row">
-            <button class="primary" id="classOpenBtn" type="button" disabled>수업 열기</button>
-            <span class="note" id="classOpenNote">수업 열기는 준비 중입니다.</span>
+            <button class="primary" id="classOpenBtn" type="button">수업 열기</button>
+            <button class="danger" id="classEndBtn" type="button" hidden>수업 끝내기</button>
+            <span class="note" id="classOpenNote">수업을 열면 로봇손을 이 수업이 잡습니다. 끝낼 때 [수업 끝내기] 를 누르세요.</span>
           </div>
         </div>
       </section>
@@ -1617,7 +1624,7 @@
           <p class="empty" id="rosterEmpty">아직 들어온 학생이 없습니다.</p>
           <p class="note">늦게 온 학생은 다음 문항부터 참여해요.</p>
           <div class="row">
-            <button class="primary" id="classStartBtn" type="button" disabled>문제 시작 →</button>
+            <button class="primary" id="classStartBtn" type="button" disabled>문제 세트 고르기 →</button>
           </div>
         </div>
       </section>
@@ -1641,7 +1648,7 @@
       </section>
     </div>
 
-    <!-- 2. 글자 시범 — 기록 없음 (명세서 4장 ②). 학생 화면 방송은 2단계. 자리만 둔다 -->
+    <!-- 2. 글자 시범 — 기록 없음 (명세서 4장 ②). 수업이 열려 있으면 학생 화면에도 방송한다 -->
     <div class="tgrid" id="teacherDemoView" hidden>
       <section>
         <div class="card navy" aria-labelledby="demoNowTitle">
@@ -1651,9 +1658,9 @@
         </div>
         <div class="card" aria-labelledby="demoScreenTitle">
           <h2 id="demoScreenTitle">학생 화면</h2>
-          <label class="choice"><input type="radio" name="demoShow" value="show" checked disabled> 글자 보여주기</label>
+          <label class="choice"><input type="radio" name="demoShow" value="show" checked> 글자 보여주기</label>
           <p class="hint">손과 함께 글자가 크게 뜹니다.</p>
-          <label class="choice"><input type="radio" name="demoShow" value="hide" disabled> 가리고 맞혀 보기</label>
+          <label class="choice"><input type="radio" name="demoShow" value="hide"> 가리고 맞혀 보기</label>
           <p class="hint">학생 화면에는 “?” 만 보여요.</p>
           <p class="note">시범은 채점하지도 기록하지도 않습니다.</p>
         </div>
@@ -1663,14 +1670,12 @@
           <h2 id="demoKeysTitle">글자를 눌러 보여주기</h2>
           <div class="keys" id="demoKeys"></div>
           <div class="keys">
-            <button type="button" disabled>중립 자세</button>
-            <button type="button" disabled>편 손</button>
+            <button type="button" id="demoNeutral" disabled>중립 자세</button>
+            <button type="button" id="demoSafe" disabled>편 손</button>
           </div>
           <p class="hint">중립 자세는 글자 사이 신호를 미리 보여줄 때 씁니다.</p>
-          <h3 class="sub">짝 번갈아 보여주기</h3>
-          <p class="hint">지난 시간 우리 반이 많이 헷갈린 순서로 나옵니다.</p>
-          <p class="empty">수업 기록이 쌓이면 나옵니다.</p>
-          <p class="note">글자 시범은 수업 기능과 함께 열립니다. 지금은 학습자 화면의 [글자] 에서 볼 수 있습니다.</p>
+          <p class="note" id="demoNote">수업을 열면 글자를 눌러 보여줄 수 있습니다.</p>
+          <p class="error" id="demoError" hidden></p>
         </div>
       </section>
     </div>
@@ -1746,6 +1751,7 @@
             <div id="planFindings"></div>
 
             <div class="row" id="planActions">
+              <button class="primary" id="classApproveBtn" hidden>승인 · 이 세트로 수업하기</button>
               <button class="primary" id="approveBtn">승인 — 세션 시작</button>
               <button class="danger" id="rejectBtn">거부</button>
               <p class="note full">
@@ -1853,11 +1859,12 @@ end_session(session_id=1)
     </div>
 
 
-    <!-- 4. 수업 진행 (명세서 4장 ④). 1:N 수업(2단계) 전까지 자리만 둔다 -->
+    <!-- 4. 수업 진행 (명세서 4장 ④) — 정답 글자열은 교사 화면에만 -->
     <div class="tgrid" id="teacherLiveView" hidden>
       <section>
         <div class="card navy" aria-labelledby="liveItemTitle">
-          <h2 id="liveItemTitle">현재 문항</h2>
+          <h2 id="liveItemTitle">현재 문항 <span id="liveSeq"></span></h2>
+          <p class="bigLetter" id="liveLetters">—</p>
           <p class="bigNote" id="liveItem">문제를 시작하면 여기에 나옵니다.</p>
           <p class="note">정답 글자열은 교사 화면에만 보입니다.</p>
         </div>
@@ -1869,25 +1876,29 @@ end_session(session_id=1)
         <div class="card" aria-labelledby="liveControlTitle">
           <h2 id="liveControlTitle">직접 조작</h2>
           <div class="row">
-            <button class="primary" type="button" disabled>보여주기</button>
-            <button type="button" disabled>천천히 한 번 더</button>
-            <button type="button" disabled>두 글자 비교 시범</button>
-            <button class="reveal" type="button" disabled>정답 공개</button>
-            <button class="danger" type="button" disabled>손 멈추기</button>
-            <button type="button" disabled>다음 문항 →</button>
+            <button class="primary" type="button" id="livePresent" disabled>보여주기</button>
+            <button type="button" id="liveReplay" disabled>천천히 한 번 더</button>
+            <button type="button" id="livePair" disabled>두 글자 비교 시범</button>
+            <button class="reveal" type="button" id="liveReveal" disabled>정답 공개</button>
+            <button class="danger" type="button" id="liveStop" disabled>손 멈추기</button>
+            <button type="button" id="liveNext" disabled>다음 문항 →</button>
           </div>
+          <p class="error" id="liveError" hidden></p>
         </div>
       </section>
       <section>
         <div class="card" aria-labelledby="liveAnswersTitle">
           <h2 id="liveAnswersTitle">실시간 응답</h2>
-          <p class="note">답이 들어올 때마다 바뀝니다.</p>
-          <p class="empty">아직 문항이 없습니다.</p>
+          <p class="note" id="liveSummary">답이 들어올 때마다 바뀝니다.</p>
+          <ul class="answers" id="liveAnswers"></ul>
+          <p class="empty" id="liveAnswersEmpty">아직 문항이 없습니다.</p>
+          <p class="note" id="liveTracks"></p>
         </div>
         <div class="card" aria-labelledby="liveRosterTitle">
           <h2 id="liveRosterTitle">학생별 제출</h2>
           <p class="note">제출은 정오답과 별개입니다. 무응답은 따로 셉니다.</p>
-          <p class="empty">아직 들어온 학생이 없습니다.</p>
+          <ul class="roster" id="liveRoster"></ul>
+          <p class="empty" id="liveRosterEmpty">아직 들어온 학생이 없습니다.</p>
         </div>
       </section>
     </div>
@@ -1953,6 +1964,7 @@ end_session(session_id=1)
   </div>
 </div>
 
+<script src="vendor/qrcode.js"></script>
 <script>
 "use strict";
 
@@ -3095,6 +3107,8 @@ const CHECK_TEXT = {
  * 서버 원문은 그대로 남기고 문장을 덧붙인다. 여기 없는 코드는 문장 없이 나온다.
  */
 const BLOCKED_TEXT = {
+  TEACHER_ONLY: "교사 PC가 아닌 기기에서 온 교사 전용 요청을 막았습니다",
+  TEACHER_PC_ONLY: "교사 PC가 아닌 기기에서 온 교사 로그인을 막았습니다",
   plan_session_restricted:
     "승인된 계획의 세션은 계획대로만 움직입니다. 계획에 없는 글자를 움직이려던 호출을 막았습니다",
 };
@@ -3494,6 +3508,8 @@ async function createPlan() {
 
 function renderPlan(plan) {
   el("planView").hidden = false;
+  // 수업이 열려 있으면 [승인 · 이 세트로 수업하기] 가 이 계획을 따라간다.
+  renderClassControls();
   renderVerdict(plan);
 
   const source = plan.source === "rule" ? "규칙 폴백" : "LLM";
@@ -3932,6 +3948,7 @@ function startTeacher() {
   ui.teacherStarted = true;
   el("joinAddress").textContent = `${location.host}/join`;
   renderDemoKeys();
+  loadClass();
   openLogSocket();
   loadLearners();
   loadStats();
@@ -3950,7 +3967,7 @@ async function emergencyStop() {
   }
 }
 
-/** 글자 시범의 글자 키. 서버 목록에서 그린다 — 글자 수를 박지 않는다. 기능은 2단계. */
+/** 글자 시범의 글자 키. 서버 목록에서 그린다 — 글자 수를 박지 않는다. 수업이 열려야 누를 수 있다. */
 async function renderDemoKeys() {
   const box = el("demoKeys");
   try {
@@ -3959,12 +3976,287 @@ async function renderDemoKeys() {
     for (const letter of body.letters) {
       const button = add(box, "button", "letterKey", letter);
       button.type = "button";
-      button.disabled = true;
+      button.dataset.letter = letter;
+      button.addEventListener("click", () => demoLetter(letter));
     }
   } catch (error) {
     box.textContent = `글자 목록을 읽지 못했습니다 — ${error.message}`;
   }
+  renderClassControls();
 }
+
+// --------------------------------------------------------------------- //
+// 1:N 수업 — 열기 · QR · 시범 · 진행
+// --------------------------------------------------------------------- //
+
+// 수업이 락을 쥐고 있는 동안 이 화면이 살아 있다고 알린다. 락 만료(60초)보다 짧게.
+// 장치 상태를 다시 읽는 것이 아니다 — 락을 붙잡는 것이다.
+const CLASS_HEARTBEAT_MS = 10000;
+
+const room = { id: null, live: null, socket: null, beat: null, joinUrl: "" };
+
+const PHASE_TEXT = {
+  lobby: "대기 중 — 문제 세트를 고르면 시작합니다",
+  ready: "보여줄 준비가 됐습니다",
+  moving: "손이 보여주는 중",
+  answering: "학생이 답하는 중",
+  reveal: "정답 공개",
+  paused: "멈춤 — [보여주기] 로 이 문항을 다시 보여줍니다",
+  finished: "수업이 끝났습니다",
+};
+
+async function loadClass() {
+  try {
+    const current = await teacherCall("GET", "/api/class/current");
+    attachClass(current.class_id);
+  } catch (error) {
+    if (error.code !== "CLASS_NOT_FOUND") el("classOpenNote").textContent = error.message;
+    renderClassControls();
+  }
+}
+
+async function openClass() {
+  el("classOpenBtn").disabled = true;
+  try {
+    const opened = await teacherCall("POST", "/api/class", { name: el("className").value });
+    attachClass(opened.class_id);
+  } catch (error) {
+    el("classOpenNote").textContent = error.message;
+    el("classOpenBtn").disabled = false;
+  }
+  loadStation();
+}
+
+async function endClass() {
+  if (!room.id) return;
+  try {
+    await teacherCall("POST", `/api/class/${room.id}/end`);
+  } catch (error) {
+    el("classOpenNote").textContent = error.message;
+  }
+  detachClass();
+  loadStation();
+}
+
+function attachClass(id) {
+  room.id = id;
+  const scheme = location.protocol === "https:" ? "wss" : "ws";
+  if (room.socket) room.socket.close();
+  room.socket = new WebSocket(`${scheme}://${location.host}/ws/class/${id}`);
+  room.socket.onmessage = () => refreshClass();
+  clearInterval(room.beat);
+  room.beat = setInterval(classHeartbeat, CLASS_HEARTBEAT_MS);
+  refreshClass();
+}
+
+function detachClass() {
+  if (room.socket) room.socket.close();
+  clearInterval(room.beat);
+  room.id = null;
+  room.live = null;
+  room.socket = null;
+  room.beat = null;
+  renderClass();
+}
+
+async function classHeartbeat() {
+  if (!room.id) return;
+  try {
+    await teacherCall("POST", `/api/class/${room.id}/heartbeat`);
+  } catch (error) {
+    // 락이 이미 풀렸다 — 수업은 끝난 것이다. 화면을 그에 맞춘다.
+    el("classOpenNote").textContent = error.message;
+    refreshClass();
+  }
+}
+
+async function refreshClass() {
+  if (!room.id) return;
+  try {
+    room.live = await teacherCall("GET", `/api/class/${room.id}/live`);
+  } catch (error) {
+    el("classOpenNote").textContent = error.message;
+    return;
+  }
+  if (room.live.phase === "finished") {
+    const ended = room.live;
+    detachClass();
+    room.live = ended;
+  }
+  renderClass();
+}
+
+function renderClass() {
+  const live = room.live;
+  const open = Boolean(room.id);
+  el("classOpenBtn").hidden = open;
+  el("classOpenBtn").disabled = open;
+  el("classEndBtn").hidden = !open;
+  el("className").disabled = open;
+  const urls = open && live ? live.join_urls || [] : [];
+  renderQr(urls[0] || "");
+  // 이 PC 에 주소가 여럿이면(가상 어댑터 등) 모두 적는다. QR 은 첫 주소다.
+  if (urls.length > 1) {
+    el("joinAddress").textContent = urls.map((u) => u.replace(/^http:\/\//, "")).join("  ·  ");
+  }
+  renderRoster(open && live ? live.students : []);
+  el("classStartBtn").disabled = !(open && live && live.phase === "lobby");
+  renderClassControls();
+  renderLive(live);
+}
+
+function renderQr(url) {
+  const canvas = el("qrCanvas");
+  if (url && url !== room.joinUrl) {
+    try {
+      FitsamQR.draw(canvas, url, { scale: 4, margin: 2, dark: "#102654" });
+      canvas.hidden = false;
+      el("qrEmpty").hidden = true;
+    } catch (error) {
+      canvas.hidden = true;
+      el("qrEmpty").hidden = false;
+      el("qrEmpty").textContent = "QR을 만들지 못했습니다. 주소를 직접 알려 주세요.";
+    }
+  }
+  if (!url) {
+    canvas.hidden = true;
+    el("qrEmpty").hidden = false;
+  }
+  room.joinUrl = url || "";
+  el("joinAddress").textContent = url ? url.replace(/^http:\/\//, "") : `${location.host}/join`;
+}
+
+function renderRoster(students) {
+  const list = el("roster");
+  clear(list);
+  for (const student of students) {
+    const item = add(list, "li", "", `${student.student_no} ${student.name}`);
+    if (student.first_time) add(item, "span", "count", " 첫 참여");
+  }
+  el("rosterCount").textContent = `${students.length}명`;
+  el("rosterEmpty").hidden = students.length > 0;
+}
+
+function renderClassControls() {
+  const live = room.live;
+  const open = Boolean(room.id);
+  const busy = open && live && ["moving", "answering"].includes(live.phase);
+  for (const button of el("demoKeys").querySelectorAll("button")) button.disabled = !open || busy;
+  el("demoNeutral").disabled = !open || busy;
+  el("demoSafe").disabled = !open || busy;
+  el("demoNote").textContent = !open
+    ? "수업을 열면 글자를 눌러 보여줄 수 있습니다."
+    : busy ? "문항이 진행 중일 때는 시범을 할 수 없습니다." : "누르면 손이 움직이고 학생 화면에도 뜹니다.";
+  // 문제 세트에서 이 세트로 수업하기 — 수업이 열렸고 아직 시작 전일 때만
+  const canStart = open && live && live.phase === "lobby" && teacher.plan && teacher.plan.status === "pending";
+  el("classApproveBtn").hidden = !(open && live && live.phase === "lobby");
+  el("classApproveBtn").disabled = !canStart;
+}
+
+async function demoLetter(letter) {
+  if (!room.id) return;
+  const hidden = document.querySelector('input[name="demoShow"]:checked').value === "hide";
+  el("demoError").hidden = true;
+  try {
+    await teacherCall("POST", `/api/class/${room.id}/demo-letter`, { letter, hidden });
+    el("demoLetter").textContent = letter === "neutral" ? "중립" : letter === "safe" ? "편 손" : letter;
+  } catch (error) {
+    el("demoError").textContent = error.message;
+    el("demoError").hidden = false;
+  }
+}
+
+async function startClassWithPlan() {
+  if (!room.id || !teacher.plan) return;
+  el("classApproveBtn").disabled = true;
+  try {
+    room.live = await teacherCall("POST", `/api/class/${room.id}/start`, { plan_id: teacher.plan.plan_id });
+    teacher.plan.status = "approved";
+    showView("live");
+    renderClass();
+  } catch (error) {
+    showPlanFailure(error);
+    renderClassControls();
+  }
+}
+
+async function classAction(name, body) {
+  if (!room.id) return;
+  el("liveError").hidden = true;
+  try {
+    room.live = await teacherCall("POST", `/api/class/${room.id}/${name}`, body);
+  } catch (error) {
+    el("liveError").textContent = error.message;
+    el("liveError").hidden = false;
+  }
+  refreshClass();
+}
+
+function renderLive(live) {
+  const has = Boolean(live && live.item);
+  el("liveSeq").textContent = live && live.total ? `${live.seq} / ${live.total}` : "";
+  el("liveLetters").textContent = has ? live.item.letters : "—";
+  el("liveItem").textContent = !live
+    ? "문제를 시작하면 여기에 나옵니다."
+    : [PHASE_TEXT[live.phase] || live.phase,
+       has ? (live.item.track === "word" ? "단어" : "판별") : "",
+       live.attempt === 2 ? "천천히 한 번 더" : "",
+       typeof live.seconds_left === "number" ? `${live.seconds_left}초 남음` : ""]
+      .filter(Boolean).join(" · ");
+  const phase = live ? live.phase : "";
+  const open = Boolean(room.id);
+  el("liveAutoBtn").disabled = !open || !live || live.total === 0;
+  el("liveAutoBtn").textContent = live && !live.auto ? "자동 다시 켜기" : "자동 멈추기";
+  el("livePresent").disabled = !open || !["ready", "paused", "answering"].includes(phase);
+  el("liveReplay").disabled = !open || live.attempt !== 1 || !["answering", "reveal"].includes(phase);
+  el("livePair").disabled = !open || phase !== "reveal" || !(live.wrong_pairs || []).length;
+  el("liveReveal").disabled = !open || phase !== "answering";
+  el("liveStop").disabled = !open || !["moving", "answering", "ready"].includes(phase);
+  el("liveNext").disabled = !open || !["reveal", "ready", "paused", "answering"].includes(phase);
+
+  const answers = el("liveAnswers");
+  clear(answers);
+  for (const row of (live && live.distribution) || []) {
+    const item = add(answers, "li", has && row.answer === live.item.letters ? "right" : "");
+    add(item, "span", "", row.answer);
+    add(item, "span", "", `${row.count}명`);
+  }
+  el("liveAnswersEmpty").hidden = Boolean(live && live.distribution && live.distribution.length);
+  el("liveSummary").textContent = live && live.total
+    ? `제출 ${live.submitted} / ${live.eligible}명` +
+      (typeof live.avg_seconds === "number" ? ` · 평균 ${live.avg_seconds.toFixed(1)}초` : "") +
+      (live.result && live.result.accuracy !== null ? ` · 정답률 ${Math.round(live.result.accuracy * 100)}%` : "")
+    : "답이 들어올 때마다 바뀝니다.";
+  const tracks = live ? live.accuracy_by_track || {} : {};
+  const pct = (v) => (v === null || v === undefined ? "—" : `${Math.round(v * 100)}%`);
+  el("liveTracks").textContent = live && live.total
+    ? `지금까지 판별 ${pct(tracks.discrimination)} · 단어 ${pct(tracks.word)} (따로 셉니다)`
+    : "";
+
+  const roster = el("liveRoster");
+  clear(roster);
+  const students = (live && live.students) || [];
+  for (const student of students) {
+    const mark = !student.eligible ? "다음 문항부터" : student.submitted ? "제출" : "기다림";
+    const item = add(roster, "li", student.submitted ? "" : "waiting", `${student.student_no} ${student.name} · ${mark}`);
+    if (student.no_answers) add(item, "span", "count", ` 무응답 ${student.no_answers}`);
+  }
+  el("liveRosterEmpty").hidden = students.length > 0;
+}
+
+el("classOpenBtn").addEventListener("click", openClass);
+el("classEndBtn").addEventListener("click", endClass);
+el("classStartBtn").addEventListener("click", () => showView("plan"));
+el("classApproveBtn").addEventListener("click", startClassWithPlan);
+el("demoNeutral").addEventListener("click", () => demoLetter("neutral"));
+el("demoSafe").addEventListener("click", () => demoLetter("safe"));
+el("livePresent").addEventListener("click", () => classAction("present"));
+el("liveReplay").addEventListener("click", () => classAction("replay"));
+el("livePair").addEventListener("click", () => classAction("demo-pair"));
+el("liveReveal").addEventListener("click", () => classAction("reveal"));
+el("liveStop").addEventListener("click", () => classAction("stop"));
+el("liveNext").addEventListener("click", () => classAction("next"));
+el("liveAutoBtn").addEventListener("click", () => classAction("auto", { enabled: !room.live.auto }));
 
 // --------------------------------------------------------------------- //
 // Mock 손 — 새 창
