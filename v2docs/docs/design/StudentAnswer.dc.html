@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>핏샘 · 답하기 (학생 화면)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2466E8}
+</style>
+</helmet>
+<div style="width: 430px; height: 860px; box-sizing: border-box; overflow: hidden; background: #F3F8FF; font-family: 'Noto Sans KR', system-ui, sans-serif; color: #1A2540; display: flex; flex-direction: column">
+<div style="flex: none; display: flex; align-items: center; gap: 14px; padding: 18px 20px 0"><span style="font-size: 15px; font-weight: 500; color: #102654">3 / 12</span><span style="flex: 1; height: 5px; border-radius: 3px; background: #DCE6F5"><span style="display: block; width: 25%; height: 100%; border-radius: 3px; background: #2466E8"></span></span><span style="display: inline-flex; align-items: center; padding: 5px 12px; border-radius: 999px; background: #FFF4CC; color: #102654; font-size: 13px; font-weight: 700; white-space: nowrap; font-size: 11px">9초</span></div>
+<div style="flex: 1; display: flex; flex-direction: column">
+<h1 style="margin: 30px 24px 0; font-size: 28px; font-weight: 700; line-height: 1.35; color: #102654">방금 본 글자를<br>차례대로 골라요</h1>
+<p style="margin: 12px 24px 0; font-size: 12px; color: #6B7A90">정답이 공개되기 전까지 고칠 수 있어요</p>
+<section style="background: #FFFFFF; border: 1px solid #D9E6F7; border-radius: 18px; margin: 0 20px; margin-top: 18px; padding: 12px 16px 18px">
+<div style="font-size: 11px; color: #6B7A90">내 답</div>
+<div style="display: flex; justify-content: center; gap: 12px; margin-top: 6px"><span style="width: 62px; height: 52px; border-radius: 10px; border: 1px solid #2466E8; background: #E8F2FF; color: #2466E8; display: flex; align-items: center; justify-content: center; font-size: 24px">V</span><span style="width: 62px; height: 52px; border-radius: 10px; border: 1px solid #2466E8; background: #E8F2FF; color: #2466E8; display: flex; align-items: center; justify-content: center; font-size: 24px">W</span><span style="width: 62px; height: 52px; border-radius: 10px; border: 1px solid #D9E6F7; background: #FFFFFF; color: #6B7A90; display: flex; align-items: center; justify-content: center; font-size: 20px">+</span></div>
+</section>
+<div style="margin: 22px 24px 0; font-size: 14px; font-weight: 700; color: #102654">글자 선택</div>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 10px 20px 0"><button style="height: 50px; border-radius: 10px; border: 1px solid #D9E6F7; background: #FFFFFF; color: #102654; font: inherit; font-size: 22px; cursor: pointer">B</button><button style="height: 50px; border-radius: 10px; border: 1px solid #D9E6F7; background: #FFFFFF; color: #102654; font: inherit; font-size: 22px; cursor: pointer">D</button><button style="height: 50px; border-radius: 10px; border: 1px solid #D9E6F7; background: #FFFFFF; color: #102654; font: inherit; font-size: 22px; cursor: pointer">E</button><button style="height: 50px; border-radius: 10px; border: 1px solid #D9E6F7; background: #FFFFFF; color: #102654; font: inherit; font-size: 22px; cursor: pointer">F</button><button style="height: 50px; border-radius: 10px; border: 1px solid #D9E6F7; background: #FFFFFF; color: #102654; font: inherit; font-size: 22px; cursor: pointer">I</button><button style="height: 50px; border-radius: 10px; border: 1px solid #D9E6F7; background: #FFFFFF; color: #102654; font: inherit; font-size: 22px; cursor: pointer">L</button><button style="height: 50px; border-radius: 10px; border: 1px solid #D9E6F7; background: #FFFFFF; color: #102654; font: inherit; font-size: 22px; cursor: pointer">O</button><button style="height: 50px; border-radius: 10px; border: 1px solid #D9E6F7; background: #FFFFFF; color: #102654; font: inherit; font-size: 22px; cursor: pointer">S</button><button style="height: 50px; border-radius: 10px; border: 1px solid #D9E6F7; background: #FFFFFF; color: #102654; font: inherit; font-size: 22px; cursor: pointer">V</button><button style="height: 50px; border-radius: 10px; border: 1px solid #D9E6F7; background: #FFFFFF; color: #102654; font: inherit; font-size: 22px; cursor: pointer">W</button><button style="height: 50px; border-radius: 10px; border: 1px solid #D9E6F7; background: #FFFFFF; color: #102654; font: inherit; font-size: 22px; cursor: pointer">Y</button><button style="height: 50px; border-radius: 10px; border: 1px solid #D9E6F7; background: #EEF2F7; color: #6B7A90; font: inherit; font-size: 14px; cursor: pointer">지우기</button></div>
+<div style="flex: 1"></div>
+</div>
+<div style="flex: none; padding: 16px 20px 24px"><a href="StudentReveal.dc.html" style="display: flex; height: 54px; border-radius: 12px; background: linear-gradient(100deg, #368DF2 0%, #1D5ADB 100%); color: #FFFFFF; text-decoration: none; font-size: 16px; font-weight: 700; align-items: center; justify-content: center">제출하기</a></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 430, "height": 860}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

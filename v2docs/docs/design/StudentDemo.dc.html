@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>핏샘 · 선생님 글자 시범 (학생 화면)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2466E8}
+</style>
+</helmet>
+<div style="width: 430px; height: 860px; box-sizing: border-box; overflow: hidden; background: #F3F8FF; font-family: 'Noto Sans KR', system-ui, sans-serif; color: #1A2540; display: flex; flex-direction: column">
+<header style="flex: none; height: 52px; padding: 0 16px; background: linear-gradient(100deg, #368DF2 0%, #1D5ADB 100%); display: flex; align-items: center; gap: 8px; color: #FFFFFF"><img src="/_blob/c6c96839913d05ede6a4f218c0ddb8cb" alt="핏샘 아이콘" width="34" height="34" style="width: 34px; height: 34px; border-radius: 8px; flex: none; display: block"><b style="font-size: 20px">핏샘</b><span style="font-size: 10px; opacity: 0.9; margin-top: 4px">FITSAM</span><span style="flex: 1"></span><span style="display: inline-flex; align-items: center; padding: 5px 12px; border-radius: 999px; background: #FFFFFF; color: #2466E8; font-size: 13px; font-weight: 700; white-space: nowrap; font-size: 11px">선생님 시범 중</span></header>
+<div style="flex: 1; display: flex; flex-direction: column; gap: 14px">
+<h1 style="margin: 22px 24px 4px; font-size: 24px; font-weight: 700; line-height: 1.35; color: #102654">로봇손과 화면을<br>번갈아 보세요</h1>
+<section style="background: #FFFFFF; border: 1px solid #D9E6F7; border-radius: 18px; margin: 0 20px; padding: 18px 20px 26px; text-align: center">
+<div style="font-size: 12px; color: #6B7A90">지금 로봇손이 보여주는 글자</div>
+<div style="font-size: 150px; font-weight: 500; line-height: 1; color: #2466E8; margin-top: 4px">V</div>
+<div style="margin-top: 14px"><span style="display: inline-flex; align-items: center; padding: 5px 12px; border-radius: 999px; background: #FFF4CC; color: #102654; font-size: 13px; font-weight: 700; white-space: nowrap; padding: 7px 18px">검지 · 중지 두 손가락</span></div>
+<p style="margin: 14px 0 0; font-size: 14px; line-height: 1.7; color: #1A2540">나머지 손가락은 접혀 있어요.<br>손가락 개수를 세어 보세요.</p>
+</section>
+<section style="background: #FFFFFF; border: 1px solid #D9E6F7; border-radius: 18px; margin: 0 20px; padding: 16px">
+<div style="font-size: 15px; font-weight: 700; color: #102654">헷갈리기 쉬운 짝</div>
+<div style="display: flex; align-items: center; gap: 10px; margin-top: 10px">
+<span style="width: 44px; height: 44px; border-radius: 10px; border: 1px solid #2466E8; background: #E8F2FF; color: #2466E8; display: flex; align-items: center; justify-content: center; font-size: 22px">V</span>
+<span style="flex: 1; display: flex; justify-content: space-between; font-size: 12px; color: #1A2540"><span>두 손가락</span><span style="color: #6B7A90">↔</span><span>세 손가락</span></span>
+<span style="width: 44px; height: 44px; border-radius: 10px; background: #FFF4CC; color: #102654; display: flex; align-items: center; justify-content: center; font-size: 22px">W</span>
+</div>
+<p style="margin: 12px 0 0; font-size: 11px; color: #6B7A90">약지 하나 차이예요. 다음에 W를 보여줄 거예요.</p>
+</section>
+<div style="margin: 0 20px; padding: 14px 16px; border-radius: 12px; background: #E8F2FF; font-size: 12px; line-height: 1.6; color: #2466E8">시범은 채점하지 않아요. 문제가 시작되면 화면에 글자가 보이지 않아요.</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 430, "height": 860}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

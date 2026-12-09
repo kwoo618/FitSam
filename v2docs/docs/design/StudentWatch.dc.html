@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>핏샘 · 손을 보세요 (학생 화면)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2466E8}
+</style>
+</helmet>
+<div style="width: 430px; height: 860px; box-sizing: border-box; overflow: hidden; background: #F3F8FF; font-family: 'Noto Sans KR', system-ui, sans-serif; color: #1A2540; display: flex; flex-direction: column; background: linear-gradient(180deg, #172F60 0%, #142957 100%); color: #FFFFFF">
+<div style="flex: none; display: flex; align-items: center; gap: 14px; padding: 18px 20px 0"><span style="font-size: 15px; font-weight: 500; color: #FFFFFF">3 / 12</span><span style="flex: 1; height: 5px; border-radius: 3px; background: rgba(255,255,255,0.25)"><span style="display: block; width: 25%; height: 100%; border-radius: 3px; background: #FFDA52"></span></span></div>
+<div style="flex: 1; display: flex; flex-direction: column; align-items: center; padding: 70px 28px 0; text-align: center">
+<div aria-hidden="true" style="width: 140px; height: 140px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.18); display: flex; align-items: center; justify-content: center"><div style="width: 96px; height: 96px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.22); display: flex; align-items: center; justify-content: center"><div style="width: 52px; height: 52px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.3); display: flex; align-items: center; justify-content: center"><span style="width: 18px; height: 18px; border-radius: 50%; background: #FFDA52"></span></div></div></div>
+<div style="margin-top: 50px"><span style="display: inline-flex; align-items: center; padding: 5px 12px; border-radius: 999px; background: #FFDA52; color: #102654; font-size: 13px; font-weight: 700; white-space: nowrap; padding: 7px 22px">손이 움직이고 있어요</span></div>
+<h1 style="margin: 22px 0 0; font-size: 44px; font-weight: 700; line-height: 1.3">화면 말고<br>손을 보세요</h1>
+<p style="margin: 22px 0 0; font-size: 13px; line-height: 1.7; color: #B8C6E3">글자 사이에 중립 자세가 지나가면<br>“여기서 글자가 바뀐다”는 신호예요.</p>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 430, "height": 860}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

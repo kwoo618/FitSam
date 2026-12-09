@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>핏샘 · 첫 화면</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2466E8}
+</style>
+</helmet>
+<div style="position: relative; width: 1200px; height: 790px; overflow: hidden; background: #F3F8FF; font-family: 'Noto Sans KR', system-ui, sans-serif; color: #1A2540">
+<div style="position: absolute; inset: 0 0 auto 0; height: 270px; background: linear-gradient(100deg, #368DF2 0%, #1D5ADB 100%)"></div>
+<div style="position: absolute; left: -80px; top: 150px; width: 250px; height: 250px; border-radius: 50%; background: rgba(80,150,245,0.75)"></div>
+<div style="position: absolute; right: -40px; top: -60px; width: 260px; height: 260px; border-radius: 50%; background: rgba(110,170,250,0.55)"></div>
+<div style="position: relative; display: flex; flex-direction: column; align-items: center; padding-top: 22px; color: #FFFFFF">
+<img src="/_blob/c6c96839913d05ede6a4f218c0ddb8cb" alt="핏샘 아이콘" width="150" height="150" style="width: 150px; height: 150px; border-radius: 32px; flex: none; display: block">
+<div style="margin-top: 8px; font-size: 30px; font-weight: 500; letter-spacing: 0.02em">핏샘&nbsp; FITSAM</div>
+<div style="margin-top: 8px; font-size: 15px; opacity: 0.92">교사는 설계하고, 학생은 보고 익히는 맞춤형 지문자 로봇손</div>
+</div>
+<div style="position: relative; display: grid; grid-template-columns: repeat(2, 490px); gap: 32px; justify-content: center; margin-top: 22px">
+<section style="background: #FFFFFF; border: 1px solid #D9E6F7; border-radius: 18px; height: 400px; box-sizing: border-box; padding: 26px 26px; display: flex; flex-direction: column">
+<div><span style="display: inline-flex; align-items: center; padding: 5px 12px; border-radius: 999px; background: #E8F2FF; color: #2466E8; font-size: 13px; font-weight: 700; white-space: nowrap; font-size: 11px">학습자</span></div>
+<h2 style="margin: 12px 0 0; font-size: 28px; font-weight: 700; color: #102654">수업에 참여하기</h2>
+<p style="margin: 10px 0 0; font-size: 14px; line-height: 1.6; color: #6B7A90">로봇손이 보여주는 글자를 읽고 답합니다. 내 답은 내 이름으로만 기록돼요.</p>
+<div style="display: flex; gap: 12px; margin-top: 22px"><div style="flex: 1; min-width: 0"><div style="font-size: 12px; color: #6B7A90; margin-bottom: 6px">학번</div><div style="height: 48px; box-sizing: border-box; padding: 0 14px; border: 1px solid #D9E6F7; border-radius: 12px; background: #FFFFFF; display: flex; align-items: center; font-size: 16px; color: #1A2540">20261034</div></div><div style="flex: 1; min-width: 0"><div style="font-size: 12px; color: #6B7A90; margin-bottom: 6px">이름</div><div style="height: 48px; box-sizing: border-box; padding: 0 14px; border: 1px solid #D9E6F7; border-radius: 12px; background: #FFFFFF; display: flex; align-items: center; font-size: 16px; color: #1A2540">김민지</div></div></div>
+<p style="margin: 10px 0 0; font-size: 11px; color: #6B7A90">기록은 학번으로 쌓여요. 이름이 같아도 섞이지 않습니다.</p>
+<div style="flex: 1"></div>
+<a href="StudentJoin.dc.html" style="display: flex; height: 48px; border-radius: 12px; background: linear-gradient(100deg, #368DF2 0%, #1D5ADB 100%); color: #FFFFFF; text-decoration: none; font-size: 15px; font-weight: 700; align-items: center; justify-content: center">참여하기</a>
+</section>
+<section style="background: #FFFFFF; border: 1px solid #D9E6F7; border-radius: 18px; height: 400px; box-sizing: border-box; padding: 26px 26px; display: flex; flex-direction: column">
+<div><span style="display: inline-flex; align-items: center; padding: 5px 12px; border-radius: 999px; background: #FFF4CC; color: #102654; font-size: 13px; font-weight: 700; white-space: nowrap; font-size: 11px">교사</span></div>
+<h2 style="margin: 12px 0 0; font-size: 28px; font-weight: 700; color: #102654">수업 운영하기</h2>
+<p style="margin: 10px 0 0; font-size: 14px; line-height: 1.6; color: #6B7A90">문제 세트를 만들고, 로봇손을 움직이고, 학생별 결과를 봅니다. 로봇손은 교사 화면에서만 움직일 수 있어요.</p>
+<div style="margin-top: 22px"><div style="flex: 1; min-width: 0"><div style="font-size: 12px; color: #6B7A90; margin-bottom: 6px">교사 비밀번호</div><div style="height: 48px; box-sizing: border-box; padding: 0 14px; border: 1px solid #D9E6F7; border-radius: 12px; background: #FFFFFF; display: flex; align-items: center; font-size: 16px; color: #1A2540"><span style="letter-spacing: 0.25em; font-size: 20px; color: #102654">●●●●●●●●</span></div></div></div>
+<div style="flex: 1"></div>
+<a href="TeacherSetup.dc.html" style="display: flex; height: 48px; border-radius: 12px; background: #FFDA52; color: #102654; text-decoration: none; font-size: 15px; font-weight: 700; align-items: center; justify-content: center">교사로 들어가기</a>
+</section>
+</div>
+<p style="position: relative; margin: 34px 0 0; text-align: center; font-size: 13px; color: #6B7A90">접속 주소&nbsp; http://192.168.0.10:8000 &nbsp;·&nbsp; 같은 와이파이에 연결된 기기에서 열 수 있어요 &nbsp;·&nbsp; <a href="TeacherSetup.dc.html" style="color: #6B7A90">운영 안내</a></p>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1200, "height": 790}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

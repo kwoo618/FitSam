@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>핏샘 · 수업 끝 (학생 화면)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2466E8}
+</style>
+</helmet>
+<div style="width: 430px; height: 860px; box-sizing: border-box; overflow: hidden; background: #F3F8FF; font-family: 'Noto Sans KR', system-ui, sans-serif; color: #1A2540; display: flex; flex-direction: column">
+<header style="flex: none; height: 52px; padding: 0 16px; background: linear-gradient(100deg, #368DF2 0%, #1D5ADB 100%); display: flex; align-items: center; gap: 8px; color: #FFFFFF"><img src="/_blob/c6c96839913d05ede6a4f218c0ddb8cb" alt="핏샘 아이콘" width="34" height="34" style="width: 34px; height: 34px; border-radius: 8px; flex: none; display: block"><b style="font-size: 20px">핏샘</b><span style="font-size: 10px; opacity: 0.9; margin-top: 4px">FITSAM</span><span style="flex: 1"></span><span style="display: inline-flex; align-items: center; padding: 5px 12px; border-radius: 999px; background: #FFFFFF; color: #2466E8; font-size: 13px; font-weight: 700; white-space: nowrap; font-size: 11px">12 / 12 완료</span></header>
+<div style="flex: 1; display: flex; flex-direction: column; gap: 14px">
+<h1 style="margin: 22px 24px 4px; font-size: 24px; font-weight: 700; line-height: 1.35; color: #102654">수고했어요, 민지님!<br><span style="font-size: 19px; font-weight: 500; color: #2466E8">지난 시간보다 8%p 올랐어요</span></h1>
+<section style="margin: 0 20px; padding: 20px; border-radius: 18px; background: linear-gradient(100deg, #368DF2 0%, #1D5ADB 100%); color: #FFFFFF">
+<div style="font-size: 14px; opacity: 0.92">오늘 판별 정답률</div>
+<div style="display: flex; align-items: flex-start; justify-content: space-between; margin-top: 4px"><span style="font-size: 60px; font-weight: 500; line-height: 1.1">75%</span><span style="margin-top: 14px"><span style="display: inline-flex; align-items: center; padding: 5px 12px; border-radius: 999px; background: #FFDA52; color: #102654; font-size: 13px; font-weight: 700; white-space: nowrap; padding: 4px 18px">+8%p</span></span></div>
+<div style="height: 8px; border-radius: 4px; background: rgba(255,255,255,0.35); margin-top: 14px"><div style="width: 75%; height: 100%; border-radius: 4px; background: #FFDA52"></div></div>
+<div style="font-size: 13px; opacity: 0.92; margin-top: 10px">판별 8문항 중 6문항 정답</div>
+</section>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0 20px">
+<section style="background: #FFFFFF; border: 1px solid #D9E6F7; border-radius: 18px; padding: 14px 16px"><div style="font-size: 12px; color: #6B7A90">단어</div><div style="font-size: 26px; font-weight: 500; color: #102654; margin-top: 4px">3 / 4</div></section>
+<section style="background: #FFFFFF; border: 1px solid #D9E6F7; border-radius: 18px; padding: 14px 16px"><div style="font-size: 12px; color: #6B7A90">평균 답한 시간</div><div style="font-size: 26px; font-weight: 500; color: #102654; margin-top: 4px">2.4초</div></section>
+</div>
+<p style="margin: 0 24px; font-size: 12px; line-height: 1.6; color: #6B7A90">판별과 단어는 연습하는 능력이 달라서 따로 세요. 자세한 기록은 내 기록에서 볼 수 있어요.</p>
+<div style="flex: 1"></div>
+</div>
+<div style="flex: none; padding: 16px 20px 24px"><a href="StudentMe.dc.html" style="display: flex; height: 54px; border-radius: 12px; background: linear-gradient(100deg, #368DF2 0%, #1D5ADB 100%); color: #FFFFFF; text-decoration: none; font-size: 16px; font-weight: 700; align-items: center; justify-content: center">내 기록 보기</a></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 430, "height": 860}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

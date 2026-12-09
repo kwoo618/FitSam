@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>핏샘 · 정답 공개 (학생 화면)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2466E8}
+</style>
+</helmet>
+<div style="width: 430px; height: 860px; box-sizing: border-box; overflow: hidden; background: #F3F8FF; font-family: 'Noto Sans KR', system-ui, sans-serif; color: #1A2540; display: flex; flex-direction: column">
+<div style="flex: none; display: flex; align-items: center; gap: 14px; padding: 18px 20px 0"><span style="font-size: 15px; font-weight: 500; color: #102654">3 / 12</span><span style="flex: 1; height: 5px; border-radius: 3px; background: #DCE6F5"><span style="display: block; width: 25%; height: 100%; border-radius: 3px; background: #2466E8"></span></span></div>
+<sc-if value="{{ isWrong }}" hint-placeholder-val="{{ true }}">
+<div style="padding: 30px 24px 0">
+<span style="display: flex; width: 44px; height: 44px; border-radius: 50%; background: #FDEBF0; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#D0455C" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12a7 7 0 1 0 2-5"></path><path d="M5 4v4h4"></path></svg></span>
+<h1 style="margin: 14px 0 0; font-size: 26px; font-weight: 700; line-height: 1.4; color: #102654">아깝다!<br>한 글자가 달랐어요</h1>
+</div>
+<section style="background: #FFFFFF; border: 1px solid #D9E6F7; border-radius: 18px; margin: 0 20px; margin-top: 16px; padding: 14px 16px">
+<div style="display: grid; grid-template-columns: 44px repeat(3, minmax(0, 1fr)); gap: 10px; align-items: center">
+<span style="font-size: 12px; color: #6B7A90">정답</span><span style="height: 50px; border-radius: 10px; border: none; box-sizing: border-box; background: #E8F2FF; color: #2466E8; display: flex; align-items: center; justify-content: center; font-size: 24px">V</span><span style="height: 50px; border-radius: 10px; border: none; box-sizing: border-box; background: #2466E8; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 24px">W</span><span style="height: 50px; border-radius: 10px; border: none; box-sizing: border-box; background: #E8F2FF; color: #2466E8; display: flex; align-items: center; justify-content: center; font-size: 24px">B</span>
+<span style="font-size: 12px; color: #6B7A90">내 답</span><span style="height: 50px; border-radius: 10px; border: none; box-sizing: border-box; background: #EEF2F7; color: #6B7A90; display: flex; align-items: center; justify-content: center; font-size: 24px">V</span><span style="height: 50px; border-radius: 10px; border: none; box-sizing: border-box; background: #FDEBF0; color: #D0455C; display: flex; align-items: center; justify-content: center; font-size: 24px">V</span><span style="height: 50px; border-radius: 10px; border: none; box-sizing: border-box; background: #EEF2F7; color: #6B7A90; display: flex; align-items: center; justify-content: center; font-size: 24px">B</span>
+</div>
+</section>
+<section style="margin: 14px 20px 0; padding: 18px; border-radius: 14px; background: #FFF4CC">
+<b style="font-size: 15px; color: #102654">W는 세 손가락, V는 두 손가락.</b>
+<p style="margin: 10px 0 0; font-size: 13px; line-height: 1.6; color: #1A2540">약지가 펴져 있는지 보세요. 선생님이 두 글자를 나란히 보여줄 거예요.</p>
+</section>
+</sc-if>
+<sc-if value="{{ isRight }}" hint-placeholder-val="{{ false }}">
+<div style="padding: 30px 24px 0">
+<span style="display: flex; width: 44px; height: 44px; border-radius: 50%; background: #E8F2FF; align-items: center; justify-content: center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#2466E8" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span>
+<h1 style="margin: 14px 0 0; font-size: 26px; font-weight: 700; line-height: 1.4; color: #102654">맞았어요!<br>세 글자 모두 정확해요</h1>
+</div>
+<section style="background: #FFFFFF; border: 1px solid #D9E6F7; border-radius: 18px; margin: 0 20px; margin-top: 16px; padding: 14px 16px">
+<div style="display: grid; grid-template-columns: 44px repeat(3, minmax(0, 1fr)); gap: 10px; align-items: center">
+<span style="font-size: 12px; color: #6B7A90">정답</span><span style="height: 50px; border-radius: 10px; border: none; box-sizing: border-box; background: #2466E8; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 24px">V</span><span style="height: 50px; border-radius: 10px; border: none; box-sizing: border-box; background: #2466E8; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 24px">W</span><span style="height: 50px; border-radius: 10px; border: none; box-sizing: border-box; background: #2466E8; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 24px">B</span>
+</div>
+</section>
+</sc-if>
+<div style="flex: 1"></div>
+<p style="flex: none; margin: 0 0 30px; text-align: center; font-size: 15px; color: #6B7A90">다음 문제를 기다려요</p>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"result": {"editor": "enum", "options": ["틀림", "맞음"], "default": "틀림"}, "$preview": {"width": 430, "height": 860}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const r = this.props.result ?? '틀림';
+    return { isWrong: r === '틀림', isRight: r === '맞음' };
+  }
+}
+</script>
+</body>
+</html>
