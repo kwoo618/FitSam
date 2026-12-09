@@ -268,7 +268,10 @@ def test_the_fonts_are_served_by_the_station(client):
     """발표장에 인터넷이 없어도 같은 화면이다. 외부 주소를 부르지 않는다 (§58)."""
     body = _page(client)
     assert "http://" not in _style(body) and "https://" not in _style(body)
-    assert "<link" not in body
+    # `<link>` 는 이 서버의 탭 아이콘 한 줄만 (§74). 외부 스타일시트 · 글꼴 링크는 여전히 없다.
+    icon = '<link rel="icon" type="image/png" href="/img/fitsam_icon.png">'
+    assert body.count(icon) == 1
+    assert "<link" not in body.replace(icon, "")
     fonts = re.findall(r'url\("(fonts/[^"]+\.woff2)"\)', body)
     assert len(fonts) >= 7
     for path in fonts:

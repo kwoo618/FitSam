@@ -94,6 +94,7 @@
 | 71 | (핏샘 v2) DB 파일은 저장소 기준 절대 경로(기본 저장소 루트 `station.db`), `FITSAM_DB_PATH` 로 바꾼다. 수업 스크립트는 저장소 루트로 옮겨 띄운다 |
 | 72 | (핏샘 v2) 학생 시범 화면의 글자별 손가락 설명은 `join.html` 의 표(`FINGER_TEXT`)에 둔다 — 설정에 문구 없음 |
 | 73 | (핏샘 v2) 교사 화면 시안 배치 — 머리 줄 한 줄, 카드 1px 테두리(§59 의 진한 아래 테두리를 교사 카드에서 뺌), 모의 손 버튼은 ① 카드 안, 수업 중 1:1 승인 거부 |
+| 74 | (핏샘 v2) 탭 아이콘 — 네 화면에 `<link rel="icon">` 하나(이 서버의 `img/fitsam_icon.png`), `<link>` 금지 테스트는 이 한 줄만 허용 |
 
 ---
 
@@ -4608,3 +4609,18 @@ POST 를 보내면 쿠키 없이 구동 · 승인이 통과했다(CSRF, CURI 때
 
 **5. 그 밖.** 카드마다 긴 설명 문단은 `<details class="explain">` 로 접었다(문구는 지우지 않았다 — 테스트가 보는 문장 포함).
 ④ 진행 막대의 분홍 칸 문턱(`LOW_ITEM_ACCURACY = 0.6`)과 ⑤ 약점 쌍 개수(`NEXT_PREP_TOP = 5`)는 표시용 값이다.
+
+---
+
+## 74. 탭 아이콘 — `<link rel="icon">` 한 줄만 허용 (§58 의 "`<link>` 없음" 을 좁힘)
+
+사용자 지시(후속 R3): `index.html` · `join.html` · `station.html` · `mockhand.html` 에 `<link rel="icon">` 으로
+`web/img/fitsam_icon.png` 를 연결하고 외부 주소는 쓰지 않는다.
+
+- 부딪힌 테스트 두 곳: `tests/test_page.py` `test_the_fonts_are_served_by_the_station` 과
+  `tests/test_join_page.py` `test_the_new_pages_use_local_fonts_and_no_external_address` 가 `"<link" not in body` 로
+  `<link>` 자체를 금지했다. 뜻은 "외부 스타일시트 · 글꼴을 부르지 않는다"(§58, R10)였다.
+- 바꾼 것: 지우지 않고, 정확히 `<link rel="icon" type="image/png" href="/img/fitsam_icon.png">` 한 줄만 있을 것,
+  그 줄을 뺀 나머지에는 `<link` 가 없을 것으로 좁혔다. `http://` · `https://` 금지는 그대로다.
+- 주소는 `/img/...` 절대 경로다 — 학생 화면이 `/join` 에서도 열리므로 상대 경로보다 확실하다. 새 테스트
+  `test_every_page_has_the_local_favicon` 이 네 화면과 PNG 응답(200, `image/png`)을 본다.

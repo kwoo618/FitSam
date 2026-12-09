@@ -13,6 +13,10 @@ import re
 from tests.test_routes import client, station  # noqa: F401
 
 
+# 허용하는 `<link>` 는 이것 하나 — 이 서버가 내는 탭 아이콘 (DECISIONS §74)
+LOCAL_ICON_LINK = '<link rel="icon" type="image/png" href="/img/fitsam_icon.png">'
+
+
 def _page(client, path):
     return client.get(path).text.replace("\r\n", "\n")
 
@@ -98,7 +102,10 @@ def test_the_student_script_never_prints_server_text(client):
 def test_the_new_pages_use_local_fonts_and_no_external_address(client):
     for path in ("/join.html", "/index.html"):
         body = _page(client, path)
-        assert "http://" not in body and "https://" not in body and "<link" not in body and "<script src=" not in body
+        # `<link>` 는 이 서버의 탭 아이콘 한 줄만 (§74). 외부 스타일시트 · 글꼴 링크는 여전히 없다.
+        assert body.count(LOCAL_ICON_LINK) == 1, path
+        assert "http://" not in body and "https://" not in body and "<script src=" not in body
+        assert "<link" not in body.replace(LOCAL_ICON_LINK, ""), path
         fonts = re.findall(r'url\("(fonts/[^"]+\.woff2)"\)', body)
         assert fonts, path
         for font in fonts:
@@ -171,3 +178,17 @@ def test_my_record_lists_say_so_when_empty(client):
     page = _page(client, "/join.html")
     assert 'if (!view.letters.strong.length) strong.append(make("span", "empty", "아직 없어요' in page
     assert 'if (!view.letters.weak.length) weak.append(make("span", "empty", "아직 없어요' in page
+
+
+def test_every_page_has_the_local_favicon(client):
+    """네 화면 모두 탭 아이콘은 이 서버의 `img/fitsam_icon.png` — 외부 주소가 아니다 (후속 R3, R10)."""
+    for path in ("/index.html", "/join.html", "/station.html", "/mockhand.html"):
+        head = _page(client, path).split("</head>")[0]
+        assert head.count(LOCAL_ICON_LINK) == 1, path
+        # 아이콘 줄 말고는 `<link>` 도 외부 주소도 없다 — mockhand 는 다른 테스트가 이것을 보지 않는다
+        body = _page(client, path)
+        assert "<link" not in body.replace(LOCAL_ICON_LINK, ""), path
+        # 외부에서 받아 오는 속성이 없다 (SVG 이름공간 문자열 · 주소 다듬기 정규식은 받아 오는 것이 아니라 제외)
+        assert not re.search(r'(?:src|href)="(?:https?:)?//', body), path
+    icon = client.get("/img/fitsam_icon.png")
+    assert icon.status_code == 200 and icon.headers["content-type"] == "image/png"
