@@ -5,6 +5,8 @@ mock 손 + 학생 기기 3대를 흉내 내어 수업을 끝까지 돌린다. �
 """
 
 import json
+import queue
+import threading
 
 import pytest
 from fastapi.testclient import TestClient
@@ -512,3 +514,184 @@ def test_the_response_time_runs_from_the_hand_stopping_to_the_submission(station
     stats = teacher.get("/api/learners/20261034%20김민지/stats").json()
     for track, value in stored.items():
         assert stats["by_track"][track]["avg_response_ms"] == value
+
+
+# --------------------------------------------------------------------------- #
+# 학생 채널 허용 목록 — 실제 소켓으로 받는다 (R7, 명세서 9장 6번)
+# --------------------------------------------------------------------------- #
+
+PHASE_KEYS = {"type", "phase", "seq", "total", "attempt", "students"}
+DEMO_KEYS = {"type", "pose", "letter", "hidden", "pairs"}
+# 두 글자 비교 시범(`pair`)은 공개 뒤에만 된다 (`Classroom.demo_pair`).
+PAIR_DEMO_KEYS = DEMO_KEYS | {"pair"}
+# 단계(마지막으로 받은 phase)별로 학생 채널 이벤트가 가질 수 있는 키. 여기 없는 키는 새는 것이다.
+STUDENT_EVENT_KEYS = {
+    Phase.LOBBY: {"roster": {"type", "count"}, "phase": PHASE_KEYS, "demo": DEMO_KEYS},
+    Phase.MOVING: {"roster": {"type", "count"}, "phase": PHASE_KEYS},
+    Phase.ANSWERING: {"roster": {"type", "count"}, "phase": PHASE_KEYS | {"length", "answer_seconds"}},
+    Phase.REVEAL: {"roster": {"type", "count"}, "phase": PHASE_KEYS | {"expected"}, "demo": PAIR_DEMO_KEYS},
+    Phase.PAUSED: {"roster": {"type", "count"}, "phase": PHASE_KEYS, "demo": DEMO_KEYS},
+    Phase.FINISHED: {"roster": {"type", "count"}, "phase": PHASE_KEYS},
+}
+PAIR_ENTRY_KEYS = {"letter", "hint"}
+MARK = "test-mark"
+# 소켓에서 이만큼 기다려도 표시가 오지 않으면 멈추지 말고 실패한다.
+RECEIVE_TIMEOUT_SECONDS = 5.0
+
+
+class StudentSocket:
+    """학생 기기의 `/ws/class` 소켓에서 받은 것을 단계에 맞춰 검사한다.
+
+    받을 것이 끝났는지 알려고 테스트가 학생 채널에 표시(`test-mark`)를 흘리고 그것이 올 때까지 읽는다.
+    표시는 검사하지 않는다.
+    """
+
+    def __init__(self, ws, station, class_id):
+        self.ws, self.station, self.class_id = ws, station, class_id
+        self.phase = Phase.LOBBY
+        self.marks = 0
+        self.seen = {}  # 단계 → 받은 이벤트 종류
+        # `receive_json` 에는 시한이 없다. 데몬 스레드가 받아 큐에 넣고, 테스트는 시한을 두고 꺼낸다.
+        self._inbox = queue.Queue()
+        threading.Thread(target=self._read, daemon=True).start()
+
+    def _read(self):
+        while True:
+            try:
+                self._inbox.put(self.ws.receive_json())
+            except Exception as exc:  # 소켓이 닫혔다
+                self._inbox.put(exc)
+                return
+
+    def _receive(self):
+        try:
+            event = self._inbox.get(timeout=RECEIVE_TIMEOUT_SECONDS)
+        except queue.Empty:
+            pytest.fail(f"no student event within {RECEIVE_TIMEOUT_SECONDS}s (mark {self.marks} never came)")
+        if isinstance(event, Exception):
+            pytest.fail(f"the student socket closed: {event!r}")
+        return event
+
+    def drain(self, secret=""):
+        """지금까지 나온 학생 이벤트를 받아 검사한다. `secret` — 손 움직임 · 답 받기 중에 나오면 안 되는 글자들."""
+        self.marks += 1
+        self.station.hub.publish(class_channel(self.class_id, "students"), {"type": MARK, "n": self.marks})
+        while True:
+            event = self._receive()
+            if event.get("type") == MARK:
+                if event["n"] == self.marks:
+                    return
+                continue
+            if event.get("type") == "phase":
+                self.phase = event["phase"]
+            allowed = STUDENT_EVENT_KEYS[self.phase]
+            assert event.get("type") in allowed, (self.phase, event)
+            extra = set(event) - allowed[event["type"]]
+            assert not extra, (self.phase, extra, event)
+            for entry in event.get("pairs") or []:
+                assert set(entry) <= PAIR_ENTRY_KEYS, entry
+            if self.phase in (Phase.MOVING, Phase.ANSWERING):
+                assert "expected" not in event
+                text = json.dumps(event, ensure_ascii=False)
+                for letter in secret:
+                    assert letter not in text, (self.phase, letter, event)
+            self.seen.setdefault(self.phase, set()).add(event["type"])
+
+
+def _secret_letters(station, letters):
+    """이 문항의 정답 글자열 + 그 글자들과 짝인 글자. 하나라도 문항 중 학생 이벤트에 있으면 샌 것이다."""
+    secret = set(letters)
+    for pair in station.config.confusion_pairs:
+        if set(pair.pair) & set(letters):
+            secret |= set(pair.pair)
+    return "".join(sorted(secret))
+
+
+def test_student_socket_events_carry_only_the_allowed_keys_in_every_phase(station, app, teacher):
+    class_id, plan_id = _open_and_plan(teacher, discrimination=3, word=1)
+    with _student(app, 1) as a:
+        with a.websocket_connect(f"/ws/class/{class_id}") as ws:
+            sock = StudentSocket(ws, station, class_id)
+            ta = _join(a, class_id, "20261034", "김민지")
+            teacher.post(f"/api/class/{class_id}/auto", json={"enabled": False})
+            # 대기 · 시범 — 보여 주기와 가리고 맞혀 보기
+            assert teacher.post(f"/api/class/{class_id}/demo-letter", json={"letter": "V", "hidden": False}).status_code == 200
+            assert teacher.post(f"/api/class/{class_id}/demo-letter", json={"letter": "W", "hidden": True}).status_code == 200
+            sock.drain()
+
+            teacher.post(f"/api/class/{class_id}/start", json={"plan_id": plan_id})
+            first, item = True, 0
+            while True:
+                live = teacher.get(f"/api/class/{class_id}/live").json()
+                if live["phase"] == Phase.FINISHED:
+                    break
+                assert live["phase"] == Phase.ANSWERING, live["phase"]
+                expected = live["item"]["letters"]
+                secret = _secret_letters(station, expected)
+                item += 1
+                sock.drain(secret)  # 손 움직임 → 답 받기
+                if item == 2:
+                    # 멈춤 — [손 멈추기] 뒤 시범 하나, 그리고 다음 문항
+                    assert teacher.post(f"/api/class/{class_id}/stop").status_code == 200
+                    assert teacher.post(f"/api/class/{class_id}/demo-letter", json={"letter": "V", "hidden": False}).status_code == 200
+                    sock.drain()
+                    teacher.post(f"/api/class/{class_id}/next")
+                    continue
+                assert a.post(f"/api/class/{class_id}/answer", json={"token": ta, "answer": _wrong(expected)}).status_code == 200
+                sock.drain(secret)
+                if first:
+                    # [천천히 한 번 더] — 2차 시도도 같은 기준
+                    assert teacher.post(f"/api/class/{class_id}/replay").status_code == 200
+                    sock.drain(secret)
+                    a.post(f"/api/class/{class_id}/answer", json={"token": ta, "answer": _wrong(expected)})
+                    sock.drain(secret)
+                assert teacher.post(f"/api/class/{class_id}/reveal").status_code == 200
+                if first:
+                    # 공개 뒤 두 글자 비교 시범
+                    assert teacher.post(f"/api/class/{class_id}/demo-pair").status_code == 200
+                    first = False
+                sock.drain()
+                teacher.post(f"/api/class/{class_id}/next")
+            sock.drain()
+
+    # 기존 검사(최근 이벤트 목록) — 지우지 않는다
+    for event in _students_events(station, class_id):
+        if event.get("phase") in (Phase.MOVING, Phase.ANSWERING):
+            assert "expected" not in event
+    # 단계를 모두 지났다 — 허용 목록이 빈 검사가 되지 않게
+    assert sock.seen[Phase.LOBBY] >= {"roster", "demo"}
+    assert "phase" in sock.seen[Phase.MOVING]
+    assert "phase" in sock.seen[Phase.ANSWERING]
+    assert sock.seen[Phase.REVEAL] >= {"phase", "demo"}
+    assert sock.seen[Phase.PAUSED] >= {"phase", "demo"}
+    assert "phase" in sock.seen[Phase.FINISHED]
+
+
+def test_the_allowlist_check_catches_a_leaked_key_and_a_leaked_letter(station, app, teacher):
+    """검사 자체가 동작하는지 — 답 받는 중에 정답 키나 글자가 나가면 실패해야 한다."""
+    class_id, plan_id = _open_and_plan(teacher, discrimination=1, word=0)
+    with _student(app, 1) as a:
+        with a.websocket_connect(f"/ws/class/{class_id}") as ws:
+            sock = StudentSocket(ws, station, class_id)
+            _join(a, class_id, "1", "가")
+            teacher.post(f"/api/class/{class_id}/auto", json={"enabled": False})
+            teacher.post(f"/api/class/{class_id}/start", json={"plan_id": plan_id})
+            expected = teacher.get(f"/api/class/{class_id}/live").json()["item"]["letters"]
+            secret = _secret_letters(station, expected)
+            sock.drain(secret)
+            channel = class_channel(class_id, "students")
+            station.hub.publish(channel, {"type": "roster", "count": 1, "result": "wrong"})
+            with pytest.raises(AssertionError):
+                sock.drain(secret)
+            station.hub.publish(channel, {"type": "roster", "count": 1})
+            sock.drain(secret)
+            station.hub.publish(channel, {"type": "phase", "phase": Phase.ANSWERING, "seq": 1, "total": 1,
+                                          "attempt": 1, "students": 1, "length": len(expected),
+                                          "answer_seconds": 15, "attempt_hint": None})
+            with pytest.raises(AssertionError):
+                sock.drain(secret)
+            # 허용된 키라도 값에 정답 글자가 들어가면 잡는다
+            station.hub.publish(channel, {"type": "phase", "phase": Phase.ANSWERING, "seq": 1, "total": 1,
+                                          "attempt": 1, "students": expected})
+            with pytest.raises(AssertionError, match=r"\('answering', '[A-Z]'"):
+                sock.drain(secret)
