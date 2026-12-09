@@ -1786,10 +1786,11 @@
           </details>
           <div class="fields">
             <div>
-              <label for="planLearner">학습자 이름</label>
+              <!-- 수업이 열려 있으면 "대상: 반 전체 (반 이름)" 으로 채우고 잠근다 (renderPlanTarget). 빈칸으로 막히지 않게 -->
+              <label for="planLearner" id="planLearnerLabel">학습자 이름</label>
               <input type="text" id="planLearner" autocomplete="off" list="learners">
               <datalist id="learners"></datalist>
-              <p class="hint">학습자 화면에서 쓴 이름과 같아야 그 기록으로 계획합니다. 기록이 있는 이름은 입력하면 목록에 나옵니다.</p>
+              <p class="hint" id="planLearnerHint">학습자 화면에서 쓴 이름과 같아야 그 기록으로 계획합니다. 기록이 있는 이름은 입력하면 목록에 나옵니다.</p>
             </div>
             <div>
               <label for="request">요청</label>
@@ -3863,9 +3864,54 @@ async function loadLearners() {
   }
 }
 
+// 수업 문제 세트 — 반 전체가 대상이다. 계획의 "학습자 이름" 자리에는 반 이름을 보낸다(학습자를 만들지 않는다, §73).
+const LEARNER_LABEL = "학습자 이름";
+const LEARNER_HINT = "학습자 화면에서 쓴 이름과 같아야 그 기록으로 계획합니다. 기록이 있는 이름은 입력하면 목록에 나옵니다.";
+const CLASS_TARGET_HINT = "수업이 열려 있어 반 전체 문제 세트로 만듭니다. 한 학생만 따로 보려면 수업을 끝낸 뒤 1:1 로 만듭니다.";
+// [문제 세트 고르기 →] 로 왔을 때 채우는 기본값 (교사가 바꿀 수 있다)
+const CLASS_SET_DEFAULT = { discrimination: 8, word: 4 };
+const CLASS_REQUEST_EXAMPLE = "반 전체 기본 연습이에요. 모든 글자를 고르게 보여 주고, 헷갈리기 쉬운 짝(V·W 등)을 조금 더 넣은 뒤 단어로 마무리해 줘.";
+
+function classTargetName() {
+  return (room.live && room.live.class_name) || "반";
+}
+
+/** ③ 대상 칸 — 수업이 열려 있으면 "반 전체 (반 이름)" 으로 잠그고, 닫히면 학습자 이름 칸으로 되돌린다. */
+function renderPlanTarget() {
+  const input = el("planLearner");
+  const open = Boolean(room.id);
+  if (open) {
+    input.value = `반 전체 (${classTargetName()})`;
+    input.readOnly = true;
+    input.dataset.classTarget = "1";
+    el("planLearnerLabel").textContent = "대상";
+    el("planLearnerHint").textContent = CLASS_TARGET_HINT;
+  } else if (input.dataset.classTarget) {
+    input.value = "";
+    input.readOnly = false;
+    delete input.dataset.classTarget;
+    el("planLearnerLabel").textContent = LEARNER_LABEL;
+    el("planLearnerHint").textContent = LEARNER_HINT;
+  }
+}
+
+/** ① [문제 세트 고르기 →] — ③ 으로 가서 판별 8 · 단어 4 와 요청 예시를 채운다(요청이 비어 있을 때만). */
+function prepareClassPlan() {
+  showView("plan");
+  renderPlanTarget();
+  el("discCount").value = String(CLASS_SET_DEFAULT.discrimination);
+  el("wordCount").value = String(CLASS_SET_DEFAULT.word);
+  if (!el("request").value.trim()) el("request").value = CLASS_REQUEST_EXAMPLE;
+}
+
+/** 계획을 만들 대상 이름. 수업 중이면 반 이름이다. */
+function planLearnerName() {
+  return room.id ? classTargetName() : el("planLearner").value.trim();
+}
+
 async function createPlan() {
   clearPlanFailure();
-  const learner = el("planLearner").value.trim();
+  const learner = planLearnerName();
   const request = el("request").value.trim();
   if (!learner) { el("planNote").textContent = "학습자 이름을 입력하세요."; return; }
   if (!request) { el("planNote").textContent = "요청을 입력하세요."; return; }
@@ -3897,7 +3943,9 @@ const BOOTH_NAME = "부스 체험";
 /** [부스 체험 3문항] — 규칙 계획을 만들어 승인 대기까지만. 모델을 부르지 않는다. */
 async function createBoothPlan() {
   clearPlanFailure();
-  const learner = el("planLearner").value.trim() || BOOTH_NAME;
+  // 부스 세트의 대상 이름은 늘 "부스 체험"(수업 중이든 아니든, 칸에 1:1 이름이 있으면 그 이름) — §75
+  const typed = room.id ? "" : el("planLearner").value.trim();
+  const learner = typed || BOOTH_NAME;
   el("planBtn").disabled = true;
   el("boothPlanBtn").disabled = true;
   try {
@@ -4205,8 +4253,14 @@ el("statsRefresh").addEventListener("click", loadStats);
 el("detailAllBtn").addEventListener("click", () => selectLearner(null));
 el("detailRxBtn").addEventListener("click", () => {
   if (!teacher.learner) return;
-  el("planLearner").value = teacher.learner.name;
   showView("plan");
+  if (room.id) {
+    // 수업 중에는 ③ 대상이 반 전체로 잠긴다 — 칸에 학생 이름을 넣으면 보이는 이름과 계획 대상이 어긋난다.
+    renderPlanTarget();
+    el("planNote").textContent = `${teacher.learner.name} 의 1:1 계획은 수업을 끝낸 뒤 만듭니다.`;
+    return;
+  }
+  el("planLearner").value = teacher.learner.name;
 });
 
 // 기동은 `startTeacher()` 가 한다 — 교사 모드를 처음 열 때다.
@@ -4451,6 +4505,13 @@ async function openClass() {
 
 async function endClass() {
   if (!room.id) return;
+  // 수업용(반 대상) 승인 대기 계획은 수업과 함께 내려놓는다 — 수업이 끝나면 1:1 [승인] 이 다시 보이는데,
+  // 그대로 누르면 반 이름이 학습자로 생긴다 (§76).
+  if (teacher.plan && teacher.plan.status === "pending" && teacher.plan.learner_name === classTargetName()) {
+    teacher.plan = null;
+    el("planView").hidden = true;
+    el("planNote").textContent = "수업이 끝나 수업용 문제 세트를 내려놓았습니다.";
+  }
   try {
     await teacherCall("POST", `/api/class/${room.id}/end`);
   } catch (error) {
@@ -4604,6 +4665,7 @@ function renderClassControls() {
   el("classApproveBtn").hidden = !open;
   el("classApproveBtn").disabled = !canStart;
   el("approveBtn").hidden = open;
+  renderPlanTarget();
 }
 
 async function demoLetter(letter) {
@@ -4737,7 +4799,7 @@ function renderLive(live) {
 
 el("classOpenBtn").addEventListener("click", openClass);
 el("classEndBtn").addEventListener("click", endClass);
-el("classStartBtn").addEventListener("click", () => showView("plan"));
+el("classStartBtn").addEventListener("click", prepareClassPlan);
 el("classApproveBtn").addEventListener("click", startClassWithPlan);
 el("demoNeutral").addEventListener("click", () => demoLetter("neutral"));
 el("demoSafe").addEventListener("click", () => demoLetter("safe"));

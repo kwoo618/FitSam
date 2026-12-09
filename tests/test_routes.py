@@ -1561,3 +1561,55 @@ def test_the_booth_button_asks_for_a_rule_plan_and_never_approves(client):
     assert 'planner: "rule"' in booth and "...BOOTH_SET" in booth
     assert "const BOOTH_SET = { discrimination_items: 3, word_items: 0 };" in body
     assert "/approve" not in booth
+
+
+# --------------------------------------------------------------------------- #
+# ③ 수업 중 대상 — 반 전체 (반 이름), 빈칸으로 막히지 않음 (후속 U1)
+# --------------------------------------------------------------------------- #
+
+def _js_function(body, name):
+    start = body.index(f"function {name}(")
+    return body[start:body.index("\n}\n", start)]
+
+
+def test_the_class_plan_targets_the_whole_class_and_cannot_be_left_blank(client):
+    body = client.get("/station.html").text.replace("\r\n", "\n")
+    target = _js_function(body, "renderPlanTarget")
+    assert 'input.value = `반 전체 (${classTargetName()})`;' in target and "input.readOnly = true;" in target
+    assert 'el("planLearnerLabel").textContent = "대상";' in target
+    # 계획 만들기는 수업 중이면 반 이름을 보낸다 — 칸 값("반 전체 (…)")이 아니다
+    assert "return room.id ? classTargetName() : el(\"planLearner\").value.trim();" in _js_function(body, "planLearnerName")
+    assert "const learner = planLearnerName();" in _js_function(body, "createPlan")
+    # 상태가 바뀔 때마다 대상 칸을 다시 그린다
+    assert "renderPlanTarget();" in _js_function(body, "renderClassControls")
+
+
+def test_choosing_a_set_from_the_class_fills_eight_and_four_and_an_example(client):
+    body = client.get("/station.html").text.replace("\r\n", "\n")
+    assert 'el("classStartBtn").addEventListener("click", prepareClassPlan);' in body
+    assert "const CLASS_SET_DEFAULT = { discrimination: 8, word: 4 };" in body
+    prepare = _js_function(body, "prepareClassPlan")
+    assert 'showView("plan");' in prepare
+    assert 'if (!el("request").value.trim()) el("request").value = CLASS_REQUEST_EXAMPLE;' in prepare
+
+
+def test_a_plan_named_after_the_class_does_not_create_a_learner(client):
+    """수업 문제 세트는 반 이름으로 만든다 — 계획만으로 학습자가 생기지 않는다(그대로)."""
+    opened = client.post("/api/class", json={"name": "3학년 1반"})
+    assert opened.status_code == 201, opened.text
+    made = client.post("/api/agent/plan", json={
+        "learner_name": "3학년 1반", "request": "반 전체 기본 연습", "discrimination_items": 8, "word_items": 4,
+    })
+    assert made.status_code == 201, made.text
+    assert "3학년 1반" not in client.get("/api/learners").json()["learners"]
+
+
+def test_ending_the_class_drops_the_class_set_and_rx_waits_for_the_end(client):
+    """수업을 끝내면 반 대상 승인 대기 계획을 내려놓는다 — 다시 보이는 1:1 [승인] 으로 반 이름이 학습자가 되지 않게.
+    수업 중 [1:1 처방] 은 칸에 학생 이름을 넣지 않는다 (§76)."""
+    body = client.get("/station.html").text.replace("\r\n", "\n")
+    end = _js_function(body, "endClass")
+    assert 'teacher.plan.learner_name === classTargetName()' in end and "teacher.plan = null;" in end
+    rx = body[body.index('el("detailRxBtn").addEventListener'):]
+    rx = rx[:rx.index("\n});\n")]
+    assert rx.index("if (room.id) {") < rx.index('el("planLearner").value = teacher.learner.name;')
