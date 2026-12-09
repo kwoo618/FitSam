@@ -493,6 +493,22 @@ def test_the_page_shows_only_the_class_approve_while_a_class_is_open():
     assert 'el("approveBtn").hidden = open;' in controls
 
 
+def test_live_chips_and_the_roster_show_the_student_number_for_namesakes(app, teacher):
+    """동명이인 — 같은 이름 둘이 ④ 칩 · ① 상자에서 학번으로 갈린다 (후속 R1).
+    서버는 둘을 따로 싣고, 화면은 두 곳 모두 학번(작게) · 이름(굵게)으로 그린다."""
+    class_id, _plan = _open_and_plan(teacher)
+    with _student(app, 1) as a, _student(app, 2) as b:
+        _join(a, class_id, "20261034", "김민지")
+        _join(b, class_id, "20261107", "김민지")
+    students = teacher.get(f"/api/class/{class_id}/live").json()["students"]
+    assert [(s["student_no"], s["name"]) for s in students] == [("20261034", "김민지"), ("20261107", "김민지")]
+    page = (REAL_POSES.parent.parent / "web" / "station.html").read_text(encoding="utf-8")
+    for fn in ("function renderLive(", "function renderRoster("):
+        body = page[page.index(fn):]
+        body = body[:body.index("\n}\n")]
+        assert 'add(item, "small", null, student.student_no);' in body, fn
+
+
 def test_starting_without_a_plan_is_a_structured_failure(teacher):
     class_id, _plan = _open_and_plan(teacher)
     response = teacher.post(f"/api/class/{class_id}/start", json={})

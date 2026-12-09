@@ -956,7 +956,11 @@
   #teacherMode .roster li .tag { align-self: flex-start; margin-top: var(--sp-1); padding: 0 var(--sp-2); border-radius: 999px; background: var(--yellow-soft); color: var(--yellow-ink-deep); font-size: 0.75rem; font-weight: 700; }
   /* 학생별 제출 — 칩 */
   #teacherMode .chips { list-style: none; margin: var(--sp-2) 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); gap: var(--sp-1); }
-  #teacherMode .chips li { padding: var(--sp-1) var(--sp-2); border-radius: 4px; background: var(--paper); color: var(--text-3); font-size: 0.85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* 두 줄 — 학번(작게) / 이름 · 상태. 동명이인이 같아 보이지 않게, 이름이 잘리지 않게 */
+  #teacherMode .chips li { display: flex; flex-direction: column; padding: var(--sp-1) var(--sp-2); border-radius: 4px; background: var(--paper); color: var(--text-3); font-size: 0.85rem; overflow-wrap: anywhere; }
+  #teacherMode .chips li small { font-size: 0.75rem; }
+  #teacherMode .chips li b { font-weight: 700; }
+  #teacherMode .chips li .count { font-size: 0.75rem; color: var(--block); }
   #teacherMode .chips li.done { background: var(--ok-bg); color: var(--ok); }
   /* 문항 진행 막대 — 1~N (시안 수업 진행) */
   #teacherMode .steps { list-style: none; margin: 0; padding: 0; display: flex; gap: var(--sp-2); }
@@ -4685,10 +4689,14 @@ function renderLive(live) {
   const students = (live && live.students) || [];
   for (const student of students) {
     const mark = !student.eligible ? "다음 문항부터" : student.submitted ? "제출" : "…";
-    const item = add(roster, "li", student.submitted ? "done" : "waiting",
-      `${student.name} · ${mark}`);
-    item.title = student.student_no;
-    if (student.no_answers) add(item, "span", "count", ` 무응답 ${student.no_answers}`);
+    // 동명이인을 가르려고 학번을 함께 — ① 들어온 학생 상자와 같은 표기(학번 작게 / 이름 굵게).
+    const item = add(roster, "li", student.submitted ? "done" : "waiting");
+    add(item, "small", null, student.student_no);
+    const line = add(item, "span");
+    add(line, "b", null, student.name);
+    line.appendChild(document.createTextNode(` · ${mark}`));
+    if (student.no_answers) add(item, "span", "count", `무응답 ${student.no_answers}`);
+    item.title = `${student.student_no} ${student.name} · ${mark}`;
   }
   el("liveRosterEmpty").hidden = students.length > 0;
 }
