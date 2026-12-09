@@ -3,7 +3,7 @@
 부호기를 내려받지 않고 직접 썼으므로, 표준 예시 값으로 핵심 부품을 고정한다:
 Reed-Solomon(HELLO WORLD 1-M), 형식 정보(M, 마스크 0), 버전 정보(7).
 휴대폰으로 실제로 읽히는지는 REVIEW_QUEUE 실기 확인 목록에 있다.
-Node 가 없는 PC 에서는 건너뛴다.
+**Node 가 없으면 건너뛰지 않고 실패한다** (`tests/test_page_js.py` 와 같은 기준) — 건너뛰면 검사가 조용히 꺼진다.
 """
 
 import json
@@ -38,7 +38,10 @@ console.log(JSON.stringify({
 @pytest.fixture(scope="module")
 def out():
     if NODE is None:
-        pytest.skip("node is not installed")
+        pytest.fail(
+            f"{QR.relative_to(REPO_ROOT).as_posix()}: node is not installed, so the QR encoder cannot be checked "
+            "(install Node.js; this check is not skipped on purpose)"
+        )
     result = subprocess.run(
         [NODE, "-e", SCRIPT, str(QR)], capture_output=True, text=True, check=True
     )

@@ -5,6 +5,9 @@
 # 런타임 DB
 station.db
 station.db-journal
+# 리허설 · 부스 체험 기록 (FITSAM_DB_PATH, DECISIONS §71)
+rehearsal*.db
+booth*.db
 
 # Python
 __pycache__/

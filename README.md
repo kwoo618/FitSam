@@ -97,6 +97,8 @@ DEVICE_MODE=mock
 
 ### 띄우기
 
+**저장소 루트(`FitSam` 폴더)에서** 친다 — 다른 폴더에서는 `.venv` 와 `server` 를 찾지 못한다.
+
 ```powershell
 .\.venv\Scripts\python.exe -m uvicorn server.routes:app --port 8000
 ```
@@ -116,7 +118,16 @@ DEVICE_MODE=mock
 4. Mock 에는 실물 손이 없다. 손 모양을 보려면 [교사 모드] → **[모의 손 화면 (새 창)]** 을
    먼저 띄운다 (3장).
 
-`station.db` 는 이 명령을 친 폴더에 처음 기동할 때 생긴다.
+`station.db` 는 처음 기동할 때 **저장소 루트**에 생긴다(어느 폴더에서 띄웠는지와 무관, DECISIONS §71).
+기동 로그의 `database: ...` 줄이 지금 쓰는 파일이다.
+
+**리허설 · 부스 체험은 기록을 따로.** 실제 수업 기록과 섞이지 않게 다른 파일을 쓴다(상대 경로는 저장소 기준).
+
+```powershell
+$env:FITSAM_DB_PATH = "rehearsal.db"; .\.venv\Scripts\python.exe -m uvicorn server.routes:app --port 8000
+```
+
+`rehearsal*.db` · `booth*.db` 는 커밋되지 않는다(`.gitignore`). `tools/migrate_db.py` 는 이 변수를 읽지 않으니 `--db` 로 파일을 준다.
 
 ### 수업으로 띄우기 — 학생 기기가 붙을 때 (`--host 0.0.0.0`)
 
@@ -125,8 +136,8 @@ DEVICE_MODE=mock
 
 ```powershell
 $env:FITSAM_TEACHER_PASSWORD = "정한-비밀번호"   # 선택. 없으면 교사 PC 에서 확인 없이 들어간다
-powershell -ExecutionPolicy Bypass -File scripts\run_class.ps1
-# 같은 것:  .\.venv\Scripts\python.exe -m uvicorn server.routes:app --host 0.0.0.0 --port 8000
+powershell -ExecutionPolicy Bypass -File scripts\run_class.ps1   # 어느 폴더에서 불러도 저장소 루트로 옮긴다
+# 같은 것(저장소 루트에서):  .\.venv\Scripts\python.exe -m uvicorn server.routes:app --host 0.0.0.0 --port 8000
 ```
 
 스크립트는 학생이 열 주소(`http://<교사 PC 주소>:8000/join`)를 찍어 준다. 교사 화면 ①
@@ -743,6 +754,8 @@ powershell -ExecutionPolicy Bypass -File scripts\verify.ps1
 ```
 
 `verify.ps1` 은 세 가지를 하고 하나라도 실패하면 완료가 아니다.
+**verify 에는 Node.js(`node`)가 필요하다** — 페이지 스크립트 구문 검사(`tests/test_page_js.py`)와 QR 부호기 검사
+(`tests/test_qrcode.py`)가 `node` 를 부르고, 없으면 건너뛰지 않고 실패한다.
 
 1. **`pytest` 전체** — clamp · 세션 락 · 캘리브레이션 해시 테스트는 최소 방어선이라 약화시키지 않는다
 2. **각도 리터럴 검사** — `server/` 의 `.py` 에 서보 각도로 보이는 숫자가 있으면 실패 (R1)

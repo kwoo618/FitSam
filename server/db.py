@@ -11,8 +11,10 @@
 
 from __future__ import annotations
 
+import os
 from contextlib import contextmanager
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Iterator, Optional
 
 from sqlalchemy import (
@@ -45,6 +47,10 @@ __all__ = [
     "DeviceLock",
     "LearnerDifficulty",
     "Database",
+    "DB_PATH_ENV",
+    "DEFAULT_DB_PATH",
+    "database_path",
+    "database_url",
     "utcnow",
     "TRACK_DISCRIMINATION",
     "TRACK_WORD",
@@ -84,7 +90,28 @@ BOUNDARIES = (BOUNDARY_EXPLICIT, BOUNDARY_DIRECT)
 # 수준에서 불가능하게 만든다.
 DEVICE_LOCK_ID = 1
 
-DEFAULT_DATABASE_URL = "sqlite+pysqlite:///station.db"
+# DB 파일은 **저장소 기준 절대 경로**다 (`server/env.py` 의 `DEFAULT_ENV_PATH` 와 같은 방식, DECISIONS §71).
+# 예전에는 상대 경로(`station.db`)라 다른 폴더에서 띄우면 그 폴더에 빈 DB 가 새로 생길 수 있었다.
+REPO_ROOT = Path(__file__).resolve().parent.parent
+DEFAULT_DB_PATH = REPO_ROOT / "station.db"
+# 리허설 · 부스 체험 기록을 실제 수업 기록과 나눌 때. 상대 경로면 저장소 기준이다.
+DB_PATH_ENV = "FITSAM_DB_PATH"
+
+
+def database_path() -> Path:
+    """서버가 열 DB 파일. `FITSAM_DB_PATH` 가 있으면 그 파일, 없으면 저장소 루트의 `station.db`."""
+    value = (os.environ.get(DB_PATH_ENV) or "").strip()
+    if not value:
+        return DEFAULT_DB_PATH
+    path = Path(value).expanduser()
+    return path if path.is_absolute() else (REPO_ROOT / path).resolve()
+
+
+def database_url(path: Optional[Path] = None) -> str:
+    return f"sqlite+pysqlite:///{(path or database_path()).as_posix()}"
+
+
+DEFAULT_DATABASE_URL = database_url(DEFAULT_DB_PATH)
 
 
 def utcnow() -> datetime:
@@ -214,7 +241,9 @@ class DeviceLock(Base):
 class Database:
     """엔진 하나와 그 위의 세션 팩토리."""
 
-    def __init__(self, url: str = DEFAULT_DATABASE_URL) -> None:
+    def __init__(self, url: Optional[str] = None) -> None:
+        # 기본값은 부를 때 정한다 — `FITSAM_DB_PATH` 는 `.env` 를 읽은 뒤에야 보인다.
+        url = url or database_url()
         self.url = url
         if ":memory:" in url:
             # 인메모리 DB 는 연결마다 별개다. 테스트에서 같은 DB 를 보려면

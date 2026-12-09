@@ -2,6 +2,7 @@
 #
 #   powershell -ExecutionPolicy Bypass -File scripts\run_class.ps1
 #   powershell -ExecutionPolicy Bypass -File scripts\run_class.ps1 -Port 8000
+#   (어느 폴더에서 불러도 된다 — 맨 앞에서 저장소 루트로 옮긴다)
 #
 # - 교사 PC 자신(127.0.0.1)이 아닌 기기는 학생 경로만 쓸 수 있다. 로봇손 구동 · 승인 ·
 #   기록은 교사 PC 에서만 된다 (DECISIONS §67). 혼자 연습할 때는 이 스크립트 대신
@@ -9,6 +10,10 @@
 # - 이 스크립트는 방화벽을 건드리지 않는다. 처음 한 번 아래 안내대로 직접 허용한다.
 # - DEVICE_MODE 는 바꾸지 않는다. 기본은 mock 이다.
 param([int]$Port = 8000)
+
+# 어느 폴더에서 불러도 저장소 루트에서 띄운다 — `.venv`, `server` 패키지, 기본 DB(`station.db`)가 거기 있다.
+Set-Location (Join-Path $PSScriptRoot "..")
+Write-Host ("저장소 폴더: {0}" -f (Get-Location).Path)
 
 $PY = ".\.venv\Scripts\python.exe"
 
