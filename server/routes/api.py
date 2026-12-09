@@ -1379,6 +1379,7 @@ from server.auth import (  # noqa: E402
 )
 from server.classroom import (  # noqa: E402
     ClassAlreadyOpenError,
+    ClassError,
     ClassNotFoundError,
     ClassPlanRequiredError,
     Phase,
@@ -1652,6 +1653,13 @@ def start_class(request: Request, class_id: int, body: Dict[str, Any] = Body(...
             else False
         )
     items = _class_items(station, stored)
+    if body.get("hold_ms") is not None:
+        # 교사가 ③ 에서 고른 속도(느리게 · 보통 · 빠르게) — 세트 전체의 유지 시간. 설정 범위로 자른다 (§79)
+        try:
+            hold_ms = _clamp_hold_ms(station, body["hold_ms"])
+        except (TypeError, ValueError, OverflowError):
+            raise ClassError("hold_ms must be a number of milliseconds") from None
+        items = [dataclasses.replace(item, hold_ms=hold_ms) for item in items]
     room.start(items, plan_id=stored.plan_id, depth_unlocked=unlocked)
     station.plans.approve(stored.plan_id, room.teacher_session_id)
     _publish_plan(station, "plan_decided", stored)

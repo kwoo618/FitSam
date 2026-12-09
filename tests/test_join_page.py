@@ -215,3 +215,13 @@ def test_a_set_end_shows_the_summary_then_the_lobby_and_the_teacher_gets_next_st
     for button in ('id="setNextBtn"', 'id="setResultBtn"', 'id="setEndBtn"'):
         assert button in station
     assert '["lobby", "set_done"].includes(live.phase)' in station
+
+
+def test_the_watch_screen_shows_the_letter_number_and_the_teacher_picks_a_speed(client):
+    """'손을 보세요' 에 "글자 2 / 3" (번호만), ③ 에 속도 선택 — 보통 1.6초가 기본 (§79)."""
+    join = _page(client, "/join.html")
+    assert 'id="watchLetter"' in join and "`글자 ${view.letter} / ${view.letter_total}`" in join
+    station = _page(client, "/station.html")
+    for markup in ('value="3000"> 느리게 3.0초', 'value="1600" checked> 보통 1.6초', 'value="1000"> 빠르게 1.0초'):
+        assert markup in station
+    assert "hold_ms: Number(speed ? speed.value : CLASS_HOLD_DEFAULT_MS)" in station

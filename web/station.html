@@ -1269,6 +1269,10 @@
   }
   #teacherMode .log li.blocked .detail { color: var(--text); font-size: 1rem; }
   #teacherMode .log li.plan .name { color: var(--green); font-weight: 800; }
+  /* 수업 속도 고르기 (§79) */
+  #classSpeed { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-4); margin: 0; padding: 0; border: 0; }
+  #classSpeed[hidden] { display: none; }
+  #classSpeed legend { width: 100%; margin-bottom: var(--sp-1); padding: 0; font-weight: 700; }
 </style>
 </head>
 <body>
@@ -1811,6 +1815,13 @@
                 <p class="hint">영어 단어를 보여 주는 문항. 두 트랙의 기록은 따로 셉니다</p>
               </div>
             </div>
+            <!-- 수업 속도 — 글자 하나를 잡고 있는 시간. 수업할 때만 쓴다 (§79). 1:1 은 계획의 값 그대로 -->
+            <fieldset class="full" id="classSpeed" hidden>
+              <legend>손 속도 (글자 하나를 보여 주는 시간)</legend>
+              <label><input type="radio" name="classSpeed" value="3000"> 느리게 3.0초</label>
+              <label><input type="radio" name="classSpeed" value="1600" checked> 보통 1.6초</label>
+              <label><input type="radio" name="classSpeed" value="1000"> 빠르게 1.0초</label>
+            </fieldset>
           </div>
           <div class="row">
             <button class="primary" id="planBtn">계획 생성</button>
@@ -3887,6 +3898,8 @@ const LEARNER_HINT = "학습자 화면에서 쓴 이름과 같아야 그 기록�
 const CLASS_TARGET_HINT = "수업이 열려 있어 반 전체 문제 세트로 만듭니다. 한 학생만 따로 보려면 수업을 끝낸 뒤 1:1 로 만듭니다.";
 // [문제 세트 고르기 →] 로 왔을 때 채우는 기본값 (교사가 바꿀 수 있다)
 const CLASS_SET_DEFAULT = { discrimination: 8, word: 4 };
+// 반 전체 세트의 기본 유지 시간(보통 1.6초, 시안). 화면의 기본값일 뿐 — 서버가 설정 범위로 자른다 (§79)
+const CLASS_HOLD_DEFAULT_MS = 1600;
 const CLASS_REQUEST_EXAMPLE = "반 전체 기본 연습이에요. 모든 글자를 고르게 보여 주고, 헷갈리기 쉬운 짝(V·W 등)을 조금 더 넣은 뒤 단어로 마무리해 줘.";
 
 function classTargetName() {
@@ -4687,6 +4700,7 @@ function renderClassControls() {
   el("classApproveBtn").hidden = !open;
   el("classApproveBtn").disabled = !canStart;
   el("approveBtn").hidden = open;
+  el("classSpeed").hidden = !open;
   renderPlanTarget();
 }
 
@@ -4707,7 +4721,12 @@ async function startClassWithPlan() {
   if (!room.id || !teacher.plan) return;
   el("classApproveBtn").disabled = true;
   try {
-    room.live = await teacherCall("POST", `/api/class/${room.id}/start`, { plan_id: teacher.plan.plan_id });
+    // 세트 전체의 유지 시간 — ③ 에서 고른 속도. 서버가 설정 범위로 자른다 (§79)
+    const speed = document.querySelector('input[name="classSpeed"]:checked');
+    room.live = await teacherCall("POST", `/api/class/${room.id}/start`, {
+      plan_id: teacher.plan.plan_id,
+      hold_ms: Number(speed ? speed.value : CLASS_HOLD_DEFAULT_MS),
+    });
     teacher.plan.status = "approved";
     showView("live");
     renderClass();

@@ -245,6 +245,9 @@ class Classroom:
         # 끝난 세트 수, 이 수업에서 연 학생 기록 세션 전부 — "오늘 수업" 결과의 범위 (§78)
         self.sets_done = 0
         self.record_session_ids: List[int] = []
+        # 손이 보여 주는 중 몇 번째 글자인가 — 학생 · TV 에는 번호만 (글자는 없다, §79)
+        self._letter = 0
+        self._letter_total = 0
 
     # ------------------------------------------------------------------ #
     # 열기 · 닫기
@@ -466,7 +469,21 @@ class Classroom:
             self.phase = Phase.MOVING
             seq, attempt = self._seq, self.attempt
             session_id = self._teacher()
+            self._letter, self._letter_total = 1, len(item.letters)
+            # 멈춘 뒤 같은 시도를 다시 보여 주면 앞 워커가 아직 돌 수 있다 — 번호는 이 보여 주기의 것만
+            shown_tick = self._tick
         self._emit_phase()
+        self._emit_letter(shown_tick)
+
+        def next_letter(index: int) -> None:
+            # `drive_item` 은 글자 하나를 다 보여 준 뒤 부른다 — 다음 글자로 번호를 올린다
+            with self._guard:
+                if self.phase != Phase.MOVING or self._tick != shown_tick:
+                    return
+                if index + 1 >= self._letter_total:
+                    return
+                self._letter = index + 2
+            self._emit_letter(shown_tick)
 
         def work() -> None:
             try:
@@ -479,6 +496,7 @@ class Classroom:
                     boundary=item.boundary,
                     depth_unlocked=self._depth_unlocked,
                     clock=self._clock,
+                    on_ready=next_letter,
                 )
             except Exception as exc:  # noqa: BLE001 - 실패는 코드로 화면에 알린다
                 code = getattr(exc, "code", "DEVICE_FAILED")
@@ -698,6 +716,7 @@ class Classroom:
                 "answer_seconds": self.answer_seconds,
                 "eligible": student.first_seq <= self._seq,
                 "demo": self.demo,
+                **self._letter_view(),
             }
             if self.phase == Phase.ANSWERING:
                 current = student.answers.get((self._seq, self.attempt))
@@ -727,7 +746,14 @@ class Classroom:
                 "students": len(self.students),
                 "submitted": sum(1 for s in eligible if key in s.answers),
                 "eligible": len(eligible),
+                **self._letter_view(),
             }
+
+    def _letter_view(self) -> Dict[str, int]:
+        """손이 보여 주는 중일 때만 글자 번호 (호출자가 `_guard` 를 쥐고 있다)."""
+        if self.phase != Phase.MOVING or not self._letter_total:
+            return {}
+        return {"letter": self._letter, "letter_total": self._letter_total}
 
     def live(self) -> Dict[str, object]:
         """교사 화면 ④. 정답 글자열은 여기(교사)에만 있다."""
@@ -978,6 +1004,15 @@ class Classroom:
                 row.status = status
                 row.ended_at = self._clock()
                 db.commit()
+
+    def _emit_letter(self, shown_tick: int) -> None:
+        """"글자 2 / 3" — 번호만 나간다. 글자 이름 · 자세는 없다 (R7, §79)."""
+        with self._guard:
+            if self.phase != Phase.MOVING or self._tick != shown_tick:
+                return
+            event = {"type": "progress", "seq": self._seq, "letter": self._letter, "letter_total": self._letter_total}
+        self._publish("students", event)
+        self._changed()
 
     def _emit_phase(self) -> None:
         with self._guard:

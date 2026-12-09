@@ -534,6 +534,7 @@ def test_the_booth_set_runs_as_a_class_after_the_teacher_approves(app, teacher):
 TV_KEYS = {
     "open", "device_mode", "class_name", "phase", "seq", "total", "attempt",
     "students", "submitted", "eligible", "join_urls",
+    "letter", "letter_total",  # 손이 보여 주는 중 몇 번째 글자인지 — 번호만 (§79)
 }
 
 
@@ -633,7 +634,8 @@ PAIR_DEMO_KEYS = DEMO_KEYS | {"pair"}
 # 단계(마지막으로 받은 phase)별로 학생 채널 이벤트가 가질 수 있는 키. 여기 없는 키는 새는 것이다.
 STUDENT_EVENT_KEYS = {
     Phase.LOBBY: {"roster": {"type", "count"}, "phase": PHASE_KEYS, "demo": DEMO_KEYS},
-    Phase.MOVING: {"roster": {"type", "count"}, "phase": PHASE_KEYS},
+    # "글자 2 / 3" — 번호만 (§79)
+    Phase.MOVING: {"roster": {"type", "count"}, "phase": PHASE_KEYS, "progress": {"type", "seq", "letter", "letter_total"}},
     Phase.ANSWERING: {"roster": {"type", "count"}, "phase": PHASE_KEYS | {"length", "answer_seconds"}},
     Phase.REVEAL: {"roster": {"type", "count"}, "phase": PHASE_KEYS | {"expected"}, "demo": PAIR_DEMO_KEYS},
     Phase.PAUSED: {"roster": {"type", "count"}, "phase": PHASE_KEYS, "demo": DEMO_KEYS},
@@ -892,4 +894,47 @@ def test_between_sets_pause_and_stale_timers_do_nothing_and_the_mode_can_change(
         me = a.get(f"/api/class/{class_id}/me", params={"token": ta}).json()
         assert me["input_mode_fixed"] is False
         assert a.post(f"/api/class/{class_id}/input-mode", json={"token": ta, "mode": "buttons"}).status_code == 200
+
+
+# --------------------------------------------------------------------------- #
+# 속도 · "글자 2 / 3" (DECISIONS §79, 후속 U4)
+# --------------------------------------------------------------------------- #
+
+def test_the_teacher_speed_sets_every_hold_within_the_configured_range(station, app, teacher):
+    timing = station.config.timing
+    class_id, plan_id = _open_and_plan(teacher, discrimination=2, word=1)
+    teacher.post(f"/api/class/{class_id}/auto", json={"enabled": False})
+    assert teacher.post(f"/api/class/{class_id}/start", json={"plan_id": plan_id, "hold_ms": 1600}).status_code == 200
+    room = station.classes[class_id]
+    expected = min(max(1600, timing.hold_min_ms), timing.hold_max_ms)
+    assert {item.hold_ms for item in room.items} == {expected}
+    # 범위 밖은 설정 범위로 자른다 — 빠르게를 넘는 값이 와도 하한 아래로 가지 않는다
+    teacher.post(f"/api/class/{class_id}/end")
+    class_id, plan_id = _open_and_plan(teacher, discrimination=1, word=0)
+    teacher.post(f"/api/class/{class_id}/start", json={"plan_id": plan_id, "hold_ms": 1})
+    assert {item.hold_ms for item in station.classes[class_id].items} == {timing.hold_min_ms}
+    teacher.post(f"/api/class/{class_id}/end")
+    class_id, plan_id = _open_and_plan(teacher, discrimination=1, word=0)
+    bad = teacher.post(f"/api/class/{class_id}/start", json={"plan_id": plan_id, "hold_ms": "빨리"})
+    assert bad.status_code == 400 and bad.json()["code"] == "CLASS_ERROR"
+    huge = teacher.post(f"/api/class/{class_id}/start", content=b'{"plan_id": %d, "hold_ms": 1e400}' % plan_id,
+                        headers={"content-type": "application/json"})
+    assert huge.status_code == 400 and huge.json()["code"] == "CLASS_ERROR"
+    assert station.classes[class_id].phase == Phase.LOBBY  # 시작하지 않았다
+
+
+def test_watching_students_get_the_letter_number_but_not_the_letter(station, app, teacher):
+    """손이 보여 주는 중 학생 · TV 에는 "글자 n / N" 번호만 — 글자 이름은 없다 (R7)."""
+    class_id, plan_id = _open_and_plan(teacher, discrimination=0, word=1)
+    with _student(app, 1) as a:
+        _join(a, class_id, "20261034", "김민지")
+        teacher.post(f"/api/class/{class_id}/auto", json={"enabled": False})
+        teacher.post(f"/api/class/{class_id}/start", json={"plan_id": plan_id})
+    room = station.classes[class_id]
+    word = room.items[0].letters
+    progress = [e for e in _students_events(station, class_id) if e.get("type") == "progress"]
+    assert [e["letter"] for e in progress] == list(range(1, len(word) + 1))
+    assert all(e["letter_total"] == len(word) and set(e) == {"type", "seq", "letter", "letter_total"} for e in progress)
+    # 손이 다 보여 준 뒤(답 받기)에는 번호가 빠진다
+    assert room.phase == Phase.ANSWERING and "letter" not in room.tv_view()
 
