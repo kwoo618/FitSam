@@ -318,3 +318,18 @@ def test_setup_hides_the_join_address_when_no_class_is_open(client):
     # 처음 열 때도 교사 PC 주소로 채우지 않는다
     assert "${location.host}/join" not in station
     assert '<p class="address" id="joinAddress" hidden></p>' in station
+
+
+def test_the_live_controls_follow_the_order_of_an_item(client):
+    """④ 직접 조작 (§90) — 답 받는 중에는 [다음] 이 꺼지고 [보여주기] 는 "다시 보여주기", 직접 조작은 자동을 멈췄다고 알린다,
+    수업이 없으면 [정답 가리기] 를 끄고 실시간 응답을 비운다."""
+    station = _page(client, "/station.html")
+    render = station[station.index("function renderLive("):]
+    render = render[:render.index("\n}\n")]
+    assert 'el("liveNext").disabled = !open || !["reveal", "ready", "paused"].includes(phase);' in render
+    assert '"다시 보여주기"' in render and 'el("liveAgainNote").hidden' in render
+    assert 'el("liveHideBtn").disabled = !open;' in render
+    assert "if (!open) live = null;" in render
+    action = station[station.index("async function classAction("):]
+    action = action[:action.index("\n}\n")]
+    assert 'if (result && result.auto_stopped) el("liveAutoNote").hidden = false;' in action

@@ -548,11 +548,22 @@ class Classroom:
             self._scheduler(self.reveal_seconds, lambda: self._on_timer(tick, self.next))
 
     def next(self) -> None:
-        """다음 문항. 답 받는 중이면 먼저 공개한다. 마지막이면 **세트를 끝낸다** — 수업은 열린 채다 (§78)."""
+        """다음 문항. 마지막이면 **세트를 끝낸다** — 수업은 열린 채다 (§78).
+        답 받는 중이면 넘어가지 않고 **정답 공개만 한다** — 학생이 정답을 못 본 채 다음 문항으로 가지 않게.
+        한 번 더 누르면 그때 넘어간다."""
         with self._guard:
-            if self.phase == Phase.ANSWERING or (
-                self.phase == Phase.PAUSED and self._answer_key == (self._seq, self.attempt)
-            ):
+            answering = self.phase == Phase.ANSWERING
+        if answering:
+            try:
+                self.reveal()
+            except ClassStateError:
+                with self._guard:
+                    if self.phase != Phase.REVEAL:
+                        raise
+                # 그사이 자동 타이머가 먼저 공개했다 — 교사가 바란 일이 이미 일어났다
+            return
+        with self._guard:
+            if self.phase == Phase.PAUSED and self._answer_key == (self._seq, self.attempt):
                 # 답 받던 중에 멈췄어도 이미 낸 답은 버리지 않는다.
                 self._record_attempt()
             elif self.phase not in (Phase.REVEAL, Phase.READY, Phase.PAUSED):
@@ -604,6 +615,14 @@ class Classroom:
             self.attempt = 2
             self.phase = Phase.READY
         self.present()
+
+    def take_over(self) -> bool:
+        """교사가 직접 조작했다 — 자동 진행을 멈춘다. 자동이 켜져 있었으면 True (화면이 알린다)."""
+        with self._guard:
+            was_auto = self.auto
+        if was_auto:
+            self.set_auto(False)
+        return was_auto
 
     def stop(self) -> None:
         """[손 멈추기] — 손을 즉시 멈추고 학생 화면은 "잠깐 멈췄어요"."""

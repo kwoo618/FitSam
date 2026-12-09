@@ -2041,6 +2041,9 @@ end_session(session_id=1)
             <button class="danger" type="button" id="liveStop" disabled>손 멈추기</button>
             <button type="button" id="liveNext" disabled>다음 문항 →</button>
           </div>
+          <!-- 답 받는 중의 두 "다시" — 차이를 한 줄로 -->
+          <p class="note" id="liveAgainNote" hidden>[다시 보여주기] 는 같은 속도로 한 번 더(기록은 그대로), [천천히 한 번 더] 는 느리게 또박또박 보여 주고 두 번째 답으로 따로 기록합니다.</p>
+          <p class="note" id="liveAutoNote" role="status" hidden>자동 진행을 멈췄어요. 다시 켜려면 위 [자동 다시 켜기].</p>
           <p class="error" id="liveError" hidden></p>
         </div>
       </section>
@@ -4903,7 +4906,11 @@ async function classAction(name, body) {
   if (!room.id) return;
   el("liveError").hidden = true;
   try {
-    room.live = await teacherCall("POST", `/api/class/${room.id}/${name}`, body);
+    const result = await teacherCall("POST", `/api/class/${room.id}/${name}`, body);
+    // 직접 조작은 자동 진행을 멈춘다 — 서버가 멈췄다고 알리면 화면에도 한 줄 (자동을 다시 켜면 지운다)
+    if (result && result.auto_stopped) el("liveAutoNote").hidden = false;
+    if (name === "auto") el("liveAutoNote").hidden = true;
+    if (result && result.phase) room.live = result;
   } catch (error) {
     el("liveError").textContent = error.message;
     el("liveError").hidden = false;
@@ -4979,14 +4986,25 @@ function renderLive(live) {
   el("liveAutoBtn").disabled = !open || !live || live.total === 0;
   el("liveAutoBtn").textContent = live && !live.auto ? "자동 다시 켜기" : "자동 멈추기";
   el("livePresent").disabled = !open || !["ready", "paused", "answering"].includes(phase);
+  // 답 받는 중에는 같은 문항을 한 번 더 — 이름을 "다시 보여주기" 로, [천천히 한 번 더] 와의 차이를 한 줄로
+  el("livePresent").textContent = open && phase === "answering" ? "다시 보여주기" : "보여주기";
+  el("liveAgainNote").hidden = !(open && phase === "answering");
+  // 수업이 없으면 가릴 정답도 없다
+  el("liveHideBtn").disabled = !open;
   el("liveReplay").disabled = !open || live.attempt !== 1 || !["answering", "reveal"].includes(phase);
   el("livePair").disabled = !open || phase !== "reveal" || !(live.wrong_pairs || []).length;
   el("liveReveal").disabled = !open || phase !== "answering";
   el("liveStop").disabled = !open || !["moving", "answering", "ready"].includes(phase);
-  el("liveNext").disabled = !open || !["reveal", "ready", "paused", "answering"].includes(phase);
+  // 답 받는 중에는 [다음] 을 끈다 — 정답 공개 없이 넘어가면 학생이 정답을 못 본다 (서버도 공개부터 한다)
+  el("liveNext").disabled = !open || !["reveal", "ready", "paused"].includes(phase);
+  if (!open) el("liveAutoNote").hidden = true;
 
   renderSteps(live);
   renderSetDone(live);
+
+  // 수업이 끝났거나 없으면 실시간 응답 칸(제출 수 · 답 분포 · 학생별 제출)을 비운다 — 끝난 문항이 남지 않게
+  if (!open) live = null;
+  const hasItem = Boolean(live && live.item);
 
   // 답 분포 — 막대 길이는 제출한 학생 중 비율. 정답 줄은 파랑, 나머지는 분홍.
   const answers = el("liveAnswers");
@@ -4996,7 +5014,7 @@ function renderLive(live) {
   let right = 0;
   for (const row of distribution) {
     // [정답 가리기] 중에는 분포에서도 정답 줄을 표시하지 않는다(파랑 · "정답" 문구가 곧 답이다)
-    const correct = has && !room.hideAnswer && row.answer === live.item.letters;
+    const correct = hasItem && !room.hideAnswer && row.answer === live.item.letters;
     if (correct) right += row.count;
     const item = add(answers, "li", correct ? "right" : "");
     add(item, "b", null, row.answer);

@@ -1060,3 +1060,37 @@ def test_the_class_end_summary_adds_every_set_but_the_set_end_shows_this_set(sta
     assert me["summary"]["by_track"]["discrimination"]["answered"] == 4
     assert me["summary"]["by_track"]["word"]["answered"] == 2  # 트랙은 따로 합친다
     assert me["response_ms"]["this_class"]["discrimination"] is not None
+
+
+# --------------------------------------------------------------------------- #
+# 순서를 어긴 누름 (후속 W · X)
+# --------------------------------------------------------------------------- #
+
+def test_next_while_answering_reveals_first_instead_of_skipping_the_answer(station, app, teacher):
+    """[다음] 을 답 받는 중에 누르면 넘어가지 않고 정답 공개만 한다 — 학생이 정답을 본다 (§90)."""
+    class_id, plan_id = _open_and_plan(teacher, discrimination=2, word=0)
+    with _student(app, 1) as a:
+        ta = _join(a, class_id, "20261034", "김민지")
+        teacher.post(f"/api/class/{class_id}/auto", json={"enabled": False})
+        teacher.post(f"/api/class/{class_id}/start", json={"plan_id": plan_id})
+        live = teacher.get(f"/api/class/{class_id}/live").json()
+        assert live["phase"] == Phase.ANSWERING and live["seq"] == 1
+        after = teacher.post(f"/api/class/{class_id}/next").json()
+        assert (after["phase"], after["seq"]) == (Phase.REVEAL, 1)
+        me = a.get(f"/api/class/{class_id}/me", params={"token": ta}).json()
+        assert me["phase"] == Phase.REVEAL and me["result"]["expected"] == live["item"]["letters"]
+        # 한 번 더 누르면 그때 넘어간다
+        assert teacher.post(f"/api/class/{class_id}/next").json()["seq"] == 2
+
+
+def test_a_manual_control_during_auto_turns_auto_off(station, app, teacher):
+    """자동 진행 중 직접 조작 — 자동을 멈추고 화면에 알린다 (§90)."""
+    class_id, plan_id = _open_and_plan(teacher, discrimination=2, word=0)
+    with _student(app, 1) as a:
+        _join(a, class_id, "20261034", "김민지")
+        teacher.post(f"/api/class/{class_id}/start", json={"plan_id": plan_id})
+        assert teacher.get(f"/api/class/{class_id}/live").json()["auto"] is True
+        replay = teacher.post(f"/api/class/{class_id}/replay").json()
+        assert replay["auto"] is False and replay["auto_stopped"] is True
+        # 이미 꺼져 있으면 알리지 않는다
+        assert teacher.post(f"/api/class/{class_id}/reveal").json()["auto_stopped"] is False

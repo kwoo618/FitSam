@@ -1758,11 +1758,16 @@ def start_class(request: Request, class_id: int, body: Dict[str, Any] = Body(...
     return room.live()
 
 
+# 교사가 직접 누르는 진행 — 자동 진행 중이면 자동을 멈춘다. 자동 타이머가 교사가 고른 다음 일을 덮지 않게.
+_TAKE_OVER = {"present", "reveal", "replay"}
+
+
 def _class_action(name: str):
     def action(request: Request, class_id: int) -> Dict[str, Any]:
         room = _room(request, class_id)
+        stopped = room.take_over() if name in _TAKE_OVER else False
         getattr(room, name)()
-        return room.live()
+        return {**room.live(), "auto_stopped": stopped}
     action.__name__ = f"class_{name}"
     return action
 
@@ -1781,8 +1786,9 @@ for _path, _method in (
 @router.post("/class/{class_id}/demo-pair")
 def class_demo_pair(request: Request, class_id: int) -> Dict[str, Any]:
     room = _room(request, class_id)
+    stopped = room.take_over()
     expected, given = room.demo_pair()
-    return {"status": "shown", "letters": [expected, given]}
+    return {"status": "shown", "letters": [expected, given], "auto_stopped": stopped}
 
 
 @router.post("/class/{class_id}/demo-letter")
