@@ -207,6 +207,18 @@ New-NetFirewallRule -DisplayName "FITSAM 8000" -Direction Inbound -Protocol TCP 
 오답으로 세지 않고 수업 안에서만 센다. 빨간 [비상 정지] 는 손을 멈추고 열린 수업도 멈춤으로 바꾼다.
 결정과 이유는 DECISIONS §65~§67, 남은 판단은 `docs/REVIEW_QUEUE.md`.
 
+### 부스 체험 — QR 로 들어와 3문항 (DECISIONS §75)
+
+부스 기록은 실제 수업 기록과 **다른 DB 파일**에 쌓는다. 순서(저장소 루트에서):
+
+1. `$env:FITSAM_DB_PATH = "booth.db"; powershell -ExecutionPolicy Bypass -File scripts\run_class.ps1` — 기동 로그의
+   `database: ...\booth.db` 를 확인한다. (`booth*.db` 는 커밋되지 않는다.)
+2. 교사 PC 에서 <http://127.0.0.1:8000/> → 교사로 들어가기 → **① 수업 준비** 에서 반 이름(예: "부스 체험")으로 [수업 열기]. QR 을 띄워 둔다.
+3. 체험자는 QR 로 들어와 학번 칸에 아무 숫자(예: 1, 2, …)와 이름을 넣는다.
+4. **③ 문제 세트** 에서 [부스 체험 3문항] — 판별 3 · 단어 0 의 규칙 계획을 만든다(모델을 부르지 않아 바로 나온다).
+   **승인하지 않은 상태로 멈춘다.** 검증 결과를 보고 [승인 · 이 세트로 수업하기] 는 교사가 누른다.
+5. 3문항이 끝나면 ① 에서 [수업 끝내기] → 다음 무리는 2번부터.
+
 ### CURI 화면 (1:1 — 그대로 있음)
 
 화면은 `web/station.html` **한 장**이고 **학습자 모드 / 교사 모드** 두 모드가 있다. 모의 손만

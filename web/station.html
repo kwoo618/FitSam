@@ -1811,10 +1811,13 @@
           </div>
           <div class="row">
             <button class="primary" id="planBtn">계획 생성</button>
+            <!-- 부스 체험 — 판별 3 · 단어 0, 규칙 계획(모델 안 부름). 승인 대기까지만, 승인은 교사가 누른다 (§75) -->
+            <button id="boothPlanBtn" type="button">부스 체험 3문항</button>
             <span class="note" id="planNote"></span>
             <p class="note full">
               모델을 부르므로 20초 안팎 걸립니다. 모델을 쓸 수 없거나 검증에 두 번 실패하면
               규칙으로 만듭니다(규칙 폴백). 어느 쪽이든 승인 전에는 실행되지 않습니다.
+              [부스 체험 3문항] 은 모델을 부르지 않아 바로 나옵니다(판별 3 · 단어 0).
             </p>
           </div>
           <div class="error" id="planError"></div>
@@ -3887,6 +3890,35 @@ async function createPlan() {
   }
 }
 
+// 부스 체험 세트 (§75) — 판별 3 · 단어 0. 학습자 칸이 비면 이 이름으로 만든다.
+const BOOTH_SET = { discrimination_items: 3, word_items: 0 };
+const BOOTH_NAME = "부스 체험";
+
+/** [부스 체험 3문항] — 규칙 계획을 만들어 승인 대기까지만. 모델을 부르지 않는다. */
+async function createBoothPlan() {
+  clearPlanFailure();
+  const learner = el("planLearner").value.trim() || BOOTH_NAME;
+  el("planBtn").disabled = true;
+  el("boothPlanBtn").disabled = true;
+  try {
+    const plan = await teacherCall("POST", "/api/agent/plan", {
+      learner_name: learner,
+      request: "부스 체험 3문항 미니 세트",
+      ...BOOTH_SET,
+      planner: "rule",
+    });
+    teacher.plan = plan;
+    renderPlan(plan);
+    el("planNote").textContent = "부스 체험 세트를 만들었습니다. 승인은 아래에서 누르세요.";
+  } catch (error) {
+    showPlanFailure(error);
+    el("planNote").textContent = "";
+  } finally {
+    el("planBtn").disabled = false;
+    el("boothPlanBtn").disabled = false;
+  }
+}
+
 function renderPlan(plan) {
   el("planView").hidden = false;
   // 수업이 열려 있으면 [승인 · 이 세트로 수업하기] 가 이 계획을 따라간다.
@@ -4163,6 +4195,7 @@ function setDecideEnabled(enabled) {
 // --------------------------------------------------------------------- //
 
 el("planBtn").addEventListener("click", createPlan);
+el("boothPlanBtn").addEventListener("click", createBoothPlan);
 el("approveBtn").addEventListener("click", () => decide("approve"));
 el("rejectBtn").addEventListener("click", () => decide("reject"));
 el("lockResetBtn").addEventListener("click", resetLock);

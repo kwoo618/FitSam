@@ -1242,7 +1242,11 @@ class PlanAgent:
         *,
         discrimination_items: int,
         word_items: int,
+        rule_only: bool = False,
     ) -> Tuple[AgentPlan, ValidationReport, Tuple[PlanAttempt, ...]]:
+        """계획을 만든다. `rule_only` 면 모델을 부르지 않고 규칙 계획만 만든다 —
+        부스 체험 3문항처럼 모델을 기다릴 이유가 없는 고정 세트 (DECISIONS §75).
+        검증 · 승인 대기는 같다."""
         context = build_context(
             self._config,
             self._words,
@@ -1253,7 +1257,7 @@ class PlanAgent:
         )
         attempts: List[PlanAttempt] = []
 
-        if self._llm is not None:
+        if self._llm is not None and not rule_only:
             system, user = build_prompt(context, request)
             for index in range(1 + self._max_regenerations):
                 attempt = self._attempt(index + 1, system, user, context)
@@ -1276,10 +1280,13 @@ class PlanAgent:
             self._config, self._words, context, rng=self._rng
         )
         report = validate_plan(self._config, self._words, fallback, context)
-        logger.warning(
-            "agent: falling back to the rule planner after %d attempt(s)",
-            len(attempts),
-        )
+        if rule_only:
+            logger.info("agent: rule planner requested; the model was not called")
+        else:
+            logger.warning(
+                "agent: falling back to the rule planner after %d attempt(s)",
+                len(attempts),
+            )
         return fallback, report, tuple(attempts)
 
     def _attempt(

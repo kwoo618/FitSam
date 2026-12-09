@@ -509,6 +509,23 @@ def test_live_chips_and_the_roster_show_the_student_number_for_namesakes(app, te
         assert 'add(item, "small", null, student.student_no);' in body, fn
 
 
+def test_the_booth_set_runs_as_a_class_after_the_teacher_approves(app, teacher):
+    """부스 체험 3문항(규칙 계획, §75)은 승인 대기로 멈추고, 교사가 [이 세트로 수업하기] 를 눌러야 시작한다."""
+    opened = teacher.post("/api/class", json={"name": "부스 체험"})
+    class_id = opened.json()["class_id"]
+    plan = teacher.post("/api/agent/plan", json={
+        "learner_name": "부스 체험", "request": "부스 체험 3문항 미니 세트",
+        "discrimination_items": 3, "word_items": 0, "planner": "rule",
+    }).json()
+    assert plan["status"] == "pending"
+    with _student(app, 1) as phone:
+        _join(phone, class_id, "1", "체험자")
+    assert teacher.get(f"/api/class/{class_id}/live").json()["phase"] == "lobby"
+    started = teacher.post(f"/api/class/{class_id}/start", json={"plan_id": plan["plan_id"]})
+    assert started.status_code == 200, started.text
+    assert teacher.get(f"/api/class/{class_id}/live").json()["total"] == 3
+
+
 def test_starting_without_a_plan_is_a_structured_failure(teacher):
     class_id, _plan = _open_and_plan(teacher)
     response = teacher.post(f"/api/class/{class_id}/start", json={})

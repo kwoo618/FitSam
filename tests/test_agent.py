@@ -535,6 +535,18 @@ def test_a_good_first_answer_needs_no_regeneration(config, words, db):
     assert report.regenerate is False
 
 
+def test_rule_only_does_not_call_the_model(config, words, db):
+    """부스 체험 3문항 — 모델이 있어도 부르지 않고 규칙 계획을 만든다. 검증은 같다 (DECISIONS §75)."""
+    llm = ReplayLlm(GOOD_RESPONSE)
+    plan, report, attempts = agent(config, words, db, llm).plan(
+        "부스 체험", "부스 체험 3문항 미니 세트", discrimination_items=3, word_items=0, rule_only=True
+    )
+    assert llm.calls == 0 and attempts == ()
+    assert plan.source == SOURCE_RULE
+    assert [i.track for i in plan.items] == ["discrimination"] * 3
+    assert report.regenerate is False
+
+
 def test_two_failed_regenerations_fall_back_to_the_rules(config, words, db):
     """재생성 2회가 실패하면 규칙 폴백이다 (PRD 13.4)."""
     llm = ReplayLlm(UNSUPPORTED_RESPONSE)
