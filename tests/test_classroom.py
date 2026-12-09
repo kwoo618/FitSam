@@ -526,6 +526,51 @@ def test_the_booth_set_runs_as_a_class_after_the_teacher_approves(app, teacher):
     assert teacher.get(f"/api/class/{class_id}/live").json()["total"] == 3
 
 
+# 교실 TV — 정답 없음, 교사 PC 전용 (DECISIONS §77, 후속 U2)
+TV_KEYS = {
+    "open", "device_mode", "class_name", "phase", "seq", "total", "attempt",
+    "students", "submitted", "eligible", "join_urls",
+}
+
+
+def _tv(teacher, secret=""):
+    response = teacher.get("/api/class/tv")
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    assert set(payload) <= TV_KEYS, set(payload) - TV_KEYS
+    text = json.dumps(payload, ensure_ascii=False)
+    for letter in secret:
+        assert letter not in text, (payload["phase"], letter, payload)
+    return payload
+
+
+def test_the_tv_shows_progress_but_never_the_answer(station, app, teacher):
+    assert _tv(teacher) == {"open": False, "device_mode": "mock"}
+    class_id, plan_id = _open_and_plan(teacher, discrimination=2, word=1)
+    with _student(app, 1) as a, _student(app, 2) as b:
+        ta = _join(a, class_id, "20261034", "김민지")
+        _join(b, class_id, "20261107", "김민지")
+        lobby = _tv(teacher)
+        assert lobby["phase"] == Phase.LOBBY and lobby["students"] == 2 and lobby["join_urls"]
+        teacher.post(f"/api/class/{class_id}/auto", json={"enabled": False})
+        teacher.post(f"/api/class/{class_id}/start", json={"plan_id": plan_id})
+        live = teacher.get(f"/api/class/{class_id}/live").json()
+        secret = _secret_letters(station, live["item"]["letters"])
+        answering = _tv(teacher, secret)
+        assert answering["phase"] == Phase.ANSWERING and (answering["seq"], answering["total"]) == (1, 3)
+        a.post(f"/api/class/{class_id}/answer", json={"token": ta, "answer": live["item"]["letters"]})
+        assert (_tv(teacher, secret)["submitted"], _tv(teacher, secret)["eligible"]) == (1, 2)
+        teacher.post(f"/api/class/{class_id}/reveal")
+        assert _tv(teacher, secret)["phase"] == Phase.REVEAL  # 공개 뒤에도 TV 에는 정답이 없다
+
+
+def test_a_student_device_cannot_read_the_tv(app, teacher):
+    _open_and_plan(teacher)
+    with _student(app, 1) as phone:
+        response = phone.get("/api/class/tv")
+    assert response.status_code == 403 and response.json()["code"] == "TEACHER_ONLY"
+
+
 def test_starting_without_a_plan_is_a_structured_failure(teacher):
     class_id, _plan = _open_and_plan(teacher)
     response = teacher.post(f"/api/class/{class_id}/start", json={})

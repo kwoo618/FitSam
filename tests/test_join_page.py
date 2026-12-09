@@ -182,7 +182,7 @@ def test_my_record_lists_say_so_when_empty(client):
 
 def test_every_page_has_the_local_favicon(client):
     """네 화면 모두 탭 아이콘은 이 서버의 `img/fitsam_icon.png` — 외부 주소가 아니다 (후속 R3, R10)."""
-    for path in ("/index.html", "/join.html", "/station.html", "/mockhand.html"):
+    for path in ("/index.html", "/join.html", "/station.html", "/mockhand.html", "/tv.html"):
         head = _page(client, path).split("</head>")[0]
         assert head.count(LOCAL_ICON_LINK) == 1, path
         # 아이콘 줄 말고는 `<link>` 도 외부 주소도 없다 — mockhand 는 다른 테스트가 이것을 보지 않는다
@@ -192,3 +192,15 @@ def test_every_page_has_the_local_favicon(client):
         assert not re.search(r'(?:src|href)="(?:https?:)?//', body), path
     icon = client.get("/img/fitsam_icon.png")
     assert icon.status_code == 200 and icon.headers["content-type"] == "image/png"
+
+
+def test_the_tv_page_has_no_answer_slot_and_reuses_the_mock_hand(client):
+    """교실 TV (§77) — 정답 칸이 없고, 모의 장치면 모의 손 화면을 그대로 넣는다. 교사 화면에는 [TV 화면 열기] · [정답 가리기]."""
+    tv = _page(client, "/tv.html")
+    assert "letters" not in tv and "expected" not in tv
+    assert 'el("handFrame").src = "/mockhand.html?embed=1";' in tv
+    assert 'fetch("/api/class/tv"' in tv
+    assert client.get("/tv", follow_redirects=False).headers["location"] == "/tv.html"
+    station = _page(client, "/station.html")
+    assert "TV에는 [TV 화면 열기] 창을 띄우세요" in station
+    assert 'id="liveHideBtn"' in station and 'room.hideAnswer ? "● ● ●" : live.item.letters' in station

@@ -1494,6 +1494,22 @@ def open_class(request: Request, body: Dict[str, Any] = Body(default={})) -> Dic
     return _class_payload(request, room)
 
 
+@router.get("/class/tv")
+def class_tv(request: Request) -> Dict[str, Any]:
+    """교실 TV 화면 (교사 전용 — `STUDENT_ROUTES` 에 없다, DECISIONS §77).
+
+    **정답 글자열을 싣지 않는다.** TV 는 반 전체가 본다 — 단계 · 문항 번호 · 인원 · 제출 수만 고른다.
+    `live()` 를 걸러 내지 않고 필요한 칸만 새로 만든다(새 칸이 저절로 TV 로 새지 않게)."""
+    station = _station(request)
+    room = station.open_class()
+    payload: Dict[str, Any] = {"open": room is not None, "device_mode": station.device_mode}
+    if room is None:
+        return payload
+    payload.update(room.tv_view())
+    payload["join_urls"] = _join_urls(request)
+    return payload
+
+
 @router.get("/class/current")
 def current_class(request: Request) -> Dict[str, Any]:
     """지금 열린 수업 (학생도). 학생 참여 화면이 수업 이름을 그린다."""

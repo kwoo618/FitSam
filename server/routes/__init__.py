@@ -650,6 +650,11 @@ def create_app(station: Optional[Station] = None, **kwargs: object) -> FastAPI:
     def _join() -> RedirectResponse:
         return RedirectResponse(url="/join.html")
 
+    # 교실 TV 화면 — 교사 PC 전용 (데이터는 교사 전용 `/api/class/tv`, DECISIONS §77)
+    @app.get("/tv")
+    def _tv() -> RedirectResponse:
+        return RedirectResponse(url="/tv.html")
+
     # 학습자 뷰와 진단 뷰는 한 화면의 두 모드가 됐다 (DECISIONS.md §52).
     # 예전 주소는 살려 둔다 — PRD 14장·README·시연 대본이 이 주소를 적고
     # 있고, 발표장에서 북마크가 404 로 떨어지면 안 된다.

@@ -649,6 +649,22 @@ class Classroom:
                 view["summary"] = self._student_summary(student)
             return view
 
+    def tv_view(self) -> Dict[str, object]:
+        """교실 TV (§77). 정답 글자열 · 학생 이름 · 답은 없다 — 단계 · 번호 · 인원 · 제출 수만."""
+        with self._guard:
+            key = (self._seq, self.attempt)
+            eligible = [s for s in self.students.values() if s.first_seq <= self._seq]
+            return {
+                "class_name": self.name,
+                "phase": self.phase,
+                "seq": self._seq,
+                "total": len(self.items),
+                "attempt": self.attempt,
+                "students": len(self.students),
+                "submitted": sum(1 for s in eligible if key in s.answers),
+                "eligible": len(eligible),
+            }
+
     def live(self) -> Dict[str, object]:
         """교사 화면 ④. 정답 글자열은 여기(교사)에만 있다."""
         with self._guard:

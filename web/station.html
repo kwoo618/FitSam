@@ -1689,7 +1689,9 @@
               <p class="address" id="joinAddress"></p>
               <div id="joinPick" role="radiogroup" aria-label="학생 접속 주소 고르기" hidden></div>
               <p class="hint" id="joinPickHint" hidden>이 PC 에 주소가 여럿입니다. 학생 기기와 같은 와이파이의 주소를 고르세요. QR 도 따라 바뀝니다.</p>
-              <p class="hint">이 화면을 TV에 띄워 두면 학생이 QR이나 주소로 들어옵니다. 찍으면 바로 이름 입력 화면이 열려요.</p>
+              <!-- 교사 화면은 정답이 보이므로 TV 에 띄우지 않는다. TV 에는 정답 없는 TV 화면(§77) -->
+              <p class="hint">TV에는 [TV 화면 열기] 창을 띄우세요. 큰 QR · 주소 · 진행만 나오고 정답은 나오지 않습니다. 학생이 QR을 찍으면 바로 이름 입력 화면이 열려요.</p>
+              <button type="button" id="tvBtn">TV 화면 열기 (새 창)</button>
             </div>
           </div>
           <div class="row">
@@ -1976,7 +1978,9 @@ end_session(session_id=1)
           <h2 id="liveItemTitle">현재 문항 <span id="liveSeq"></span></h2>
           <p class="bigLetter" id="liveLetters">—</p>
           <p class="bigNote" id="liveItem">문제를 시작하면 여기에 나옵니다.</p>
-          <p class="note">정답 글자열은 교사 화면에만 보입니다.</p>
+          <p class="note">정답 글자열은 교사 화면에만 보입니다. 이 화면이 학생에게 보이면 가리세요.</p>
+          <!-- 정답 가리기 — 화면에서만 가린다. 서버 응답은 그대로(교사 전용) -->
+          <button type="button" class="toggle" id="liveHideBtn" aria-pressed="false">정답 가리기</button>
         </div>
         <div class="card" aria-labelledby="liveAutoTitle">
           <h2 id="liveAutoTitle">자동 진행</h2>
@@ -4469,7 +4473,9 @@ async function renderDemoKeys() {
 // 장치 상태를 다시 읽는 것이 아니다 — 락을 붙잡는 것이다.
 const CLASS_HEARTBEAT_MS = 10000;
 
-const room = { id: null, live: null, socket: null, beat: null, joinUrl: "", pickedUrl: "" };
+const room = { id: null, live: null, socket: null, beat: null, joinUrl: "", pickedUrl: "", hideAnswer: false };
+// TV 화면이 같은 브라우저 저장소에서 고른 학생 주소를 읽는다 (tv.html 의 JOIN_URL_KEY 와 같다)
+const JOIN_URL_KEY = "fitsam.joinUrl";
 
 const PHASE_TEXT = {
   lobby: "대기 중 — 문제 세트를 고르면 시작합니다",
@@ -4632,6 +4638,7 @@ function renderQr(url) {
     el("qrEmpty").hidden = false;
   }
   room.joinUrl = url || "";
+  try { if (url) localStorage.setItem(JOIN_URL_KEY, url); } catch (error) { /* TV 는 첫 주소를 쓴다 */ }
   el("joinAddress").textContent = url ? url.replace(/^http:\/\//, "") : `${location.host}/join`;
 }
 
@@ -4732,7 +4739,7 @@ function renderSteps(live) {
 function renderLive(live) {
   const has = Boolean(live && live.item);
   el("liveSeq").textContent = live && live.total ? `${live.seq} / ${live.total}` : "";
-  el("liveLetters").textContent = has ? live.item.letters : "—";
+  el("liveLetters").textContent = !has ? "—" : room.hideAnswer ? "● ● ●" : live.item.letters;
   el("liveItem").textContent = !live
     ? "문제를 시작하면 여기에 나옵니다."
     : [PHASE_TEXT[live.phase] || live.phase,
@@ -4760,7 +4767,8 @@ function renderLive(live) {
   const submitted = distribution.reduce((sum, row) => sum + row.count, 0);
   let right = 0;
   for (const row of distribution) {
-    const correct = has && row.answer === live.item.letters;
+    // [정답 가리기] 중에는 분포에서도 정답 줄을 표시하지 않는다(파랑 · "정답" 문구가 곧 답이다)
+    const correct = has && !room.hideAnswer && row.answer === live.item.letters;
     if (correct) right += row.count;
     const item = add(answers, "li", correct ? "right" : "");
     add(item, "b", null, row.answer);
@@ -5272,6 +5280,17 @@ el("modeBtn").addEventListener("click", () => {
   setMode(ui.mode === "teacher" ? "learner" : "teacher");
 });
 el("mockhandBtn").addEventListener("click", openMockhand);
+el("tvBtn").addEventListener("click", () => {
+  // 교실 TV — 새 창으로 띄워 TV 로 옮긴다. 정답이 없는 화면이다 (§77)
+  const tv = window.open("/tv.html", "fitsamTv", "popup,width=1280,height=720");
+  if (!tv) el("classOpenNote").textContent = "창이 막혔습니다. 주소창에 /tv 를 여세요.";
+});
+el("liveHideBtn").addEventListener("click", () => {
+  room.hideAnswer = !room.hideAnswer;
+  el("liveHideBtn").setAttribute("aria-pressed", String(room.hideAnswer));
+  el("liveHideBtn").textContent = room.hideAnswer ? "정답 보이기" : "정답 가리기";
+  renderLive(room.live);
+});
 el("estopBtn").addEventListener("click", emergencyStop);
 el("rxPlanBtn").addEventListener("click", () => showView("plan"));
 el("rxLearnerBtn").addEventListener("click", () => setMode("learner"));

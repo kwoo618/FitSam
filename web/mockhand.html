@@ -53,6 +53,12 @@
   .state.live { color: var(--ink); font-weight: 700; }
 
   svg { width: 100%; height: auto; display: block; }
+  /* 다른 화면에 넣을 때(`?embed=1` — TV 화면 · ② 글자 시범, §77) 손 그림만. 자세 이름은 여기서도 숨김(§41). */
+  body.embed > :not(#hand):not(script) { display: none; }
+  body.embed { justify-content: center; min-height: 100vh; padding: 0; margin: 0; }
+  body.embed #hand { width: min(100vw, 86vh); }
+  /* embed 에는 연결 상태 칸이 없다 — 끊기면 손을 흐리게 해 멈춘 그림이 지금 자세로 보이지 않게 */
+  body.embed.lost #hand { opacity: 0.25; }
 
   /* 겹친 손가락이 한 덩어리로 뭉개지지 않도록 흰 테두리를 깐다.
      그림자가 아니라 같은 경로를 두 번 그리는 것이다. */
@@ -400,6 +406,7 @@ function connect() {
 
   socket.onclose = () => {
     if (state.preview) return;  // 미리보기는 연결이 끊겨도 계속 본다
+    document.body.classList.add("lost");
     el("state").textContent = "끊김 — 새로고침";
     el("state").className = "state";
   };
@@ -417,6 +424,7 @@ document.addEventListener("keydown", (e) => {
   if (e.key === " ") { e.preventDefault(); togglePlay(); }
 });
 
+if (new URLSearchParams(location.search).has("embed")) document.body.classList.add("embed");
 applyReveal();   // 기본은 숨김
 connect();
 </script>

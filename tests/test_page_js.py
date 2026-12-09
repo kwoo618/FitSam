@@ -15,7 +15,7 @@ import pytest
 
 from tests.conftest import REPO_ROOT
 
-PAGES = ("station.html", "join.html", "index.html", "mockhand.html")
+PAGES = ("station.html", "join.html", "index.html", "mockhand.html", "tv.html")
 NODE = shutil.which("node")
 # `src` 가 있는 것(vendor/qrcode.js)은 따로 파일이라 여기서 보지 않는다 (`tests/test_qrcode.py`).
 # `\s` 앞에서만 `src` 로 본다 — `data-src=` 는 `src` 가 아니다.
