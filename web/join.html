@@ -398,6 +398,7 @@ const ERROR_TEXT = {
   STUDENT_INVALID: "학번은 숫자로, 이름은 20자 안으로 적어 주세요.",
   STUDENT_NO_IN_USE: "이 학번은 다른 이름으로 이미 들어와 있어요. 선생님께 알려 주세요.",
   STUDENT_UNKNOWN: "수업에서 나가졌어요. 다시 참여해 주세요.",
+  STUDENT_MOVED: "다른 기기에서 참여 중이에요. 이 기기로 하려면 다시 참여해 주세요.",
   CLASS_NOT_FOUND: "열린 수업이 없어요. 선생님이 수업을 열면 참여할 수 있어요.",
   CLASS_STATE: "지금은 할 수 없어요. 잠시 기다려 주세요.",
   TEACHER_ONLY: "선생님만 할 수 있는 일이에요.",
@@ -534,7 +535,8 @@ async function refresh() {
   try {
     view = await call("GET", `/api/class/${state.classId}/me?token=${encodeURIComponent(state.token)}`);
   } catch (failure) {
-    if (failure.code === "STUDENT_UNKNOWN" || failure.code === "CLASS_NOT_FOUND") {
+    // 같은 학번이 다른 기기로 들어왔으면 이 기기는 참여 화면으로 — 이유를 한 줄 (§94)
+    if (failure.code === "STUDENT_UNKNOWN" || failure.code === "STUDENT_MOVED" || failure.code === "CLASS_NOT_FOUND") {
       state.token = null;
       try { sessionStorage.removeItem(TOKEN_KEY); } catch (error) { /* 무시 */ }
       showScreen("join");

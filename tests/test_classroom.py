@@ -263,7 +263,11 @@ def test_the_same_number_under_another_name_is_refused(app, teacher):
     class_id, _plan = _open_and_plan(teacher)
     with _student(app, 1) as a, _student(app, 2) as b:
         first = _join(a, class_id, "20261034", "김민지")
-        assert _join(a, class_id, "20261034", "김민지") == first  # 다시 참여는 같은 학생
+        # 다시 참여는 같은 학생이지만 새 토큰 — 앞 기기의 토큰은 더 쓰지 않는다 (§94)
+        again = _join(a, class_id, "20261034", "김민지")
+        assert again != first
+        assert a.get(f"/api/class/{class_id}/me", params={"token": again}).json()["student_no"] == "20261034"
+        assert a.get(f"/api/class/{class_id}/me", params={"token": first}).json()["code"] == "STUDENT_MOVED"
         response = b.post(f"/api/class/{class_id}/join", json={"student_no": "20261034", "name": "박하린"})
         assert response.status_code == 409 and response.json()["code"] == "STUDENT_NO_IN_USE"
         bad = b.post(f"/api/class/{class_id}/join", json={"student_no": "abc", "name": "가"})
@@ -1116,3 +1120,22 @@ def test_a_demo_between_sets_reaches_students_and_ends_back_in_the_lobby(station
         # 학생 기기는 시범을 끝낼 수 없다 (교사 전용, R6)
         refused = a.post(f"/api/class/{class_id}/demo-end")
         assert refused.status_code == 403 and refused.json()["code"] == "TEACHER_ONLY"
+
+
+def test_the_same_student_on_a_second_device_moves_and_the_first_device_stops(station, app, teacher):
+    """같은 학번 · 이름이 다른 기기로 다시 들어오면 새 기기만 쓴다 (§94). 앞 기기의 답은 거부되고, 교사 ① 에 "기기 바꿈" 횟수."""
+    class_id, plan_id = _open_and_plan(teacher, discrimination=1, word=0)
+    with _student(app, 1) as old_phone, _student(app, 2) as new_phone:
+        old = _join(old_phone, class_id, "20261034", "김민지")
+        teacher.post(f"/api/class/{class_id}/auto", json={"enabled": False})
+        teacher.post(f"/api/class/{class_id}/start", json={"plan_id": plan_id})
+        new = _join(new_phone, class_id, "20261034", "김민지")
+        assert new != old
+        expected = teacher.get(f"/api/class/{class_id}/live").json()["item"]["letters"]
+        # 잘못된 순서 — 옮긴 뒤 앞 기기로 답한다
+        moved = old_phone.post(f"/api/class/{class_id}/answer", json={"token": old, "answer": expected})
+        assert moved.status_code == 409 and moved.json()["code"] == "STUDENT_MOVED"
+        assert new_phone.post(f"/api/class/{class_id}/answer", json={"token": new, "answer": expected}).status_code == 200
+        live = teacher.get(f"/api/class/{class_id}/live").json()
+    assert len(live["students"]) == 1 and live["students"][0]["device_changes"] == 1
+    assert live["students"][0]["submitted"] is True

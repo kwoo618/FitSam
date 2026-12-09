@@ -132,6 +132,13 @@ class StudentInvalidError(ClassError):
     http_status = 400
 
 
+class StudentMovedError(ClassError):
+    """같은 학번 · 이름이 다른 기기로 다시 들어왔다 — 이 토큰(앞 기기)은 더 쓰지 않는다 (§94)."""
+
+    code = "STUDENT_MOVED"
+    http_status = 409
+
+
 class StudentNumberInUseError(ClassError):
     """이 수업에 같은 학번이 다른 이름으로 이미 들어와 있다."""
 
@@ -175,6 +182,8 @@ class Student:
     no_answers: int = 0
     # 이 학생의 기록 세션이 열려 있는가. 세트가 끝나면 닫고, 다음 세트를 시작할 때 새로 연다 (§78).
     session_open: bool = True
+    # 다른 기기로 다시 들어온 횟수 — 교사 ① 학생 상자의 작은 표시 (§94)
+    device_changes: int = 0
     # 앞 세트들의 결과 · 기록 세션 — 수업 끝 요약은 오늘 수업 전체 합계다 (§86). 세트 끝 요약은 이번 세트만.
     earlier_results: List[Dict[str, object]] = field(default_factory=list)
     earlier_sessions: List[int] = field(default_factory=list)
@@ -235,6 +244,8 @@ class Classroom:
         self.auto = True
         self.teacher_session_id: Optional[int] = None
         self.students: Dict[str, Student] = {}
+        # 다른 기기로 옮겨 가 더는 쓰지 않는 토큰 — 앞 기기에 "다른 기기에서 참여 중" 을 알린다 (§94)
+        self._moved_tokens: set = set()
         self.items: List[PlannedItem] = []
         self.plan_id: Optional[int] = None
         self._depth_unlocked = False
@@ -315,6 +326,14 @@ class Classroom:
     # ------------------------------------------------------------------ #
 
     def join(self, student_no: str, name: str) -> Student:
+        student, rejoined = self._join(student_no, name)
+        if rejoined:
+            # 학생 채널에도 알린다 — 앞 기기가 다시 읽고 "다른 기기에서 참여 중" 으로 바로 넘어간다
+            self._publish("students", {"type": "roster", "count": len(self.students)})
+            self._changed()  # 교사 ① 학생 상자에 "기기 바꿈"
+        return student
+
+    def _join(self, student_no: str, name: str) -> Tuple[Student, bool]:
         student_no = (student_no or "").strip()
         name = " ".join((name or "").split())
         if not STUDENT_NO.match(student_no) or not name or len(name) > NAME_MAX:
@@ -326,11 +345,18 @@ class Classroom:
                 raise ClassStateError("this class has ended")
             for student in self.students.values():
                 if student.student_no == student_no:
-                    if student.name == name:
-                        return student  # 새로 고침 · 다시 참여
-                    raise StudentNumberInUseError(
-                        f"student_no {student_no} already joined under another name"
-                    )
+                    if student.name != name:
+                        raise StudentNumberInUseError(
+                            f"student_no {student_no} already joined under another name"
+                        )
+                    # 같은 학번 · 이름으로 다시 들어왔다 — 같은 학생(같은 기록 · 답)이 새 토큰을 받는다. 앞 기기의 토큰은
+                    # 더 쓰지 않는다 — 두 기기가 한 학생으로 답을 번갈아 덮어쓰지 않게 (§94)
+                    self._moved_tokens.add(student.token)
+                    del self.students[student.token]
+                    student.token = secrets.token_urlsafe(24)
+                    student.device_changes += 1
+                    self.students[student.token] = student
+                    return student, True
             learner_name = f"{student_no} {name}"
             with self._db.session() as db:
                 existing = db.query(Learner).filter(Learner.name == learner_name).first()
@@ -364,11 +390,13 @@ class Classroom:
             self.students[student.token] = student
         self._publish("students", {"type": "roster", "count": len(self.students)})
         self._changed()
-        return student
+        return student, False
 
     def student(self, token: str) -> Student:
         student = self.students.get(token or "")
         if student is None:
+            if token and token in self._moved_tokens:
+                raise StudentMovedError("this student joined again from another device")
             raise StudentUnknownError("unknown student token for this class")
         return student
 
@@ -870,6 +898,7 @@ class Classroom:
                         "student_no": s.student_no,
                         "name": s.name,
                         "first_time": s.first_time,
+                        "device_changes": s.device_changes,
                         "input_mode": s.input_mode,
                         "submitted": s.answers.get(key) is not None,
                         "eligible": s.first_seq <= self._seq,

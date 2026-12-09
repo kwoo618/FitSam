@@ -387,3 +387,19 @@ def test_a_demo_between_sets_returns_students_to_the_lobby(client):
     station = _page(client, "/station.html")
     assert 'id="demoEndBtn"' in station and 'el("demoEndBtn").addEventListener("click", endDemo);' in station
     assert 'if (ui.mode === "teacher" && ui.view.teacher === "demo" && view !== "demo") endDemo();' in station
+
+
+def test_the_estop_note_clears_when_the_hand_moves_again_and_a_moved_device_is_told(client):
+    """비상 정지 뒤 "멈췄습니다" 는 손이 다시 움직이면(문항 · 글자 시범) 지운다. 다른 기기로 옮긴 학생의 앞 기기는 까닭을 듣는다 (§94)."""
+    station = _page(client, "/station.html")
+    render = station[station.index("function renderLive("):]
+    render = render[:render.index("\n}\n")]
+    assert 'if (phase === "moving" && el("estopNote").textContent === "멈췄습니다") el("estopNote").textContent = "";' in render
+    demo = station[station.index("async function demoLetter("):]
+    demo = demo[:demo.index("\n}\n")]
+    assert 'el("estopNote").textContent = ""' in demo
+    assert '"기기 바꿈"' in station
+    join = _page(client, "/join.html")
+    assert 'STUDENT_MOVED: "다른 기기에서 참여 중이에요.' in join
+    assert 'failure.code === "STUDENT_MOVED"' in join
+

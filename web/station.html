@@ -4611,7 +4611,7 @@ function startTeacher() {
 async function emergencyStop() {
   try {
     await teacherCall("POST", "/api/device/stop");
-    el("estopNote").textContent = "멈췄습니다";
+    el("estopNote").textContent = "멈췄습니다";  // 손이 다시 움직이면 지운다 (§94)
   } catch (error) {
     el("estopNote").textContent = `멈추지 못했습니다 — ${error.message}`;
   }
@@ -4882,6 +4882,8 @@ function renderRoster(students) {
     add(item, "small", null, student.student_no);
     add(item, "b", null, student.name);
     if (student.first_time) add(item, "span", "tag", "첫 참여");
+    // 같은 학번이 다른 기기로 다시 들어왔다 — 앞 기기는 멈췄다 (§94)
+    if (student.device_changes) add(item, "span", "tag", "기기 바꿈");
   }
   el("rosterCount").textContent = `${students.length}명`;
   el("rosterEmpty").hidden = students.length > 0;
@@ -4962,6 +4964,7 @@ async function demoLetter(letter) {
   el("demoError").hidden = true;
   try {
     await teacherCall("POST", `/api/class/${room.id}/demo-letter`, { letter, hidden });
+    if (el("estopNote").textContent === "멈췄습니다") el("estopNote").textContent = "";  // 손이 다시 움직였다 (§94)
     el("demoLetter").textContent = letter === "neutral" ? "중립" : letter === "safe" ? "편 손" : letter;
     return true;
   } catch (error) {
@@ -5077,6 +5080,8 @@ function renderLive(live) {
       .filter(Boolean).join(" · ");
   const phase = live ? live.phase : "";
   const open = Boolean(room.id);
+  // 비상 정지 뒤 "멈췄습니다" 는 손이 다시 움직이면 지운다 (§94)
+  if (phase === "moving" && el("estopNote").textContent === "멈췄습니다") el("estopNote").textContent = "";
   el("liveAutoBtn").disabled = !open || !live || live.total === 0;
   el("liveAutoBtn").textContent = live && !live.auto ? "자동 다시 켜기" : "자동 멈추기";
   el("livePresent").disabled = !open || !["ready", "paused", "answering"].includes(phase);
