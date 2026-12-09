@@ -152,6 +152,28 @@
   body[data-mode="teacher"] .navTool { border-color: var(--letter-line); color: var(--navy); }
   body[data-mode="teacher"] .navNote { color: var(--text-3); }
   body[data-mode="teacher"] .modeSwitch button { color: var(--blue); }
+  /* 교사 머리 줄은 **한 줄** — 로고 · 탭 · 비상 정지 · [학습자 모드로](작은 링크). 1366 폭에서도 줄바꿈 없음 (시안).
+     머리(로고)와 탭 줄을 한 격자 줄에 나란히 둔다. 글자 수 배지는 교사 시안에 없다. */
+  body[data-mode="teacher"] .shell { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  body[data-mode="teacher"] .topbar { grid-column: 1; display: flex; height: 70px; padding: 0 var(--sp-4) 0 var(--sp-6); position: sticky; top: 0; z-index: 5; }
+  body[data-mode="teacher"] .countBadge { display: none; }
+  body[data-mode="teacher"] .tabs {
+    grid-column: 2; min-height: 70px; flex-wrap: nowrap; align-items: center;
+    padding: 0 var(--sp-6) 0 0; border-top: 4px solid var(--blue);
+  }
+  body[data-mode="teacher"] #teacherNav { flex-wrap: nowrap; align-items: center; min-width: 0; position: relative; }
+  body[data-mode="teacher"] .navItem { min-height: 40px; padding: 0 var(--sp-3); white-space: nowrap; }
+  body[data-mode="teacher"] .navStop { min-height: 38px; padding: 0 var(--sp-4); border-bottom-width: 0; white-space: nowrap; }
+  body[data-mode="teacher"] .navNote:empty { display: none; }
+  /* 비상 정지 결과 한 줄은 머리 줄 아래에 띄운다 — 머리 줄 높이를 바꾸지 않게 */
+  body[data-mode="teacher"] #estopNote {
+    position: absolute; top: 100%; right: 0; z-index: 7;
+    padding: var(--sp-1) var(--sp-3); border-radius: 8px; background: var(--block-bg); color: var(--block);
+    white-space: nowrap; font-weight: 700;
+  }
+  body[data-mode="teacher"] .modeSwitch { margin-left: var(--sp-4); }
+  body[data-mode="teacher"] .modeSwitch button { min-height: 0; font-size: 0.8rem; white-space: nowrap; }
+  body[data-mode="teacher"] .content { grid-column: 1 / -1; }
   /* 비상 정지 — 교사 화면 어디서나 오른쪽 끝, 빨강 (명세서 3장) */
   .navStop {
     align-self: center;
@@ -856,20 +878,26 @@
     list-style: none;
     margin: var(--sp-3) 0 0;
     padding: 0;
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--sp-2) var(--sp-3);
+    display: grid;
+    gap: var(--sp-2);
   }
+  /* 행 — 이름(왼쪽) · 값(오른쪽). 정상은 초록 바탕, 문제는 분홍 바탕 (시안 로봇손 상태) */
   #teacherMode .station li {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--sp-3);
     padding: var(--sp-2) var(--sp-3);
-    border: 2px solid var(--letter-line);
-    border-bottom-width: 4px;
-    border-radius: 12px;
-    background: #fff;
-    font-weight: 700;
+    border-radius: 8px;
+    background: var(--paper);
+    font-size: 0.95rem;
   }
-  #teacherMode .station li.serial { border-color: var(--blue); }
-  #teacherMode .station li.bad { border-color: var(--block); color: var(--block); }
+  #teacherMode .station li .name { flex: none; color: var(--text-3); }
+  #teacherMode .station li b { font-weight: 700; color: var(--navy); text-align: right; }
+  #teacherMode .station li.ok { background: var(--ok-bg); }
+  #teacherMode .station li.ok b { color: var(--ok); }
+  #teacherMode .station li.bad { background: var(--block-bg); }
+  #teacherMode .station li.bad b, #teacherMode .station li.bad { color: var(--block); }
   /* 교사가 행동해야 하는 상태. 화면에서 가장 큰 글자다. */
   #teacherMode .alarm {
     margin: var(--sp-3) 0 0;
@@ -895,7 +923,7 @@
   #teacherMode section { min-width: 0; }
   #teacherMode .span2 { grid-column: 1 / -1; }
   #teacherMode .tgrid > section > .card + .card { margin-top: var(--sp-6); }
-  #teacherMode .card.navy { background: var(--navy); border-color: var(--navy); border-bottom-color: #0A1A3D; color: #fff; }
+  #teacherMode .card.navy { background: var(--navy); border-color: var(--navy); color: #fff; }
   #teacherMode .card.navy h2, #teacherMode .card.navy .note { color: #fff; }
   #teacherMode .bigLetter { margin: var(--sp-2) 0; font: 900 5rem/1 var(--latin); color: var(--yellow); text-align: center; }
   #teacherMode .bigNote { margin: var(--sp-3) 0; font: 800 1.3rem/1.4 var(--sans); }
@@ -912,24 +940,66 @@
   #teacherMode .address { margin: 0; font: 800 1.2rem/1.3 var(--latin); color: var(--blue); overflow-wrap: anywhere; }
   #teacherMode .qrBox canvas { width: 156px; height: 156px; image-rendering: pixelated; }
   #teacherMode .qrBox:has(canvas:not([hidden])) { border-style: solid; }
-  #teacherMode .answers { list-style: none; margin: var(--sp-3) 0 0; padding: 0; display: grid; gap: var(--sp-2); }
-  #teacherMode .answers li { display: flex; justify-content: space-between; padding: var(--sp-2) var(--sp-3); border: 1px solid var(--letter-line); border-radius: 10px; font-weight: 700; }
-  #teacherMode .answers li.right { border-color: var(--green); }
-  #teacherMode .roster li.waiting { color: var(--text-3); }
-  #teacherMode .roster { list-style: none; margin: var(--sp-3) 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: var(--sp-2); }
+  /* 답 분포 — 답 · 막대 · 명수. 정답 막대는 파랑, 나머지는 분홍 (시안 수업 진행) */
+  #teacherMode .answers { list-style: none; margin: var(--sp-2) 0 0; padding: 0; display: grid; gap: var(--sp-2); }
+  #teacherMode .answers li { display: grid; grid-template-columns: 5rem minmax(0, 1fr) 6rem; align-items: center; gap: var(--sp-3); font-size: 0.9rem; }
+  #teacherMode .answers li b { font: 700 1rem var(--latin); color: var(--navy); overflow-wrap: anywhere; }
+  #teacherMode .answers .bar { height: 10px; border-radius: 5px; background: var(--tint); overflow: hidden; }
+  #teacherMode .answers .bar i { display: block; height: 100%; border-radius: 5px; background: var(--block-ink); }
+  #teacherMode .answers li.right .bar i { background: var(--blue); }
+  #teacherMode .answers .n { text-align: right; }
+  /* 들어온 학생 — 상자 하나에 학번(작게) · 이름(굵게) · 첫 참여(작은 표시) */
+  #teacherMode .roster { list-style: none; margin: var(--sp-3) 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr)); gap: var(--sp-2); }
+  #teacherMode .roster li { display: flex; flex-direction: column; padding: var(--sp-2) var(--sp-3); border: 1px solid var(--letter-line); border-radius: 10px; background: var(--paper); }
+  #teacherMode .roster li small { font-size: 0.75rem; color: var(--text-3); }
+  #teacherMode .roster li b { font-weight: 700; color: var(--navy); }
+  #teacherMode .roster li .tag { align-self: flex-start; margin-top: var(--sp-1); padding: 0 var(--sp-2); border-radius: 999px; background: var(--yellow-soft); color: var(--yellow-ink-deep); font-size: 0.75rem; font-weight: 700; }
+  /* 학생별 제출 — 칩 */
+  #teacherMode .chips { list-style: none; margin: var(--sp-2) 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); gap: var(--sp-1); }
+  #teacherMode .chips li { padding: var(--sp-1) var(--sp-2); border-radius: 4px; background: var(--paper); color: var(--text-3); font-size: 0.85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #teacherMode .chips li.done { background: var(--ok-bg); color: var(--ok); }
+  /* 문항 진행 막대 — 1~N (시안 수업 진행) */
+  #teacherMode .steps { list-style: none; margin: 0; padding: 0; display: flex; gap: var(--sp-2); }
+  #teacherMode .steps li {
+    flex: 1; min-width: 0; min-height: 56px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    border: 1px solid var(--letter-line); border-radius: 10px; background: #fff; color: var(--navy);
+  }
+  #teacherMode .steps li b { font-size: 0.95rem; font-weight: 700; white-space: nowrap; }
+  #teacherMode .steps li span { font-size: 0.75rem; color: var(--text-3); white-space: nowrap; }
+  #teacherMode .steps li.now { border-color: var(--blue); background: var(--tint); color: var(--blue); }
+  #teacherMode .steps li.now span { color: var(--blue); }
+  #teacherMode .steps li.low { border-color: var(--block-bg); background: var(--block-bg); color: var(--block); }
+  #teacherMode .steps li.low span { color: var(--block); }
+  /* 실시간 응답 — 큰 숫자 카드 셋 */
+  #teacherMode .bigStats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-3); margin-top: var(--sp-2); }
+  #teacherMode .bigStat { padding: var(--sp-3) var(--sp-4); border-radius: 14px; background: var(--paper); color: var(--navy); }
+  #teacherMode .bigStat span { font-size: 0.9rem; }
+  #teacherMode .bigStat b { display: block; margin-top: var(--sp-2); font: 500 1.9rem/1.1 var(--sans); }
+  /* 결과 — 트랙 · 새로고침 줄은 맨 위 */
+  #teacherMode .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); margin-bottom: var(--sp-6); }
+  #teacherMode .toolbar .scope { margin: 0 0 0 auto; }
+  /* 다음 수업 준비 — 약점 쌍 순위 */
+  #teacherMode ol.rank { margin: var(--sp-3) 0 0; padding-left: var(--sp-6); display: grid; gap: var(--sp-2); }
+  #teacherMode ol.rank li b { font: 700 1.1rem var(--latin); color: var(--navy); margin-right: var(--sp-3); }
   #teacherMode .keys { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-3); }
   #teacherMode .keys button { min-width: 3.2rem; font: 800 1.3rem var(--latin); }
   #teacherMode .keys button:not(.letterKey) { font: 700 0.95rem var(--sans); }
   #teacherMode label.choice { display: flex; align-items: center; gap: var(--sp-2); margin-top: var(--sp-3); }
   #teacherMode ol.ops { margin: var(--sp-3) 0 0; padding-left: var(--sp-6); display: grid; gap: var(--sp-2); }
   #teacherMode button.reveal { background: var(--yellow); border-color: var(--yellow); color: var(--navy); }
+  /* 카드는 시안처럼 1px 테두리, 아래 두꺼운 테두리 없음 (§73 — §59 의 진한 아래 테두리를 교사 카드에서 뺀다) */
   #teacherMode .card {
     background: #fff;
-    border: 2px solid var(--letter-line);
-    border-bottom: 6px solid var(--letter-edge);
+    border: 1px solid var(--letter-line);
     border-radius: 18px;
     padding: var(--sp-6);
   }
+  /* 카드마다 긴 설명은 접는다 */
+  #teacherMode details.explain { margin-top: var(--sp-3); }
+  #teacherMode details.explain > summary { cursor: pointer; color: var(--blue); font-size: 0.9rem; font-weight: 700; }
+  #teacherMode details.explain > :not(summary) { margin-top: var(--sp-2); }
+  #teacherMode button.wide { width: 100%; margin-top: var(--sp-4); color: var(--blue); }
   #teacherMode .card + .card { margin-top: var(--sp-6); }
   #teacherMode .card > :first-child { margin-top: 0; }
   #teacherMode .card > :last-child { margin-bottom: 0; }
@@ -1226,10 +1296,6 @@
       <button class="navItem" type="button" data-view="confusion" title="로봇손이 보여 준 글자와 학습자가 고른 답을 트랙별 격자로 봅니다">5. 결과</button>
       <button class="navItem" type="button" data-view="rx">개별 처방 (1:1)</button>
       <button class="navItem" type="button" data-view="guide">운영 안내</button>
-      <!-- 통합하지 않는다. 손을 보면서 화면을 조작하려면 창이 따로 있어야 한다.
-           실기가 붙으면 실물을 보므로 발표 폴백일 때만 띄운다 (PRD 6.3) -->
-      <button class="navTool" type="button" id="mockhandBtn" title="실물 손이 없을 때 화면에 그린 손을 새 창으로 띄웁니다">모의 손 화면 (새 창)</button>
-      <p class="navNote" id="mockhandNote"></p>
       <!-- 비상 정지. 기존 `/api/device/stop` 그대로 — 손을 안전 자세로, 세션은 살린다 (§45) -->
       <button class="navStop" type="button" id="estopBtn">비상 정지</button>
       <p class="navNote" id="estopNote" role="status"></p>
@@ -1583,18 +1649,24 @@
            lock_holder 는 지우지 않는다 — 전기팀과 CAL_HASH 를 맞출 때 쓴다 (§35) -->
         <section class="card" aria-labelledby="stationTitle">
         <h2 id="stationTitle">로봇손 상태</h2>
-        <p class="note">
-          교사 모드에 들어올 때, 실시간 로그가 붙을 때, [승인] · [거부] · [세션 끝내고 손 놓기] 를 누른 뒤에
-          읽은 상태입니다. 그 밖에는 저절로 바뀌지 않습니다 — 학습자가 훈련을 마쳐도 이 줄은 그대로이니,
-          다시 읽으려면 [학습자 모드로] 갔다가 돌아옵니다. 손이 움직이지 않으면 여기부터 봅니다.
-          실물 손이 없을 때는 탭 줄의 [모의 손 화면] 으로 화면에 그린 손을 새 창에 띄웁니다.
-        </p>
         <div class="alarm" id="stationAlarm" role="alert" hidden></div>
         <ul class="station" id="station"><li>상태 확인 중…</li></ul>
         <details class="internal">
           <summary>기술 정보 — 전기팀·개발자용</summary>
           <dl class="raw" id="stationRaw"></dl>
         </details>
+        <details class="explain">
+          <summary>이 상태는 언제 읽나요</summary>
+          <p class="note">
+            교사 모드에 들어올 때, 실시간 로그가 붙을 때, [승인] · [거부] · [세션 끝내고 손 놓기] 를 누른 뒤에
+            읽은 상태입니다. 그 밖에는 저절로 바뀌지 않습니다 — 학습자가 훈련을 마쳐도 이 줄은 그대로이니,
+            다시 읽으려면 [학습자 모드로] 갔다가 돌아옵니다. 손이 움직이지 않으면 여기부터 봅니다.
+          </p>
+        </details>
+        <!-- 통합하지 않는다. 손을 보면서 화면을 조작하려면 창이 따로 있어야 한다.
+             실기가 붙으면 실물을 보므로 발표 폴백일 때만 띄운다 (PRD 6.3) -->
+        <button class="wide" type="button" id="mockhandBtn" title="실물 손이 없을 때 화면에 그린 손을 새 창으로 띄웁니다">모의 손 화면 열기 (실물이 없을 때)</button>
+        <p class="note" id="mockhandNote"></p>
         </section>
 
         <div class="card" aria-labelledby="classOpenTitle">
@@ -1628,8 +1700,12 @@
             <h2 id="rosterTitle">들어온 학생</h2>
             <span class="count" id="rosterCount">0명</span>
           </div>
-          <p class="note">들어오는 대로 아래에 학번과 이름이 붙습니다. 처음 온 학번은 “첫 참여” 로 표시하고, 이름이 같은 학생도 학번으로 따로 기록합니다.</p>
+          <p class="hint">들어오는 대로 아래에 이름이 붙습니다.</p>
           <ul class="roster" id="roster"></ul>
+          <details class="explain">
+            <summary>“첫 참여” · 같은 이름</summary>
+            <p class="note">처음 온 학번은 “첫 참여” 로 표시하고, 이름이 같은 학생도 학번으로 따로 기록합니다.</p>
+          </details>
           <p class="empty" id="rosterEmpty">아직 들어온 학생이 없습니다.</p>
           <p class="note">늦게 온 학생은 다음 문항부터 참여해요.</p>
           <div class="row">
@@ -1663,7 +1739,7 @@
         <div class="card navy" aria-labelledby="demoNowTitle">
           <h2 id="demoNowTitle">지금 로봇손이 보여주는 글자</h2>
           <p class="bigLetter" id="demoLetter">—</p>
-          <p class="note">모의 손 그림은 탭 줄의 [모의 손 화면] 새 창에서 봅니다.</p>
+          <p class="note">모의 손 그림은 1. 수업 준비의 [모의 손 화면 열기] 새 창에서 봅니다.</p>
         </div>
         <div class="card" aria-labelledby="demoScreenTitle">
           <h2 id="demoScreenTitle">학생 화면</h2>
@@ -1695,10 +1771,14 @@
         <div class="card">
           <h2>계획 만들기 · 승인</h2>
           <!-- 계획은 생성만 된다. 승인해야 세션이 만들어진다 (PRD 13.3) -->
-          <p class="note">
-            학습자와 요청을 적으면 에이전트가 이번 세션의 문항 목록을 만듭니다.
-            만들기만 하고 실행하지 않습니다 — <strong>[승인] 을 눌러야 세션이 열리고 로봇손을 잡습니다.</strong>
-          </p>
+          <p class="note">만들기만 하고 실행하지 않습니다 — <strong>[승인] 을 눌러야 로봇손이 움직입니다.</strong></p>
+          <details class="explain">
+            <summary>어떻게 만들어지나요</summary>
+            <p class="note">
+              학습자와 요청을 적으면 에이전트가 이번 세션의 문항 목록을 만듭니다.
+              만들기만 하고 실행하지 않습니다 — <strong>[승인] 을 눌러야 세션이 열리고 로봇손을 잡습니다.</strong>
+            </p>
+          </details>
           <div class="fields">
             <div>
               <label for="planLearner">학습자 이름</label>
@@ -1760,14 +1840,20 @@
             <div id="planFindings"></div>
 
             <div class="row" id="planActions">
+              <!-- 수업이 열려 있으면 [이 세트로 수업하기] 만, 없으면 1:1 [승인] 만 (renderClassControls).
+                   수업 중 1:1 승인은 서버도 거부한다 — 반 이름이 학습자로 생기지 않게 (§73) -->
               <button class="primary" id="classApproveBtn" hidden>승인 · 이 세트로 수업하기</button>
               <button class="primary" id="approveBtn">승인 — 세션 시작</button>
               <button class="danger" id="rejectBtn">거부</button>
-              <p class="note full">
-                <strong>[승인]</strong> 은 로봇손을 잡고 세션을 엽니다. 학습자가 화면 앞에 있을 때 누르세요 —
-                학습자가 곧 [시작] 을 누르지 않으면 로봇손 사용 권한(락)이 만료되어 세션이 사라집니다.
-                <strong>[거부]</strong> 는 이 계획을 버립니다. 세션은 만들어지지 않습니다.
-              </p>
+              <details class="explain full">
+                <summary>[승인] · [거부] 는 무엇을 하나요</summary>
+                <p class="note">
+                  <strong>[승인]</strong> 은 로봇손을 잡고 세션을 엽니다. 학습자가 화면 앞에 있을 때 누르세요 —
+                  학습자가 곧 [시작] 을 누르지 않으면 로봇손 사용 권한(락)이 만료되어 세션이 사라집니다.
+                  수업이 열려 있으면 [이 세트로 수업하기] 만 보입니다.
+                  <strong>[거부]</strong> 는 이 계획을 버립니다. 세션은 만들어지지 않습니다.
+                </p>
+              </details>
             </div>
 
             <!-- 승인이 막혔을 때만 나온다. 무엇을 하면 되는지가 첫 줄, 코드와 서버
@@ -1790,12 +1876,16 @@
             <span class="count" id="logCount">0건</span>
           </div>
           <!-- 시연 ⑥ 의 핵심 패널이다 (PRD 14.2, 15.2) -->
-          <p class="note">
-            Claude Desktop 과 에이전트가 스테이션의 도구를 부를 때마다 한 줄씩 쌓입니다. 최신이 위입니다.
-            <strong>차단된 호출은 거부 코드와 사유를 붙여 붉은 줄로</strong> 나옵니다.
-            이 패널은 보기만 합니다 — 여기서 실행되는 것은 없습니다.
-            건수는 교사 모드를 연 뒤 지나간 호출 수입니다.
-          </p>
+          <p class="note">최신이 위입니다. <strong>차단된 호출은 붉은 줄로</strong> 나옵니다.</p>
+          <details class="explain">
+            <summary>이 로그는 무엇인가요</summary>
+            <p class="note">
+              Claude Desktop 과 에이전트가 스테이션의 도구를 부를 때마다 한 줄씩 쌓입니다. 최신이 위입니다.
+              <strong>차단된 호출은 거부 코드와 사유를 붙여 붉은 줄로</strong> 나옵니다.
+              이 패널은 보기만 합니다 — 여기서 실행되는 것은 없습니다.
+              건수는 교사 모드를 연 뒤 지나간 호출 수입니다.
+            </p>
+          </details>
           <!-- MCP 가 무엇인지. 기본은 접혀 있다 — 교사가 매번 읽을 것이 아니다.
                도구 목록은 mcp_server/server.py 의 9개, 예시는 README 4장 (라) ② 의
                실제 실행 발췌다. 붙이는 절차는 README 4장 (다) 에만 둔다.
@@ -1870,6 +1960,8 @@ end_session(session_id=1)
 
     <!-- 4. 수업 진행 (명세서 4장 ④) — 정답 글자열은 교사 화면에만 -->
     <div class="tgrid" id="teacherLiveView" hidden>
+      <!-- 문항 진행 막대 — 1~N, 끝난 문항은 정답률, 지금 문항은 "진행 중" (시안 수업 진행) -->
+      <ol class="steps span2" id="liveSteps" aria-label="문항 진행"></ol>
       <section>
         <div class="card navy" aria-labelledby="liveItemTitle">
           <h2 id="liveItemTitle">현재 문항 <span id="liveSeq"></span></h2>
@@ -1897,17 +1989,23 @@ end_session(session_id=1)
       </section>
       <section>
         <div class="card" aria-labelledby="liveAnswersTitle">
-          <h2 id="liveAnswersTitle">실시간 응답</h2>
-          <p class="note" id="liveSummary">답이 들어올 때마다 바뀝니다.</p>
+          <div class="logHead">
+            <h2 id="liveAnswersTitle">실시간 응답</h2>
+            <span class="hint" id="liveSummary">답이 들어올 때마다 바뀝니다</span>
+          </div>
+          <div class="bigStats">
+            <div class="bigStat"><span>제출</span><b id="liveSubmitted">—</b></div>
+            <div class="bigStat"><span>이 문항 정답률</span><b id="liveAccuracy">—</b></div>
+            <div class="bigStat"><span>평균 답한 시간</span><b id="liveAvg">—</b></div>
+          </div>
+          <h3 class="sub">답 분포</h3>
           <ul class="answers" id="liveAnswers"></ul>
           <p class="empty" id="liveAnswersEmpty">아직 문항이 없습니다.</p>
           <p class="note" id="liveTracks"></p>
-        </div>
-        <div class="card" aria-labelledby="liveRosterTitle">
-          <h2 id="liveRosterTitle">학생별 제출</h2>
-          <p class="note">제출은 정오답과 별개입니다. 무응답은 따로 셉니다.</p>
-          <ul class="roster" id="liveRoster"></ul>
+          <h3 class="sub" id="liveRosterTitle">학생별 제출</h3>
+          <ul class="chips" id="liveRoster"></ul>
           <p class="empty" id="liveRosterEmpty">아직 들어온 학생이 없습니다.</p>
+          <p class="hint">제출은 정오답과 별개입니다. 무응답은 따로 셉니다.</p>
         </div>
       </section>
     </div>
@@ -1931,15 +2029,20 @@ end_session(session_id=1)
 
     <!-- 5. 결과 -->
     <div class="tsingle" id="teacherConfusionView" hidden>
+      <!-- 트랙 · 새로고침은 맨 위 (시안 결과). 판별과 단어는 따로 본다 -->
+      <div class="toolbar">
+        <button class="toggle" id="trackDiscrimination" aria-pressed="true">판별</button>
+        <button class="toggle" id="trackWord" aria-pressed="false">단어</button>
+        <button id="statsRefresh">새로고침</button>
+        <p class="scope" id="statsScope">반 전체 (모든 학습자)</p>
+      </div>
       <div class="card">
         <h2>혼동 행렬</h2>
-        <p class="note">
-          로봇손이 보여 준 글자를 학습자가 무엇으로 읽었는지 한 칸씩 센 격자입니다. 처음에는 모든 학습자의 기록을 합쳐
-          셉니다. 아래 학생별 표에서 이름을 누르면 그 학생의 기록만 셉니다.
-        </p>
+        <p class="note">로봇손이 보여 준 글자(세로)를 무엇으로 읽었는지(가로) 센 격자입니다. 아래 표에서 이름을 누르면 그 학생 것만 셉니다.</p>
         <!-- 읽는 법. 화면이 실제로 그리는 격자를 설명한다 — `/api/stats/confusion` 이
              `expected × given` 칸과 대각선을 준다 (DECISIONS §60 이 §59 의 쌍 목록 읽는 법을 대신한다) -->
-        <h3 class="sub">읽는 법</h3>
+        <details class="explain">
+        <summary>읽는 법</summary>
         <ul class="terms">
           <li><strong>세로</strong>(왼쪽 글자)가 로봇손이 보여 준 글자, <strong>가로</strong>(위 글자)가 학습자가
             고른 답입니다. 칸의 숫자는 그렇게 읽은 횟수입니다</li>
@@ -1960,13 +2063,8 @@ end_session(session_id=1)
           <strong>판별과 단어는 따로 봅니다.</strong> 단어는 철자를 알면 짐작으로 맞힐 수 있어서,
           합치면 손을 읽는 능력이 흐려집니다.
         </p>
-        <div class="row">
-          <button class="toggle" id="trackDiscrimination" aria-pressed="true">판별</button>
-          <button class="toggle" id="trackWord" aria-pressed="false">단어</button>
-          <button id="statsRefresh">새로고침</button>
-          <p class="note full">[판별] · [단어] 로 볼 트랙을 고릅니다. 격자는 저절로 바뀌지 않습니다 — 훈련이 끝난 뒤에는 [새로고침] 을 누릅니다.</p>
-        </div>
-        <p class="scope" id="statsScope">반 전체 (모든 학습자)</p>
+        <p class="note">[판별] · [단어] 로 볼 트랙을 고릅니다. 격자는 저절로 바뀌지 않습니다 — 훈련이 끝난 뒤에는 [새로고침] 을 누릅니다.</p>
+        </details>
         <div id="statsView"></div>
         <div class="error" id="statsError"></div>
       </div>
@@ -1974,13 +2072,27 @@ end_session(session_id=1)
            /api/learners, /api/learners/{이름}/stats · /progress, 혼동 행렬의 learner_id -->
       <div class="card" id="studentsCard">
         <h2>학생별 강점 · 약점</h2>
-        <p class="note">
-          판별과 단어는 따로 셉니다. 순서 오류 · 평균 응답 · 강점 · 약점 쌍은 위에서 고른 트랙 기준입니다.
-          평균 응답은 손이 멈춘 때부터 답을 낸 때까지(서버 시각)입니다. 강점은 최근 문항에서 두 번 이상 보고
-          한 번도 다른 글자와 헷갈리지 않은 글자입니다. 이름을 누르면 위 혼동 행렬이 그 학생 것으로 바뀝니다.
-        </p>
+        <details class="explain">
+          <summary>표 읽는 법</summary>
+          <p class="note">
+            판별과 단어는 따로 셉니다. 순서 오류 · 평균 응답 · 강점 · 약점 쌍은 위에서 고른 트랙 기준입니다.
+            평균 응답은 손이 멈춘 때부터 답을 낸 때까지(서버 시각)입니다. 강점은 최근 문항에서 두 번 이상 보고
+            한 번도 다른 글자와 헷갈리지 않은 글자입니다. 이름을 누르면 위 혼동 행렬이 그 학생 것으로 바뀝니다.
+          </p>
+        </details>
         <div id="studentsView"></div>
         <div class="error" id="studentsError"></div>
+      </div>
+      <!-- 다음 수업 준비 — 위 혼동 행렬과 같은 응답(`/api/stats/confusion`)에서 화면이 센다. 새 호출 없음 -->
+      <div class="card" id="nextPrep">
+        <h2>다음 수업 준비</h2>
+        <p class="hint" id="nextPrepScope"></p>
+        <ol class="rank" id="nextPrepPairs"></ol>
+        <p class="empty" id="nextPrepEmpty">아직 틀린 쌍이 없습니다.</p>
+        <div class="row">
+          <!-- 자리만. 다음 세트 요청 문장을 자동으로 쓰는 기능은 아직 없다 -->
+          <button id="nextPrepDraft" type="button" disabled>다음 세트 요청 문장 만들기 (준비 중)</button>
+        </div>
       </div>
       <div class="card" id="studentDetail" hidden>
         <h2 id="detailTitle"></h2>
@@ -3258,16 +3370,24 @@ function openLogSocket() {
 // 있다 — "해당 없음" 과 "불일치" 를 한 분기로 읽지 않기 위한 것이다 (DECISIONS §48.3).
 // 교사가 읽을 문장이다. 원래 값(`not_applicable` 등)은 아래 접힌 상세에 그대로 나온다 (§59).
 const HASH_LABEL = {
-  ok: "펌웨어 설정 일치",
-  mismatch: "펌웨어 설정 불일치",
-  not_applicable: "펌웨어 대조 없음 — 모의 장치에는 펌웨어가 없습니다",
-  unknown: "펌웨어 확인 전 — 로봇손 연결을 아직 확인하지 못했습니다",
+  ok: "일치",
+  mismatch: "불일치",
+  not_applicable: "대조 없음 — 모의 장치에는 펌웨어가 없습니다",
+  unknown: "확인 전 — 로봇손 연결을 아직 확인하지 못했습니다",
 };
 
 const MODE_LABEL = {
-  serial: "연결: 실제 로봇손",
-  mock: "연결: 모의 장치 (하드웨어 없음)",
+  serial: "실제 로봇손",
+  mock: "모의 장치 (하드웨어 없음)",
 };
+
+/** 로봇손 상태 한 행 — 이름(왼쪽) · 값(오른쪽). `tone` 은 ok(초록) · bad(빨강) · 없음. */
+function stationRow(list, name, value, tone) {
+  const item = add(list, "li", tone || null);
+  add(item, "span", "name", name);
+  add(item, "b", null, value);
+  return item;
+}
 
 // 교사가 행동할 수 있는 문장. 불일치일 때만 크게 띄운다 (§59).
 const HASH_MISMATCH_TEXT =
@@ -3299,15 +3419,15 @@ async function loadStation() {
   const serial = status.mode === "serial";
   const state = status.calibration_hash_state;
   clear(node);
-  add(node, "li", serial ? "serial" : null, MODE_LABEL[status.mode] || `연결: ${status.mode}`);
-  // 불일치·미확인만 붉게. 나머지는 사실 보고이므로 시선을 끌지 않는다.
-  add(node, "li", status.calibration_hash_ok === false || state === "unknown" ? "bad" : null,
-      HASH_LABEL[state] || state);
+  stationRow(node, "연결", MODE_LABEL[status.mode] || status.mode, serial ? "ok" : null);
+  // 불일치·미확인만 붉게. 일치는 초록, 대조 없음(모의)은 사실 보고라 시선을 끌지 않는다.
+  stationRow(node, "펌웨어 설정", HASH_LABEL[state] || state,
+      status.calibration_hash_ok === false || state === "unknown" ? "bad" : state === "ok" ? "ok" : null);
   // 락을 누가 쥐었는가. 학습자 모드가 "다른 사람이 쓰고 있다" 로 막힐 때
   // 먼저 볼 줄이다.
-  add(node, "li", null,
+  stationRow(node, "사용 중 세션",
       status.lock_holder === null || status.lock_holder === undefined
-        ? "지금 로봇손을 쓰는 사람 없음" : `세션 ${status.lock_holder} 이 로봇손을 쓰는 중`);
+        ? "없음 — 지금 로봇손을 쓰는 사람 없음" : `세션 ${status.lock_holder} 이 로봇손을 쓰는 중`);
 
   // 불일치 — 교사가 할 일을 크게. `calibration_hash_ok === false` 만 본다
   // (`null` 은 "해당 없음" 이지 불일치가 아니다, §48.3).
@@ -3436,6 +3556,7 @@ async function loadStats() {
     if (ticket !== teacher.statsLoad) return;
     clear(view);
     el("statsError").textContent = error.message;
+    renderNextPrep(null, TRACK_LABEL[teacher.track]);  // 이전 트랙 · 학생의 순위를 남기지 않는다
     return;
   }
 
@@ -3448,10 +3569,38 @@ async function loadStats() {
     // 구분하지 못한다.
     add(view, "p", "empty", `${label} 트랙에 아직 기록이 없습니다.`);
     renderSkipped(view, payload.skipped);
+    renderNextPrep(payload, label);
     return;
   }
   renderMatrix(view, payload, label);
   renderSkipped(view, payload.skipped);
+  renderNextPrep(payload, label);
+}
+
+// 다음 수업 준비에 올릴 약점 쌍 수
+const NEXT_PREP_TOP = 5;
+
+/**
+ * 다음 수업 준비 — 반(또는 고른 학생)의 약점 쌍 순위. 위 격자와 **같은 응답**에서 센다: 대각선 밖 칸을
+ * 방향 없는 쌍으로 묶어(V→W + W→V) 많은 순. 새 API 호출은 없다.
+ */
+function renderNextPrep(payload, label) {
+  const list = el("nextPrepPairs");
+  clear(list);
+  const pairs = new Map();
+  for (const cell of (payload && payload.cells) || []) {
+    if (cell.expected === cell.given || !cell.count) continue;
+    const pair = [cell.expected, cell.given].sort().join(" ↔ ");
+    pairs.set(pair, (pairs.get(pair) || 0) + cell.count);
+  }
+  const ranked = Array.from(pairs.entries()).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, NEXT_PREP_TOP);
+  for (const [pair, count] of ranked) {
+    const item = add(list, "li");
+    add(item, "b", null, pair);
+    add(item, "span", null, `${count}번 헷갈림`);
+  }
+  el("nextPrepEmpty").hidden = ranked.length > 0;
+  el("nextPrepScope").textContent = `${teacher.learner ? `${teacher.learner.name} 의 기록` : "반 전체"} · ${label} 트랙 · 많이 헷갈린 쌍 순`;
 }
 
 /**
@@ -3872,12 +4021,14 @@ function renderVerdict(plan) {
  * 하면 되는가" 한 줄이다 — 코드를 문구로 **바꾸지** 않고 덧붙인다. 학습자
  * 화면(학습자 모드)과 다른 점이다. 교사는 코드를 그대로 옮겨 적어야 한다.
  *
- * 승인 경로가 실제로 내는 것만 적는다. `approve` 는 계획 상태(`PlanStore`)와
+ * 승인 경로가 실제로 내는 것만 적는다. `approve` 는 열린 수업(§73), 계획 상태(`PlanStore`),
  * 락 획득(`SessionController.start`)에서만 실패한다 — 이 시점에는 손을
  * 건드리지 않으므로 디바이스 오류는 오지 않는다. 여기 없는 코드는 줄이
  * 나오지 않는다. 문구가 없다고 오류를 삼키지는 않는다 — 원문은 위에 남는다.
  */
 const PLAN_HINT = {
+  CLASS_ALREADY_OPEN:
+    "수업이 열려 있어 1:1 세션을 시작하지 않았습니다. [승인 · 이 세트로 수업하기] 를 쓰세요.",
   LOCK_UNAVAILABLE:
     "다른 세션이 로봇손을 쥐고 있습니다. 그 세션이 이미 끝났다면 " +
     "아래에서 손을 놓고 다시 승인하세요.",
@@ -4389,8 +4540,10 @@ function renderRoster(students) {
   const list = el("roster");
   clear(list);
   for (const student of students) {
-    const item = add(list, "li", "", `${student.student_no} ${student.name}`);
-    if (student.first_time) add(item, "span", "count", " 첫 참여");
+    const item = add(list, "li");
+    add(item, "small", null, student.student_no);
+    add(item, "b", null, student.name);
+    if (student.first_time) add(item, "span", "tag", "첫 참여");
   }
   el("rosterCount").textContent = `${students.length}명`;
   el("rosterEmpty").hidden = students.length > 0;
@@ -4408,8 +4561,11 @@ function renderClassControls() {
     : busy ? "문항이 진행 중일 때는 시범을 할 수 없습니다." : "누르면 손이 움직이고 학생 화면에도 뜹니다.";
   // 문제 세트에서 이 세트로 수업하기 — 수업이 열렸고 아직 시작 전일 때만
   const canStart = open && live && live.phase === "lobby" && teacher.plan && teacher.plan.status === "pending";
-  el("classApproveBtn").hidden = !(open && live && live.phase === "lobby");
+  // 수업이 열려 있으면 [이 세트로 수업하기] 만, 없으면 1:1 [승인] 만 — 수업 중 1:1 승인은 반 이름을
+  // 학습자로 만들 수 있었다 (§73, 서버도 거부한다).
+  el("classApproveBtn").hidden = !open;
   el("classApproveBtn").disabled = !canStart;
+  el("approveBtn").hidden = open;
 }
 
 async function demoLetter(letter) {
@@ -4451,6 +4607,28 @@ async function classAction(name, body) {
   refreshClass();
 }
 
+// 문항 진행 막대에서 이보다 낮은 정답률 칸은 분홍으로 — 다시 볼 문항이라는 표시. 표시 문턱이다.
+const LOW_ITEM_ACCURACY = 0.6;
+
+/** 문항 진행 막대 — 1~N. 끝난 문항은 정답률(재생했으면 "· 재생"), 지금 문항은 "진행 중", 남은 문항은 "대기". */
+function renderSteps(live) {
+  const list = el("liveSteps");
+  clear(list);
+  const items = (live && live.items) || [];
+  list.hidden = items.length === 0;
+  for (const step of items) {
+    const current = step.seq === live.seq && live.phase !== "finished";
+    const done = typeof step.accuracy === "number";
+    const classes = [current ? "now" : "", !current && done && step.accuracy < LOW_ITEM_ACCURACY ? "low" : ""];
+    const item = add(list, "li", classes.filter(Boolean).join(" "));
+    add(item, "b", null, step.track === "word" ? `${step.seq} 단어` : String(step.seq));
+    const note = current ? "진행 중"
+      : done ? `${Math.round(step.accuracy * 100)}%${step.replayed ? " · 재생" : ""}` : step.seq < live.seq ? "—" : "대기";
+    add(item, "span", null, note);
+    if (current) item.setAttribute("aria-current", "step");
+  }
+}
+
 function renderLive(live) {
   const has = Boolean(live && live.item);
   el("liveSeq").textContent = live && live.total ? `${live.seq} / ${live.total}` : "";
@@ -4473,19 +4651,29 @@ function renderLive(live) {
   el("liveStop").disabled = !open || !["moving", "answering", "ready"].includes(phase);
   el("liveNext").disabled = !open || !["reveal", "ready", "paused", "answering"].includes(phase);
 
+  renderSteps(live);
+
+  // 답 분포 — 막대 길이는 제출한 학생 중 비율. 정답 줄은 파랑, 나머지는 분홍.
   const answers = el("liveAnswers");
   clear(answers);
-  for (const row of (live && live.distribution) || []) {
-    const item = add(answers, "li", has && row.answer === live.item.letters ? "right" : "");
-    add(item, "span", "", row.answer);
-    add(item, "span", "", `${row.count}명`);
+  const distribution = (live && live.distribution) || [];
+  const submitted = distribution.reduce((sum, row) => sum + row.count, 0);
+  let right = 0;
+  for (const row of distribution) {
+    const correct = has && row.answer === live.item.letters;
+    if (correct) right += row.count;
+    const item = add(answers, "li", correct ? "right" : "");
+    add(item, "b", null, row.answer);
+    const bar = add(item, "span", "bar");
+    add(bar, "i").style.width = `${submitted ? Math.round((row.count / submitted) * 100) : 0}%`;
+    add(item, "span", "n", correct ? `${row.count}명 정답` : `${row.count}명`);
   }
-  el("liveAnswersEmpty").hidden = Boolean(live && live.distribution && live.distribution.length);
-  el("liveSummary").textContent = live && live.total
-    ? `제출 ${live.submitted} / ${live.eligible}명` +
-      (typeof live.avg_seconds === "number" ? ` · 평균 ${live.avg_seconds.toFixed(1)}초` : "") +
-      (live.result && live.result.accuracy !== null ? ` · 정답률 ${Math.round(live.result.accuracy * 100)}%` : "")
-    : "답이 들어올 때마다 바뀝니다.";
+  el("liveAnswersEmpty").hidden = distribution.length > 0;
+  const accuracy = live && live.result && typeof live.result.accuracy === "number"
+    ? live.result.accuracy : submitted ? right / submitted : null;
+  el("liveSubmitted").textContent = live && live.total ? `${live.submitted} / ${live.eligible}` : "—";
+  el("liveAccuracy").textContent = accuracy === null ? "—" : `${Math.round(accuracy * 100)}%`;
+  el("liveAvg").textContent = live && typeof live.avg_seconds === "number" ? `${live.avg_seconds.toFixed(1)}초` : "—";
   const tracks = live ? live.accuracy_by_track || {} : {};
   const pct = (v) => (v === null || v === undefined ? "—" : `${Math.round(v * 100)}%`);
   el("liveTracks").textContent = live && live.total
@@ -4496,8 +4684,10 @@ function renderLive(live) {
   clear(roster);
   const students = (live && live.students) || [];
   for (const student of students) {
-    const mark = !student.eligible ? "다음 문항부터" : student.submitted ? "제출" : "기다림";
-    const item = add(roster, "li", student.submitted ? "" : "waiting", `${student.student_no} ${student.name} · ${mark}`);
+    const mark = !student.eligible ? "다음 문항부터" : student.submitted ? "제출" : "…";
+    const item = add(roster, "li", student.submitted ? "done" : "waiting",
+      `${student.name} · ${mark}`);
+    item.title = student.student_no;
     if (student.no_answers) add(item, "span", "count", ` 무응답 ${student.no_answers}`);
   }
   el("liveRosterEmpty").hidden = students.length > 0;

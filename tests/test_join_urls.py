@@ -166,3 +166,31 @@ def test_every_listed_join_address_passes_the_host_check(teacher, monkeypatch):
     for host in hosts:
         response = teacher.get("/api/auth/whoami", headers={"Host": f"{host}:8000"})
         assert response.status_code == 200, (host, response.text)
+
+
+# --------------------------------------------------------------------------- #
+# 첫 화면 아래 접속 주소 — 교사 PC 에서는 학생 주소(첫 주소)를 적는다 (후속 P2-7)
+# --------------------------------------------------------------------------- #
+
+def test_whoami_gives_the_teacher_pc_the_first_join_address(adapters, teacher):
+    me = teacher.get("/api/auth/whoami").json()
+    assert me["teacher_pc"] is True
+    assert re.match(r"^http://([^/:]+)", me["join_url"]).group(1) == DEFAULT_ROUTE
+
+
+def test_whoami_gives_a_student_device_no_join_address(adapters, config, clock):
+    station = build_station(
+        config_path=REAL_POSES, words_path=REAL_WORDS, database=Database.in_memory(),
+        device=MockDevice(config, sleep=clock.sleep), clock=clock, background=lambda work: work(),
+    )
+    with TestClient(create_app(station), client=("192.168.0.23", 51000)) as student:
+        me = student.get("/api/auth/whoami").json()
+    assert "join_url" not in me
+
+
+def test_the_home_page_shows_the_join_address_instead_of_loopback():
+    home = (REPO_ROOT / "web" / "index.html").read_text(encoding="utf-8")
+    assert 'if (me.join_url) el("address").textContent' in home
+    # 교사 칩은 노랑 (시안)
+    assert 'class="pill teacherPill"' in home
+    assert ".pill.teacherPill { background: var(--yellow)" in home

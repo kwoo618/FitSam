@@ -1264,6 +1264,14 @@ def approve_plan(request: Request, plan_id: int) -> Dict[str, Any]:
     """
     station = _station(request)
     stored = station.plans.pending(plan_id)
+    # 수업 중에는 1:1 승인을 받지 않는다 — 수업이 로봇손을 쥐고 있어 어차피 `LOCK_UNAVAILABLE` 로
+    # 거부되는데, 세션 행은 락보다 먼저 생기므로(§49) 그 사이에 계획의 "학습자 이름"(대개 반 이름)이
+    # 학습자로 남는다. 락을 묻기 전에 막는다 (DECISIONS §73). 수업에는 [이 세트로 수업하기] 를 쓴다.
+    if station.open_class() is not None:
+        raise ClassAlreadyOpenError(
+            f"plan {plan_id} cannot start a 1:1 session while a class is open; "
+            f"start the class with this plan instead"
+        )
     if not stored.plan.items:
         raise PlanStateError(
             f"plan {plan_id} has no item left after validation; "
@@ -1387,11 +1395,17 @@ WEAK_TOP = 2
 def whoami(request: Request) -> Dict[str, Any]:
     """첫 화면이 교사 카드를 열지 정한다. 학생 기기에서는 교사 카드가 비활성이다 (명세서 2장)."""
     auth = _station(request).auth
-    return {
+    payload: Dict[str, Any] = {
         "teacher_pc": auth.is_teacher_pc(request),
         "teacher": auth.is_teacher(request),
         "password_required": auth.password_required,
     }
+    # 교사 PC 의 첫 화면 아래에 학생 접속 주소를 적는다 — 교사 PC 에서는 주소창이 127.0.0.1 이라
+    # 그대로 적으면 학생이 쓸 수 없다. 학생 기기에는 싣지 않는다(자기 주소창에 이미 있다).
+    if payload["teacher_pc"]:
+        urls = _join_urls(request)
+        payload["join_url"] = urls[0] if urls else None
+    return payload
 
 
 @router.post("/auth/teacher")

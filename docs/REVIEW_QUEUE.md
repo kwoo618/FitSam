@@ -1,5 +1,15 @@
 # 검토 목록 (사용자가 마지막에 한 번에 본다)
 
+> **[후속 P2] 교사 화면 시안 배치 — 기존 테스트 두 곳의 검사 대상을 옮겼다 (지우지 않음).** DECISIONS §73.
+> - `tests/test_page.py` `test_teacher_spacing_uses_the_seven_steps`: 교사 카드 "6px 아래 테두리가 있다" → "1px 테두리, 아래 테두리 없음".
+>   그림자 · 그라데이션 금지와 여백 일곱 단계 검사는 그대로. 학습자 카드의 6px 검사(`test_the_learner_design_uses_edges_not_shadows`)도 그대로.
+> - `tests/test_routes.py` `test_teacher_mode_opens_mockhand_in_its_own_window`: 버튼 위치 "탭 줄 교사 묶음 안" → "① 로봇손 상태 카드 안"
+>   (탭 줄에 없음도 검사). 학습자 마크업에 없다는 검사는 그대로.
+> - 서버 한 곳: 수업이 열려 있으면 1:1 승인(`POST /api/agent/plans/{id}/approve`)을 409 `CLASS_ALREADY_OPEN` 으로 거부 — 예전에는 거부되면서
+>   반 이름이 학습자로 남았다. **남은 것:** 다른 1:1 세션이 로봇손을 쥔 상태의 승인 거부도 학습자 행을 남긴다(`session.py` 순서, 이번 범위 밖).
+> - 시안과 다르게 둔 것: ④ 둘째 숫자 이름은 "이 문항 정답률"(시안 "지금까지 정답률" — 값이 지금 문항 것이라), 버튼 · 입력 칸의 아래 테두리는 유지,
+>   왼쪽 수업 조작 카드는 기존 버튼 배치 그대로, 다음 세트 문장 자동 작성은 비활성 자리만.
+
 > **[단계 1] Q4 짝 힌트 — `test_page.py` 규칙은 그대로, 학생 앱은 `tests/test_join_page.py` 로 검사.** DECISIONS §65.
 > - `tests/test_page.py` 의 규칙은 **바꾸지 않았다**. "혼동" 금지 검사(`test_the_confusion_matrix_is_reached_only_from_teacher_mode`)는
 >   전후가 같고, `station.html`(CURI 학습자 화면)에는 지금도 짝 힌트가 없다. 이 파일의 기존 검사 중 바뀐 것은 Q4 와 무관한

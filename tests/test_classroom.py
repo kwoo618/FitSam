@@ -469,6 +469,30 @@ def test_a_student_socket_gets_only_the_student_channel(station, app, teacher):
                 event = ws.receive_json()
 
 
+def test_a_one_to_one_approve_is_refused_while_a_class_is_open(station, teacher):
+    """수업 중 1:1 [승인] 은 락을 묻기 전에 거부한다 — 계획의 학습자 이름(반 이름)이 학습자로
+    생기지 않는다 (DECISIONS §73). 예전에는 409 LOCK_UNAVAILABLE 이면서 "수어 기초 반" 이 남았다."""
+    _class_id, plan_id = _open_and_plan(teacher)
+    response = teacher.post(f"/api/agent/plans/{plan_id}/approve", json={})
+    assert response.status_code == 409 and response.json()["code"] == "CLASS_ALREADY_OPEN"
+    names = [row["name"] for row in teacher.get("/api/learners").json()["learners"]]
+    assert "수어 기초 반" not in names
+    with station.database.session() as db:
+        assert db.query(Learner).filter_by(name="수어 기초 반").count() == 0
+    # 계획은 그대로 남아 수업에 쓸 수 있다
+    started = teacher.post(f"/api/class/{_class_id}/start", json={"plan_id": plan_id})
+    assert started.status_code == 200, started.text
+
+
+def test_the_page_shows_only_the_class_approve_while_a_class_is_open():
+    """화면도 같은 규칙 — 수업이 열려 있으면 [이 세트로 수업하기] 만, 없으면 1:1 [승인] 만 (§73)."""
+    page = (REAL_POSES.parent.parent / "web" / "station.html").read_text(encoding="utf-8")
+    controls = page[page.index("function renderClassControls()"):]
+    controls = controls[:controls.index("\n}\n")]
+    assert 'el("classApproveBtn").hidden = !open;' in controls
+    assert 'el("approveBtn").hidden = open;' in controls
+
+
 def test_starting_without_a_plan_is_a_structured_failure(teacher):
     class_id, _plan = _open_and_plan(teacher)
     response = teacher.post(f"/api/class/{class_id}/start", json={})

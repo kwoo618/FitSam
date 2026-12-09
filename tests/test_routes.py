@@ -952,9 +952,13 @@ def test_learner_mode_does_not_link_to_mockhand(client):
 
 def test_teacher_mode_opens_mockhand_in_its_own_window(client):
     """통합하지 않고 새 창으로 띄운다. 손을 보면서 화면을 조작하려면 창이
-    따로 있어야 한다. 교사 묶음 안에만 있다."""
+    따로 있어야 한다. 교사 쪽에만 있다 — 핏샘 v2 에서는 ① 로봇손 상태 카드 안이다 (DECISIONS §73)."""
     body = client.get("/station.html").text
-    assert 'id="mockhandBtn"' in _teacher_nav(body)
+    teacher = body[body.index('<div id="teacherMode" hidden>'):body.index("<script>")]
+    station_card = teacher[teacher.index('aria-labelledby="stationTitle"'):]
+    station_card = station_card[:station_card.index("</section>")]
+    assert 'id="mockhandBtn"' in station_card
+    assert 'id="mockhandBtn"' not in _teacher_nav(body)
     assert "window.open(" in body
     assert '"/mockhand.html", "mockhand"' in body
 

@@ -101,6 +101,7 @@
   }
   .go.learner { background: var(--band); color: #fff; }
   .go.teacher { background: var(--yellow); color: var(--navy); }
+  .pill.teacherPill { background: var(--yellow); color: var(--navy); }
   .go:disabled { opacity: 0.45; cursor: default; }
   .go:focus-visible { outline: 3px solid var(--navy); outline-offset: 2px; }
   .card .why { font-size: 12px; }
@@ -138,7 +139,7 @@
 
     <!-- 교사 -->
     <section class="card" aria-labelledby="teacherTitle">
-      <div><span class="pill">교사</span></div>
+      <div><span class="pill teacherPill">교사</span></div>
       <h2 id="teacherTitle">수업 운영하기</h2>
       <p>문제 세트를 만들고, 로봇손을 움직이고, 학생별 결과를 봅니다. 로봇손은 교사 화면에서만 움직일 수 있어요.</p>
       <div class="fields">
@@ -192,6 +193,8 @@ async function whoami() {
     const response = await fetch("/api/auth/whoami");
     const me = await response.json();
     el("opsLink").hidden = !me.teacher;
+    // 교사 PC 에서는 주소창이 127.0.0.1 이다 — 학생이 쓸 주소(수업 준비의 첫 주소)를 적는다.
+    if (me.join_url) el("address").textContent = me.join_url.replace(/^http:\/\//, "");
     if (!me.teacher_pc) {
       el("teacherPassword").disabled = true;
       el("teacherBtn").disabled = true;
