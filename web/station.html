@@ -1610,6 +1610,8 @@
             <div>
               <p class="note">학생 접속 주소</p>
               <p class="address" id="joinAddress"></p>
+              <div id="joinPick" role="radiogroup" aria-label="학생 접속 주소 고르기" hidden></div>
+              <p class="hint" id="joinPickHint" hidden>이 PC 에 주소가 여럿입니다. 학생 기기와 같은 와이파이의 주소를 고르세요. QR 도 따라 바뀝니다.</p>
               <p class="hint">이 화면을 TV에 띄워 두면 학생이 QR이나 주소로 들어옵니다. 찍으면 바로 이름 입력 화면이 열려요.</p>
             </div>
           </div>
@@ -4224,7 +4226,7 @@ async function renderDemoKeys() {
 // 장치 상태를 다시 읽는 것이 아니다 — 락을 붙잡는 것이다.
 const CLASS_HEARTBEAT_MS = 10000;
 
-const room = { id: null, live: null, socket: null, beat: null, joinUrl: "" };
+const room = { id: null, live: null, socket: null, beat: null, joinUrl: "", pickedUrl: "" };
 
 const PHASE_TEXT = {
   lobby: "대기 중 — 문제 세트를 고르면 시작합니다",
@@ -4325,15 +4327,41 @@ function renderClass() {
   el("classEndBtn").hidden = !open;
   el("className").disabled = open;
   const urls = open && live ? live.join_urls || [] : [];
-  renderQr(urls[0] || "");
-  // 이 PC 에 주소가 여럿이면(가상 어댑터 등) 모두 적는다. QR 은 첫 주소다.
-  if (urls.length > 1) {
-    el("joinAddress").textContent = urls.map((u) => u.replace(/^http:\/\//, "")).join("  ·  ");
-  }
+  // 서버가 준 순서가 기본 선택이다(FITSAM_JOIN_HOST → 기본 경로 어댑터 → 나머지). 교사가 고른
+  // 주소가 목록에 남아 있으면 그것을 따른다. QR 은 고른 주소다.
+  const chosen = urls.includes(room.pickedUrl) ? room.pickedUrl : urls[0] || "";
+  renderJoinPick(urls, chosen);
+  renderQr(chosen);
   renderRoster(open && live ? live.students : []);
   el("classStartBtn").disabled = !(open && live && live.phase === "lobby");
   renderClassControls();
   renderLive(live);
+}
+
+function renderJoinPick(urls, chosen) {
+  const box = el("joinPick");
+  const many = urls.length > 1;
+  box.hidden = !many;
+  el("joinPickHint").hidden = !many;
+  const shown = Array.from(box.querySelectorAll("input")).map((input) => input.value);
+  if (shown.join("\n") !== urls.join("\n")) {
+    clear(box);
+    if (many) {
+      for (const url of urls) {
+        const label = add(box, "label", "choice");
+        const input = add(label, "input");
+        input.type = "radio";
+        input.name = "joinPick";
+        input.value = url;
+        input.addEventListener("change", () => {
+          room.pickedUrl = url;
+          renderClass();
+        });
+        label.append(" " + url.replace(/^http:\/\//, ""));
+      }
+    }
+  }
+  for (const input of box.querySelectorAll("input")) input.checked = input.value === chosen;
 }
 
 function renderQr(url) {

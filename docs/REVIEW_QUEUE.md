@@ -102,7 +102,8 @@ Claude Code가 작업 중 내린 선택, 보류한 일, 실기에서만 확인�
 | 2 | [승인 · 이 세트로 수업하기] 누름이 곧 승인 (계획이 approved 로, 교사 세션에 묶임) | HITL — 사람이 누르기 전에는 손이 움직이지 않음 | 승인과 시작을 두 번 누르기 | `web/station.html` `startClassWithPlan` |
 | 2 | QR 은 직접 만든 부호기 `web/vendor/qrcode.js` (바이트 · M · 버전 1–10), 표준 예시 값으로 테스트 | 내려받기는 승인 대상이고 교실은 오프라인일 수 있음 | 검증된 라이브러리 반입(승인 후) | `web/vendor/qrcode.js` |
 | 2 | `test_the_page_has_no_build_step_and_no_cdn` 을 "`vendor/qrcode.js` 하나만 허용" 으로 좁힘 | 사용자 지시(QR 은 web/vendor/ 에) 와 "단일 파일" 테스트가 부딪힘. CDN · 프레임워크 금지는 그대로 | QR 코드를 station.html 안에 넣기 | `tests/test_routes.py` |
-| 2 | 교사 PC 주소가 여럿이면(가상 어댑터) 모두 적고 QR 은 첫 주소 | 이 PC 에도 3개가 잡혔다 | 주소 고르기 칸 | `web/station.html` `renderClass`, `server/routes/api.py` `_join_urls` |
+| 2 | (해결, 후속 E — §69) 교사 PC 주소가 여럿이면 순서는 `FITSAM_JOIN_HOST` → 기본 경로 어댑터 → 나머지(OS 순서), ① 에서 교사가 라디오로 고르고 QR 이 따른다. 글자 순 정렬 없음 | 이 PC 에 3개(192.168.1.8 + 가상 어댑터 2)가 잡혔고, 글자 순이면 가상 어댑터가 첫째가 될 수 있었다 | 서버가 한 주소만 주기 | `web/station.html` `renderClass` · `renderJoinPick`, `server/routes/api.py` `_join_urls`, `server/auth.py` `default_route_address` · `join_host` |
+| 2 | (후속 E) `scripts/run_class.ps1` 이 찍는 주소는 `Get-NetIPAddress` 순서이고 `FITSAM_JOIN_HOST` 를 모른다 — ① 화면 순서와 다를 수 있다 | 스크립트는 안내용, 기준은 ① 화면 | 스크립트도 같은 순서로 | `scripts/run_class.ps1` |
 | 2 | (해결, 후속 C) 학생 화면 "평균 답한 시간" · "읽는 속도" 는 "—" | 학생별 응답 시간 요약 API 가 아직 없다 | 응답 시간 계산 추가 | `web/join.html` `renderDone` · `renderMe` |
 | 2 | 첫 화면에서 학번 · 이름을 넣고 [참여하기] → `/join?go=1` 이 열린 수업에 바로 참여 | 두 번 누르지 않게 | join 화면에서 다시 누르기 | `web/index.html`, `web/join.html` `findClass` |
 
@@ -143,6 +144,9 @@ Claude Code가 작업 중 내린 선택, 보류한 일, 실기에서만 확인�
 - [ ] 비상 정지 → 즉시 안전 자세
 - [ ] 글자 시범 11자 각각 실물 확인 (특히 E 약지 경유, DECISIONS §55)
 - [ ] 학교 와이파이 / 휴대용 공유기에서 QR 접속
+- [ ] 학교 와이파이에서 ① 의 첫 주소(기본 경로 어댑터)가 학생 기기와 같은 망인지. 공유기 없이 교사 PC 핫스팟으로 열면 기본 경로가 없거나 다른 어댑터일 수 있다 — 그때는 ① 에서 고르거나 `FITSAM_JOIN_HOST` (후속 E, §69)
+- [ ] ① 에서 라디오를 바꾸면 QR · 주소 글자가 함께 바뀌고, 2초 갱신 뒤에도 고른 주소가 남는지 (JS 동작은 문자열 검사만 했다). VPN 이 켜져 있으면 기본 경로가 VPN 어댑터라 첫 주소가 틀릴 수 있다
+- [ ] `FITSAM_JOIN_HOST=<이름>.local` 로 띄우고 학생 휴대폰이 그 이름으로 들어오는지(mDNS, 403 없음)
 - [ ] 교사 PC에서 LAN 주소(192.168.x.x:8000)로 열었을 때 교사 로그인이 막히는지 — localhost 로 열라는 안내가 필요한지 판단 (Q8)
 - [ ] 학생 기기에서 첫 화면(/)의 교사 카드가 비활성·안내 문구만 보이는지 (Q8)
 

@@ -40,17 +40,25 @@ __all__ = [
     "COOKIE_NAME",
     "FOREIGN_HOST",
     "FOREIGN_ORIGIN",
+    "JOIN_HOST_ENV",
     "LOOPBACK_HOSTS",
     "PASSWORD_ENV",
     "SERVER_NAMES",
     "TeacherAuth",
     "TeacherPasswordError",
     "TeacherPcOnlyError",
+    "default_route_address",
     "is_student_route",
     "is_student_socket",
+    "join_host",
 ]
 
 PASSWORD_ENV = "FITSAM_TEACHER_PASSWORD"
+# 학생 접속 주소로 맨 앞에 내놓을 이 PC 의 주소(또는 이름). 어댑터가 여럿인 PC 에서 교사가 고정한다.
+JOIN_HOST_ENV = "FITSAM_JOIN_HOST"
+_HOST_NAME = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$")
+# 기본 경로를 묻는 데만 쓰는 주소(TEST-NET-1, RFC 5737). UDP connect 는 패킷을 보내지 않는다.
+_ROUTE_PROBE = ("192.0.2.1", 9)
 COOKIE_NAME = "fitsam_teacher"
 # 교사 PC 자신. uvicorn 이 넘겨주는 클라이언트 주소다.
 TEACHER_PC_HOSTS: FrozenSet[str] = frozenset({"127.0.0.1", "::1"})
@@ -76,7 +84,40 @@ def lan_addresses() -> FrozenSet[str]:
                 found.add(address)
     except OSError:
         pass
+    # 학생 접속 주소의 첫째(QR)는 기본 경로 어댑터 주소다 (§69). `getaddrinfo` 에 없더라도 받는다.
+    route = default_route_address()
+    if route:
+        found.add(route)
     return frozenset(found)
+
+
+def default_route_address() -> Optional[str]:
+    """기본 경로가 나가는 어댑터의 IPv4 주소. 가상 어댑터보다 이쪽이 학생 기기와 같은 망일 가능성이 크다.
+
+    UDP 소켓을 connect 하고 getsockname 만 읽는다 — 패킷은 나가지 않는다. 기본 경로가 없으면
+    (공유기 없는 교실 등) None 이고, 부르는 쪽은 예전 방식(어댑터 목록)으로 간다.
+    """
+    probe = None
+    try:
+        probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        probe.connect(_ROUTE_PROBE)
+        address = str(probe.getsockname()[0])
+    except OSError:
+        return None
+    finally:
+        if probe is not None:
+            probe.close()
+    if address.startswith("127.") or address == "0.0.0.0":
+        return None
+    return address
+
+
+def join_host() -> Optional[str]:
+    """`FITSAM_JOIN_HOST` — 주소나 이름 하나. 비었거나 모양이 틀리면 None (틀린 것은 무시한다)."""
+    value = (os.environ.get(JOIN_HOST_ENV) or "").strip().lower()
+    if not value or not _HOST_NAME.match(value):
+        return None
+    return value
 
 
 def _hostname(netloc: str) -> Optional[str]:
@@ -178,7 +219,10 @@ class TeacherAuth:
             with self._guard:
                 self._lan, self._lan_read_at = lan, now
         # `SERVER_NAMES` 는 부를 때마다 읽는다 — 테스트가 TestClient 의 이름을 더한다.
-        return SERVER_NAMES | self._lan
+        # 교사가 `FITSAM_JOIN_HOST` 로 정한 이름도 학생 접속 주소이므로 받는다.
+        configured = join_host()
+        names = SERVER_NAMES | self._lan
+        return names | {configured} if configured else names
 
     def host_allowed(self, conn: HTTPConnection) -> bool:
         name = _hostname(conn.headers.get("host", ""))

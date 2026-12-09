@@ -1364,6 +1364,8 @@ from server.auth import (  # noqa: E402
     COOKIE_NAME,
     TeacherPasswordError,
     TeacherPcOnlyError,
+    default_route_address,
+    join_host,
 )
 from server.classroom import (  # noqa: E402
     ClassAlreadyOpenError,
@@ -1425,21 +1427,33 @@ def _room(request: Request, class_id: int):
 
 
 def _join_urls(request: Request) -> List[str]:
-    """학생이 열 주소. 교사 PC 의 LAN 주소들 — 127.0.0.1 은 학생 기기에서 쓸 수 없다."""
+    """학생이 열 주소. 교사 PC 의 LAN 주소들 — 127.0.0.1 은 학생 기기에서 쓸 수 없다.
+
+    순서가 곧 기본 선택이다 (교사 화면의 첫 주소 = QR). 글자 순으로 정렬하지 않는다 — 가상 어댑터
+    (Hyper-V, VMware 등) 주소가 앞에 오면 QR 이 학생이 닿지 못하는 주소를 가리킨다.
+    1) `FITSAM_JOIN_HOST` 2) 기본 경로 어댑터 주소 3) 나머지 어댑터(OS 가 준 순서) 4) 요청이 온 이름.
+    """
     port = request.url.port
     suffix = f":{port}" if port else ""
-    hosts = set()
+    hosts: List[str] = []
+
+    def keep(host: Optional[str]) -> None:
+        if host and host not in hosts:
+            hosts.append(host)
+
+    keep(join_host())
+    keep(default_route_address())
     try:
         for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
-            address = info[4][0]
+            address = str(info[4][0])
             if not address.startswith("127."):
-                hosts.add(address)
+                keep(address)
     except OSError:
         logger.warning("could not list the LAN addresses of this PC")
     seen = request.url.hostname
     if seen and seen not in ("127.0.0.1", "localhost", "::1", "testserver"):
-        hosts.add(seen)
-    return [f"http://{host}{suffix}/join" for host in sorted(hosts)]
+        keep(seen)
+    return [f"http://{host}{suffix}/join" for host in hosts]
 
 
 def _class_payload(request: Request, room) -> Dict[str, Any]:
