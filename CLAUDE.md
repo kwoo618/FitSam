@@ -190,11 +190,12 @@ R5. 추측으로 빈칸을 채우지 않는다. TBD는 TBD로 남긴다. 규칙�
 펌웨어 전체, `config/poses.json`, `server/calibration.py`, `server/safety.py`, `server/judge.py`,
 `server/device/`, `mcp_server/`. 안전 게이트·clamp·락·해시 테스트는 그대로 통과해야 한다.
 
-### v2 불변 규칙 (R1~R5 에 더한다, DECISIONS §65~§67)
+### v2 불변 규칙 (R1~R5 에 더한다, DECISIONS §65~§68)
 
 R6. `/api` 는 기본이 교사 전용이다. 학생이 부를 경로는 `server/auth.py` 의 `STUDENT_ROUTES` 에만 넣는다.
-    교사 = 교사 PC(루프백) 또는 교사 쿠키. 교사 로그인은 루프백에서만 받는다.
-    (루프백 신뢰는 임시다 — REVIEW_QUEUE ★1, 정식 인증 때 다시 본다.)
+    교사 = 교사 PC(루프백)에서 온 요청만. 브라우저(`Origin`/`Sec-Fetch-Site` 있음)는 교사 쿠키까지, 비브라우저(MCP)만
+    쿠키 없이. 다른 사이트 Origin · 낯선 Host 는 학생 경로 · WS 까지 거부 (§68). 교사 로그인은 루프백에서만 받는다.
+    (비브라우저 루프백 신뢰는 임시다 — REVIEW_QUEUE ★1, 정식 인증 때 다시 본다.)
 R7. 정답 · 짝 힌트는 공개 전에 학생 쪽(REST `/me`, WS 학생 채널)으로 나가지 않는다. 짝 힌트는 시범 ·
     정답 공개 · 내 기록에만 (§65). `tests/test_join_page.py` · `test_classroom.py` 가 고정한다.
 R8. 수업의 글자 구동은 `session.drive_item()` · `drive_demo()` 로만, 기준 자세(중립 · 편 손)는

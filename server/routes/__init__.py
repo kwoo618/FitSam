@@ -14,6 +14,8 @@ CORS 는 없다 — 정적 파일까지 같은 서버가 낸다.
 **핏샘 v2 (DECISIONS §67):** 학생 기기가 같은 와이파이로 붙으므로 `/api` 는 기본이 교사
 전용이다. 학생이 부를 수 있는 경로는 `server/auth.py` 의 목록뿐이고, 나머지를 교사 PC
 가 아닌 곳에서 부르면 403 `TEACHER_ONLY` 로 거부하고 MCP 로그에 `blocked` 로 남긴다.
+교사 PC 의 브라우저도 교사 쿠키가 있어야 하고, 다른 사이트 · 다른 `Host` 로 온 요청은
+학생 경로 · 소켓까지 `FOREIGN_ORIGIN` · `FOREIGN_HOST` 로 막는다 (DECISIONS §68).
 """
 
 from __future__ import annotations
@@ -34,7 +36,13 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from starlette.requests import HTTPConnection
 from fastapi.staticfiles import StaticFiles
 
-from server.auth import TeacherAuth, is_student_route, is_student_socket
+from server.auth import (
+    FOREIGN_HOST,
+    FOREIGN_ORIGIN,
+    TeacherAuth,
+    is_student_route,
+    is_student_socket,
+)
 from server.agent import (
     AgentError,
     AnthropicClient,
@@ -445,25 +453,51 @@ def create_app(station: Optional[Station] = None, **kwargs: object) -> FastAPI:
     @app.middleware("http")
     async def _teacher_only(request: Request, call_next):
         path = request.url.path
-        if (
-            path.startswith("/api/")
-            and not is_student_route(request.method, path)
-            and not station.auth.is_teacher(request)
-        ):
-            return _refuse(request, f"{request.method} {path}")
+        if path.startswith("/api/"):
+            name = f"{request.method} {path}"
+            # 다른 사이트 · 다른 이름으로 온 요청은 학생 경로도 막는다 (DECISIONS §68).
+            reason = station.auth.refusal(request)
+            if reason is not None:
+                return _refuse(request, name, reason)
+            if not is_student_route(request.method, path) and not station.auth.is_teacher(request):
+                return _refuse(request, name)
         return await call_next(request)
 
-    def _refuse(conn: HTTPConnection, name: str) -> JSONResponse:
-        host = conn.client.host if conn.client else "?"
-        detail = f"{name} is for the teacher PC only; the request came from {host}"
+    _REFUSAL_DETAIL = {
+        "TEACHER_ONLY": "{name} is for the teacher (teacher PC, logged in in a browser); "
+                        "the request came from {host}",
+        FOREIGN_HOST: "{name} was sent to host {target!r}, which is not this server",
+        FOREIGN_ORIGIN: "{name} came from another site (origin {origin!r}, "
+                        "sec-fetch-site {site!r})",
+    }
+
+    def _refuse(conn: HTTPConnection, name: str, reason: str = "TEACHER_ONLY") -> JSONResponse:
+        detail = _REFUSAL_DETAIL[reason].format(
+            name=name,
+            host=conn.client.host if conn.client else "?",
+            target=conn.headers.get("host"),
+            origin=conn.headers.get("origin"),
+            site=conn.headers.get("sec-fetch-site"),
+        )
         station.hub.publish(
             MCP_LOG_CHANNEL,
-            {"type": "blocked", "reason": "TEACHER_ONLY", "name": name, "detail": detail},
+            {"type": "blocked", "reason": reason, "name": name, "detail": detail},
         )
-        return JSONResponse(status_code=403, content={"code": "TEACHER_ONLY", "detail": detail})
+        return JSONResponse(status_code=403, content={"code": reason, "detail": detail})
+
+    async def _checked_socket(websocket: WebSocket) -> bool:
+        """모든 소켓에 먼저 거는 검사 — HTTP 와 같은 기준이다. 아니면 기록을 남기고 닫는다."""
+        reason = station.auth.refusal(websocket)
+        if reason is None:
+            return True
+        _refuse(websocket, f"WS {websocket.url.path}", reason)
+        await websocket.close(code=4403)
+        return False
 
     async def _teacher_socket(websocket: WebSocket) -> bool:
         """교사 전용 소켓. 아니면 기록을 남기고 닫는다."""
+        if not await _checked_socket(websocket):
+            return False
         if station.auth.is_teacher(websocket) or is_student_socket(websocket.url.path):
             return True
         _refuse(websocket, f"WS {websocket.url.path}")
@@ -474,6 +508,8 @@ def create_app(station: Optional[Station] = None, **kwargs: object) -> FastAPI:
     async def class_events(websocket: WebSocket, class_id: int) -> None:
         """수업 이벤트. 학생은 학생 채널만, 교사는 교사 채널(현황 변경 알림)도 받는다.
         **받지 않는다** — 명령은 REST 로만 들어온다."""
+        if not await _checked_socket(websocket):
+            return
         teacher = station.auth.is_teacher(websocket)
         await websocket.accept()
         channels = [class_channel(class_id, "students")]

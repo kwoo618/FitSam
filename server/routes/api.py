@@ -1387,7 +1387,7 @@ def whoami(request: Request) -> Dict[str, Any]:
     auth = _station(request).auth
     return {
         "teacher_pc": auth.is_teacher_pc(request),
-        "teacher": auth.has_cookie(request),
+        "teacher": auth.is_teacher(request),
         "password_required": auth.password_required,
     }
 

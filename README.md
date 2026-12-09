@@ -101,7 +101,7 @@ DEVICE_MODE=mock
 .\.venv\Scripts\python.exe -m uvicorn server.routes:app --port 8000
 ```
 
-브라우저로 <http://127.0.0.1:8000/> 을 연다 — 핏샘 첫 화면(역할 선택, `index.html`)이 나온다. CURI 화면은 <http://127.0.0.1:8000/station.html> 그대로다.
+브라우저로 <http://127.0.0.1:8000/> 을 연다 — 핏샘 첫 화면(역할 선택, `index.html`)이 나온다. CURI 화면은 <http://127.0.0.1:8000/station.html> 그대로다 — 단 첫 화면에서 교사 로그인을 먼저 한다(안 했으면 첫 화면으로 돌아간다, DECISIONS §68).
 
 ### 잘 됐는지 확인
 
@@ -144,13 +144,16 @@ New-NetFirewallRule -DisplayName "FITSAM 8000" -Direction Inbound -Protocol TCP 
 
 **누가 무엇을 할 수 있나 (DECISIONS §67).**
 
-- 교사 PC 자신(127.0.0.1)에서 온 요청이 교사다. 로봇손 구동 · 계획 승인 · 장치 · 학생 기록 ·
-  혼동 행렬은 교사만 부른다. 다른 기기에서 부르면 403 `TEACHER_ONLY` 이고 교사 화면 MCP 로그에
-  "차단" 으로 남는다.
+- 교사는 교사 PC 자신(127.0.0.1)에서 온 요청뿐이다 (DECISIONS §68). **브라우저는 첫 화면에서 교사
+  로그인을 해야** 하고(교사 쿠키), 쿠키가 없거나 다른 기기에서 부르면 403 `TEACHER_ONLY` 이고 교사 화면
+  MCP 로그에 "차단" 으로 남는다. 로봇손 구동 · 계획 승인 · 장치 · 학생 기록 · 혼동 행렬은 교사만 부른다.
+- 다른 사이트에서 보낸 요청(`Origin` 이 이 서버가 아님)은 403 `FOREIGN_ORIGIN`, 이 서버가 아닌 이름(`Host`)으로
+  들어온 요청은 403 `FOREIGN_HOST` 다. 학생 경로 · WebSocket 도 같다.
 - 교사 로그인(`POST /api/auth/teacher`)도 교사 PC 에서만 받는다. 다른 기기는 비밀번호가 맞아도
   거부된다(`TEACHER_PC_ONLY`). **비밀번호는 정식 인증이 아닌 임시 인증이다.**
 - 학생 기기는 수업 참여 · 답 제출 · 자기 기록 보기만 한다. 학생 토큰으로 자기 것만 만진다.
-- MCP 서버는 교사 PC 에서 `http://127.0.0.1:8000` 을 부르므로 그대로 교사다.
+- MCP 서버 · `curl.exe` 처럼 브라우저가 아닌 프로그램(`Origin` · `Sec-Fetch-Site` 헤더 없음)은 교사 PC 에서
+  `http://127.0.0.1:8000` 을 부르면 쿠키 없이 교사다.
 
 ---
 
@@ -254,8 +257,8 @@ New-NetFirewallRule -DisplayName "FITSAM 8000" -Direction Inbound -Protocol TCP 
 ### 교사 모드
 
 학습자 모드 오른쪽 끝 [교사 모드] 또는 <http://127.0.0.1:8000/station.html?mode=teacher>.
-**세션 중에는 잠긴다** ("세션 중에는 잠깁니다"). 돌아갈 때는 [학습자 모드로]. 인증은 없다 —
-실습실 PC 한 대에서 쓰는 로컬 도구다.
+**세션 중에는 잠긴다** ("세션 중에는 잠깁니다"). 돌아갈 때는 [학습자 모드로]. 핏샘 v2 에서는 첫 화면의
+교사 로그인이 먼저다 (DECISIONS §68).
 
 #### 로봇손 상태 카드
 손이 안 움직이면 여기부터 본다. 세 줄:
@@ -696,7 +699,7 @@ server/                  스테이션 서버 (FastAPI)
   safety.py              안전 게이트 ①~⑦, 세션 락
   session.py study.py    훈련 세션 / 글자(공부) 세션. drive_item · drive_demo = 채점 없는 구동(수업용)
   classroom.py           (v2) 1:N 수업 — 교사 세션 + 학생 기록 세션, 자동 진행
-  auth.py                (v2) 교사 = 교사 PC(루프백) 또는 교사 쿠키, /api 기본 거부
+  auth.py                (v2) 교사 = 교사 PC(루프백) + 브라우저면 쿠키, Origin · Host 검사, /api 기본 거부
   agent.py               LLM 계획 생성, 검증 10항목, HITL, 규칙 폴백
   calibration.py         flex ↔ 각도, 이중 clamp, CAL_HASH
   items.py judge.py stats.py db.py env.py config.py

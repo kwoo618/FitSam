@@ -8,10 +8,15 @@
 - 비밀번호: 환경변수 `FITSAM_TEACHER_PASSWORD` 가 있으면 확인하고, 없으면 아무 값이나 통과.
 - `/api` 는 **기본이 교사 전용**이다. 학생이 부를 수 있는 길은 `STUDENT_ROUTES` 에 적은
   것뿐이다 — 새 API 를 만들고 여기 적지 않으면 학생에게 닫혀 있다 (기본 거부).
-- 교사로 보는 요청: 교사 쿠키가 있거나, 교사 PC 자신에서 온 요청. 뒤쪽은 MCP 서버
-  (`mcp_server/`, 교사 PC 의 REST 클라이언트, v2 에서 바꾸지 않는다)와 CURI 1:1 흐름이
-  쿠키 없이 돌기 위한 것이다. 쿠키는 교사 PC 에서만 발급되므로, 어느 쪽이든 로봇손을
-  움직일 수 있는 것은 교사 PC 뿐이다.
+- 교사로 보는 요청 (DECISIONS §68): **교사 PC 자신(루프백)에서 온 요청만**, 그리고
+  - 브라우저 요청(`Origin` 또는 `Sec-Fetch-Site` 헤더가 있음)이면 교사 쿠키가 있어야 한다.
+  - 두 헤더가 모두 없는 비브라우저 요청(MCP 서버 — `mcp_server/`, v2 에서 바꾸지 않는다)만
+    쿠키 없이 통과한다.
+  - 학생 기기(루프백이 아닌 주소)는 교사 쿠키를 들고 와도 교사가 아니다.
+- 교사·학생 가리지 않고 `/api` · `/ws` 전부에 먼저 거는 검사 (`refusal`):
+  - `Host` 가 127.0.0.1 · localhost · 이 PC 의 LAN 주소가 아니면 `FOREIGN_HOST` (DNS 리바인딩).
+  - `Origin` 이 이 서버 주소가 아니거나 `Sec-Fetch-Site` 가 cross-site · same-site 면
+    `FOREIGN_ORIGIN` (교사 PC 브라우저에서 연 다른 사이트가 보내는 요청).
 - 거부는 MCP 로그 채널에 `blocked` 줄로 남긴다 (교사 화면의 AI 호출 기록).
 """
 
@@ -21,8 +26,11 @@ import hmac
 import os
 import re
 import secrets
+import socket
 import threading
+import time
 from typing import Callable, FrozenSet, Optional, Set
+from urllib.parse import urlsplit
 
 from starlette.requests import HTTPConnection
 
@@ -30,8 +38,11 @@ from server.session import SessionError
 
 __all__ = [
     "COOKIE_NAME",
+    "FOREIGN_HOST",
+    "FOREIGN_ORIGIN",
     "LOOPBACK_HOSTS",
     "PASSWORD_ENV",
+    "SERVER_NAMES",
     "TeacherAuth",
     "TeacherPasswordError",
     "TeacherPcOnlyError",
@@ -44,6 +55,36 @@ COOKIE_NAME = "fitsam_teacher"
 # 교사 PC 자신. uvicorn 이 넘겨주는 클라이언트 주소다.
 TEACHER_PC_HOSTS: FrozenSet[str] = frozenset({"127.0.0.1", "::1"})
 LOOPBACK_HOSTS: FrozenSet[str] = TEACHER_PC_HOSTS
+# `Host` 헤더로 받는 이 서버의 이름. 여기에 이 PC 의 LAN 주소(`lan_addresses()`)를 더한다.
+LOCAL_NAMES: FrozenSet[str] = frozenset({"127.0.0.1", "localhost", "::1"})
+SERVER_NAMES: FrozenSet[str] = LOCAL_NAMES
+# 브라우저가 다른 사이트에서 보낸 요청이라고 밝히는 값 (`Sec-Fetch-Site`).
+FOREIGN_FETCH_SITES: FrozenSet[str] = frozenset({"cross-site", "same-site"})
+FOREIGN_HOST = "FOREIGN_HOST"
+FOREIGN_ORIGIN = "FOREIGN_ORIGIN"
+# LAN 주소는 DHCP 로 바뀔 수 있어 다시 읽되, 학생 요청마다 읽지는 않는다. 표시용 주기다.
+LAN_REFRESH_SECONDS = 30.0
+
+
+def lan_addresses() -> FrozenSet[str]:
+    """이 PC 의 루프백이 아닌 주소들. 못 읽으면 빈 집합 — 그러면 LAN 주소로 온 요청은 막힌다."""
+    found = set()
+    try:
+        for info in socket.getaddrinfo(socket.gethostname(), None):
+            address = str(info[4][0]).split("%")[0].lower()
+            if not address.startswith("127.") and address != "::1":
+                found.add(address)
+    except OSError:
+        pass
+    return frozenset(found)
+
+
+def _hostname(netloc: str) -> Optional[str]:
+    try:
+        name = urlsplit("//" + netloc).hostname
+    except ValueError:
+        return None
+    return name.lower() if name else None
 
 # 학생 기기가 부를 수 있는 `/api` 경로. **여기 없는 것은 전부 교사 전용이다.**
 # 읽기 전용이거나, 학생 토큰으로 자기 것만 만지는 것들이다.
@@ -90,9 +131,13 @@ class TeacherAuth:
         password: Optional[str] = None,
         teacher_hosts: Optional[FrozenSet[str]] = None,
         token_factory: Callable[[], str] = lambda: secrets.token_urlsafe(32),
+        lan_reader: Callable[[], FrozenSet[str]] = lan_addresses,
     ) -> None:
         self._password = password
         self._teacher_hosts = teacher_hosts
+        self._lan_reader = lan_reader
+        self._lan: FrozenSet[str] = frozenset()
+        self._lan_read_at: Optional[float] = None
         self._token_factory = token_factory
         self._tokens: Set[str] = set()
         self._guard = threading.Lock()
@@ -119,8 +164,58 @@ class TeacherAuth:
         with self._guard:
             return token in self._tokens
 
+    @staticmethod
+    def is_browser(conn: HTTPConnection) -> bool:
+        """브라우저는 `Origin` 이나 `Sec-Fetch-Site` 를 붙인다. MCP 서버(httpx)는 둘 다 없다."""
+        return "origin" in conn.headers or "sec-fetch-site" in conn.headers
+
+    def _server_names(self) -> FrozenSet[str]:
+        now = time.monotonic()
+        with self._guard:
+            stale = self._lan_read_at is None or now - self._lan_read_at > LAN_REFRESH_SECONDS
+        if stale:
+            lan = self._lan_reader()
+            with self._guard:
+                self._lan, self._lan_read_at = lan, now
+        # `SERVER_NAMES` 는 부를 때마다 읽는다 — 테스트가 TestClient 의 이름을 더한다.
+        return SERVER_NAMES | self._lan
+
+    def host_allowed(self, conn: HTTPConnection) -> bool:
+        name = _hostname(conn.headers.get("host", ""))
+        if name is None:
+            return False
+        if name in SERVER_NAMES:
+            return True
+        return name in self._server_names()
+
+    def foreign_origin(self, conn: HTTPConnection) -> bool:
+        """다른 사이트에서 온 브라우저 요청인가. `Origin` 은 이 요청의 `Host` 와 같아야 한다."""
+        if conn.headers.get("sec-fetch-site", "").lower() in FOREIGN_FETCH_SITES:
+            return True
+        origin = conn.headers.get("origin")
+        if origin is None:
+            return False
+        try:
+            parts = urlsplit(origin)
+        except ValueError:
+            return True
+        if parts.scheme not in ("http", "https") or not parts.netloc:
+            return True  # "null" (파일 · 샌드박스) 도 여기
+        return parts.netloc.lower() != conn.headers.get("host", "").lower()
+
+    def refusal(self, conn: HTTPConnection) -> Optional[str]:
+        """교사 · 학생 가리지 않고 먼저 막을 요청이면 그 코드, 아니면 None."""
+        if not self.host_allowed(conn):
+            return FOREIGN_HOST
+        if self.foreign_origin(conn):
+            return FOREIGN_ORIGIN
+        return None
+
     def is_teacher(self, conn: HTTPConnection) -> bool:
-        return self.has_cookie(conn) or self.is_teacher_pc(conn)
+        """교사 PC 에서 왔고, 브라우저면 쿠키까지 있다. 학생 기기는 쿠키가 있어도 아니다."""
+        if not self.is_teacher_pc(conn) or self.refusal(conn) is not None:
+            return False
+        return self.has_cookie(conn) or not self.is_browser(conn)
 
     def check_password(self, given: str) -> bool:
         if self._password is None:

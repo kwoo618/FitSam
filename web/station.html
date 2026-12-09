@@ -3107,7 +3107,9 @@ const CHECK_TEXT = {
  * 서버 원문은 그대로 남기고 문장을 덧붙인다. 여기 없는 코드는 문장 없이 나온다.
  */
 const BLOCKED_TEXT = {
-  TEACHER_ONLY: "교사 PC가 아닌 기기에서 온 교사 전용 요청을 막았습니다",
+  TEACHER_ONLY: "교사 PC에서 교사로 로그인하지 않은 곳에서 온 교사 전용 요청을 막았습니다",
+  FOREIGN_ORIGIN: "다른 사이트에서 보낸 요청을 막았습니다",
+  FOREIGN_HOST: "이 서버가 아닌 주소로 들어온 요청을 막았습니다",
   TEACHER_PC_ONLY: "교사 PC가 아닌 기기에서 온 교사 로그인을 막았습니다",
   plan_session_restricted:
     "승인된 계획의 세션은 계획대로만 움직입니다. 계획에 없는 글자를 움직이려던 호출을 막았습니다",
@@ -4730,6 +4732,13 @@ el("progressName").addEventListener("keydown", (e) => { if (e.key === "Enter") l
 setMode(new URLSearchParams(location.search).get("mode") === "teacher"
   ? "teacher" : "learner");
 renderLetterSet();
+
+// 교사 PC 의 브라우저도 교사 쿠키가 있어야 한다 (DECISIONS §68). 로그인 없이 이 화면을
+// 바로 열었으면 첫 화면의 교사 로그인으로 보낸다.
+fetch("/api/auth/whoami")
+  .then((response) => response.json())
+  .then((me) => { if (!me.teacher) location.replace("/"); })
+  .catch((error) => console.warn("교사 확인을 하지 못했다", error));
 
 </script>
 </body>

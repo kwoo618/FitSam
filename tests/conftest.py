@@ -66,3 +66,6 @@ def teacher_pc_is_the_test_client(monkeypatch):
     from server import auth
 
     monkeypatch.setattr(auth, "LOOPBACK_HOSTS", auth.LOOPBACK_HOSTS | {"testclient"})
+    # TestClient 가 보내는 `Host: testserver` 를 이 서버 이름으로 둔다 (DECISIONS §68).
+    # 실제 서버의 이름은 `SERVER_NAMES` 원래 값 + LAN 주소다 (`tests/test_auth.py`).
+    monkeypatch.setattr(auth, "SERVER_NAMES", auth.SERVER_NAMES | {"testserver"})
