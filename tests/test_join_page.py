@@ -266,3 +266,14 @@ def test_the_demo_view_draws_the_mock_hand_and_alternates_pairs(client):
 def test_the_lobby_says_first_class_for_a_first_timer(client):
     join = _page(client, "/join.html")
     assert 'view.first_time ? "첫 수업이에요" : "—"' in join
+
+
+def test_the_tv_waits_with_a_big_qr_and_one_address_line_and_fits_one_screen(client):
+    """TV 대기(수업 전 · 세트 사이) — QR 은 화면 높이의 절반 넘게, 주소는 줄바꿈 없이, 모의 손은 숨김. 스크롤 없음 (§84)."""
+    tv = _page(client, "/tv.html")
+    assert "html, body { margin: 0; height: 100%; overflow: hidden; }" in tv
+    assert re.search(r"\.join canvas \{[^}]*width: min\(60vh, 46vw\)", tv)
+    assert re.search(r"\.join \.address \{[^}]*white-space: nowrap", tv)
+    assert 'const lobby = !open || phase === "lobby" || phase === "set_done";' in tv
+    assert 'const hand = payload.device_mode === "mock" && !lobby;' in tv
+    assert "clamp(" in tv

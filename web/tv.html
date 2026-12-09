@@ -32,35 +32,41 @@
     --night: #172F60;
   }
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; }
+  /* 한 화면에 — 1920×1080 · 1280×720 · 1024×768 어디서도 스크롤이 없다 (§84). 크기는 화면에 맞춰 clamp */
+  html, body { margin: 0; height: 100%; overflow: hidden; }
   body {
     display: flex; flex-direction: column;
     background: var(--bg); color: var(--navy);
-    font: 700 24px/1.4 "Gothic A1", system-ui, sans-serif;
+    font: 700 clamp(16px, 2.2vh, 26px)/1.4 "Gothic A1", system-ui, sans-serif;
   }
   body[data-phase="moving"] { background: var(--night); color: #fff; }
-  header { display: flex; align-items: center; gap: 16px; padding: 20px 40px; background: #fff; border-bottom: 1px solid var(--line); color: var(--navy); }
-  header img { width: 56px; height: 56px; }
-  header h1 { margin: 0; font: 900 32px/1 "Gothic A1", sans-serif; }
-  header .latin { font: 800 18px "Outfit", sans-serif; color: var(--blue); }
-  header .room { margin-left: auto; font-size: 26px; }
-  main { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); gap: 40px; padding: 40px; align-items: center; }
+  header { flex: none; display: flex; align-items: center; gap: 1.5vh; height: clamp(52px, 8vh, 88px); padding: 0 3vw; background: #fff; border-bottom: 1px solid var(--line); color: var(--navy); }
+  header img { width: clamp(36px, 5.5vh, 60px); height: auto; }
+  header h1 { margin: 0; font: 900 clamp(22px, 3.6vh, 40px)/1 "Gothic A1", sans-serif; }
+  header .latin { font: 800 clamp(12px, 1.8vh, 20px) "Outfit", sans-serif; color: var(--blue); }
+  header .room { margin-left: auto; font-size: clamp(16px, 3vh, 32px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 3vw; padding: 3vh 3vw; align-items: center; }
   main.withHand { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .join { display: flex; gap: 48px; align-items: center; justify-content: center; }
-  .join canvas { width: 420px; height: 420px; image-rendering: pixelated; background: #fff; border: 1px solid var(--line); border-radius: 24px; }
-  .join .address { font: 800 48px/1.2 "Outfit", sans-serif; color: var(--blue); overflow-wrap: anywhere; }
-  .join .count { margin-top: 24px; font-size: 40px; }
-  .join .count b { font: 900 80px/1 "Outfit", sans-serif; }
+  main > section { min-height: 0; max-height: 100%; }
+  /* 대기(수업 전 · 세트 사이): QR 은 화면 높이의 절반 넘게, 옆에 주소 한 줄 + 인원 */
+  .join { display: flex; gap: 3vw; align-items: center; justify-content: center; }
+  .join canvas { flex: none; width: min(60vh, 46vw); height: min(60vh, 46vw); image-rendering: pixelated; background: #fff; border: 1px solid var(--line); border-radius: 2vh; }
+  .join .text { min-width: 0; flex: 1; max-width: 46vw; }
+  .join .title { font: 900 clamp(22px, 4.5vh, 56px)/1.2 "Gothic A1", sans-serif; margin-bottom: 1.5vh; }
+  .join .address { font: 800 clamp(18px, min(4.2vh, 3vw), 60px)/1.2 "Outfit", sans-serif; color: var(--blue); white-space: nowrap; }
+  .join .count { margin-top: 3vh; font-size: clamp(18px, 3.4vh, 40px); }
+  .join .count b { font: 900 clamp(36px, 8vh, 96px)/1 "Outfit", sans-serif; }
   .progress { text-align: center; }
-  .progress .seq { font: 900 120px/1 "Outfit", sans-serif; }
-  .progress .what { margin-top: 24px; font: 900 72px/1.2 "Gothic A1", sans-serif; }
-  .progress .sub { margin-top: 16px; font-size: 40px; color: var(--muted); }
+  .progress .seq { font: 900 clamp(48px, 12vh, 140px)/1 "Outfit", sans-serif; }
+  .progress .what { margin-top: 2vh; font: 900 clamp(32px, 7vh, 84px)/1.2 "Gothic A1", sans-serif; }
+  .progress .sub { margin-top: 1.5vh; font-size: clamp(18px, 4vh, 44px); color: var(--muted); }
   body[data-phase="moving"] .progress .sub { color: #fff; }
-  .small { display: flex; gap: 16px; align-items: center; justify-content: center; margin-top: 40px; font-size: 22px; color: var(--muted); }
-  .small canvas { width: 120px; height: 120px; image-rendering: pixelated; background: #fff; border-radius: 12px; }
+  .small { display: flex; gap: 1.5vh; align-items: center; justify-content: center; margin-top: 3vh; font-size: clamp(14px, 2.2vh, 24px); color: var(--muted); white-space: nowrap; }
+  .small canvas { width: clamp(72px, 13vh, 140px); height: clamp(72px, 13vh, 140px); image-rendering: pixelated; background: #fff; border-radius: 1vh; }
   body[data-phase="moving"] .small { color: #fff; }
-  .hand { height: 100%; min-height: 420px; }
-  .hand iframe { width: 100%; height: 100%; min-height: 420px; border: 0; border-radius: 24px; background: #fff; }
+  #addressSmall { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .hand { height: 100%; }
+  .hand iframe { width: 100%; height: 100%; border: 0; border-radius: 2vh; background: #fff; }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -75,7 +81,8 @@
     <!-- 수업 전: 큰 QR · 주소 · 들어온 인원 -->
     <div class="join" id="joinView">
       <canvas id="qr" width="420" height="420" aria-label="학생 접속 QR"></canvas>
-      <div>
+      <div class="text">
+        <div class="title" id="joinTitle">곧 시작해요</div>
         <div>휴대폰 카메라로 QR 을 찍거나 주소를 입력하세요</div>
         <div class="address" id="address">—</div>
         <div class="count">들어온 학생 <b id="count">0</b>명</div>
@@ -141,26 +148,28 @@ function render(payload) {
   el("room").textContent = open ? payload.class_name : "수업 준비 중";
   const url = open ? joinUrl(payload) : "";
   const plain = url.replace(/^http:\/\//, "");
-  const lobby = !open || phase === "lobby";
+  // 대기 — 수업 전과 세트 사이. 큰 QR · 주소 한 줄 · 인원 (§84)
+  const lobby = !open || phase === "lobby" || phase === "set_done";
   el("joinView").hidden = !lobby;
   el("progressView").hidden = lobby;
   if (lobby) {
+    el("joinTitle").textContent = !open ? "곧 수업이 열려요" : phase === "set_done" ? "세트 끝 — 다음 세트를 기다려요" : "곧 시작해요";
     drawQr(el("qr"), url, 10, "url");
     el("address").textContent = plain || "수업을 열면 주소가 나와요";
     el("count").textContent = String(open ? payload.students : 0);
+    fitAddress();
   } else {
     el("seq").textContent = payload.total ? `${payload.seq} / ${payload.total}` : "";
     el("what").textContent = WHAT[phase] || "";
     let sub = "";
     if (phase === "moving" && payload.letter_total) sub = `글자 ${payload.letter} / ${payload.letter_total}`;
     if (phase === "answering") sub = `${payload.submitted} / ${payload.eligible}명 제출`;
-    if (phase === "set_done") sub = "선생님이 다음 세트를 준비하고 있어요";
     el("sub").textContent = sub;
     drawQr(el("qrSmall"), url, 3, "small");
     el("addressSmall").textContent = plain ? `늦게 왔다면 ${plain}` : "";
   }
-  // 실물이 없을 때만 모의 손을 크게 (모의 손 화면을 그대로 넣는다)
-  const hand = payload.device_mode === "mock";
+  // 실물이 없을 때만, 수업이 진행 중일 때만 모의 손을 크게 — 대기 중에는 QR 이 화면을 쓴다 (§84)
+  const hand = payload.device_mode === "mock" && !lobby;
   el("handView").hidden = !hand;
   el("main").classList.toggle("withHand", hand);
   if (hand && !state.hand) {
@@ -168,6 +177,19 @@ function render(payload) {
     state.hand = true;
   }
 }
+
+/** 긴 주소(이름으로 정한 FITSAM_JOIN_HOST 등)는 한 줄에 들어갈 때까지 글자를 줄인다 — 잘리지 않게 (§84). */
+function fitAddress() {
+  const node = el("address");
+  node.style.fontSize = "";
+  let size = parseFloat(getComputedStyle(node).fontSize);
+  const room = node.parentElement.clientWidth;
+  while (node.scrollWidth > room && size > 12) {
+    size -= 1;
+    node.style.fontSize = `${size}px`;
+  }
+}
+window.addEventListener("resize", fitAddress);
 
 async function poll() {
   try {
