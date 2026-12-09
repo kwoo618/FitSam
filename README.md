@@ -156,6 +156,32 @@ New-NetFirewallRule -DisplayName "FITSAM 8000" -Direction Inbound -Protocol TCP 
 
 ## 3. 웹 화면 전체 설명
 
+### 핏샘 v2 — 1:N 수업 한 바퀴
+
+1. 교사 PC 에서 `scripts\run_class.ps1` 로 띄우고 <http://127.0.0.1:8000/> 을 연다. 첫 화면의
+   [교사로 들어가기] — 교사 카드는 교사 PC 에서만 열린다. **교사 화면은 127.0.0.1 로 연다**
+   (같은 PC 라도 LAN 주소로 열면 학생으로 본다).
+2. **① 수업 준비** — 반 이름을 적고 [수업 열기]. 로봇손 락을 이 수업이 잡는다. QR 과 학생 접속
+   주소가 나온다. 학생이 들어오는 대로 "학번 이름" 이 붙는다(처음 온 학번은 "첫 참여").
+3. 학생은 QR 이나 주소(`/join`)로 들어와 학번 · 이름을 넣고, 대기실에서 답 입력 방법(버튼 · 타자 ·
+   끌어 놓기)을 고른다. 문제가 시작되면 바꿀 수 없다.
+4. **② 글자 시범** — 글자를 누르면 손이 움직이고 학생 화면에도 뜬다. [가리고 맞혀 보기] 면 학생
+   화면은 "?" 만. 기록하지 않는다.
+5. **③ 문제 세트** — 기존 계획 만들기(AI 또는 규칙) → 검증 → [승인 · 이 세트로 수업하기]. 이 누름이
+   승인이고, 수업이 시작된다.
+6. **④ 수업 진행** — 손이 보여주면 학생 화면은 "손을 보세요"(남색), 손이 멈추면 답하기. 모두 내거나
+   15초 → 정답 공개 → 3초 뒤 다음 문항. [자동 멈추기] 로 직접 조작: 보여주기 · 천천히 한 번 더 ·
+   두 글자 비교 시범(공개 뒤) · 정답 공개 · 손 멈추기 · 다음 문항. 정답 글자열은 교사 화면에만 있다.
+7. 마지막 문항 뒤 수업이 끝나고 손은 안전 자세, 락은 풀린다. 학생 화면은 판별 · 단어를 따로 센
+   요약과 [내 기록](누적 정확도, 잘 읽는 글자, 조금 더 볼 글자와 손가락 차이 설명).
+8. **⑤ 결과** — 기존 혼동 행렬. 학생 기록은 "학번 이름" 학습자로 쌓이므로 1:1 기록과 같은 곳에서 읽힌다.
+
+학생 기록은 기존 `items` · `confusions` 에 학생마다의 세션으로 들어간다(스키마 변경 없음). 무응답은
+오답으로 세지 않고 수업 안에서만 센다. 빨간 [비상 정지] 는 손을 멈추고 열린 수업도 멈춤으로 바꾼다.
+결정과 이유는 DECISIONS §65~§67, 남은 판단은 `docs/REVIEW_QUEUE.md`.
+
+### CURI 화면 (1:1 — 그대로 있음)
+
 화면은 `web/station.html` **한 장**이고 **학습자 모드 / 교사 모드** 두 모드가 있다. 모의 손만
 별도 창이다. 예전 주소 `/practice.html` · `/teacher.html` 은 이 화면으로 넘어간다.
 
@@ -668,21 +694,27 @@ server/                  스테이션 서버 (FastAPI)
   routes/                REST + WebSocket, 정적 파일
   device/                DeviceAdapter · Mock · Serial (해시 핸드셰이크)
   safety.py              안전 게이트 ①~⑦, 세션 락
-  session.py study.py    훈련 세션 / 글자(공부) 세션
+  session.py study.py    훈련 세션 / 글자(공부) 세션. drive_item · drive_demo = 채점 없는 구동(수업용)
+  classroom.py           (v2) 1:N 수업 — 교사 세션 + 학생 기록 세션, 자동 진행
+  auth.py                (v2) 교사 = 교사 PC(루프백) 또는 교사 쿠키, /api 기본 거부
   agent.py               LLM 계획 생성, 검증 10항목, HITL, 규칙 폴백
   calibration.py         flex ↔ 각도, 이중 clamp, CAL_HASH
   items.py judge.py stats.py db.py env.py config.py
 mcp_server/server.py     MCP 서버 (stdio). 스테이션 REST 의 얇은 클라이언트
-web/station.html         학습자·교사 두 모드 한 화면
+web/index.html           (v2) 첫 화면 — 역할 선택
+web/join.html            (v2) 학생 화면 — 참여 · 대기 · 시범 · 손을 보세요 · 답하기 · 공개 · 끝 · 내 기록
+web/station.html         학습자·교사 두 모드 한 화면 (교사 모드 = 핏샘 교사 탭 ①~⑤)
 web/mockhand.html        모의 손 시각화 (새 창)
+web/vendor/qrcode.js     (v2) 오프라인 QR 부호기 (직접 작성)
 firmware/hand_controller/ 아두이노 펌웨어 (calibration.h 는 생성물)
 tools/gen_calibration.py poses.json → calibration.h, --check
 tools/pilot.py           제3자 판별 파일럿 (임시 도구, 세션·DB 를 거치지 않음)
 tools/migrate_db.py      옛 DB 의 sessions.learner_id 를 NULL 허용으로 (--check / --apply)
 scripts/verify.ps1       완료 판정
+scripts/run_class.ps1    (v2) 수업용 실행 — --host 0.0.0.0, 학생 접속 주소 · 방화벽 안내
 tests/                   pytest
 docs/                    현재_상태.md(인수인계), 기획서 v3, 개발 PRD v2.1(기준)·v2(구본), 하드웨어 측정 요청서, UI 점검 기록
-DECISIONS.md             설계 결정 기록 §1~§64 (맨 위에 색인) — 무엇을 왜 그렇게 정했는가. 문서와 코드가 어긋나 보이면 여기를 먼저 본다
+DECISIONS.md             설계 결정 기록 §1~§67 (§65~ 는 핏샘 v2) (맨 위에 색인) — 무엇을 왜 그렇게 정했는가. 문서와 코드가 어긋나 보이면 여기를 먼저 본다
 CLAUDE.md                작업 규칙과 현재 상태
 ```
 

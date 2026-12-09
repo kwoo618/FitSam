@@ -117,7 +117,7 @@ R5. 추측으로 빈칸을 채우지 않는다. TBD는 TBD로 남긴다. 규칙�
     예전 DB 는 `tools/migrate_db.py --apply` 전까지 공부만 `SCHEMA_OUTDATED` 로 막힌다.
     교사 모드 MCP 로그 패널에 접힌 설명 (§64)
 
-- 진행 중: 없음
+- 진행 중: 없음 (CURI). 핏샘 v2 는 아래 "핏샘 v2 작업 › v2 현재 상태"
 
 - 막힌 것: 없음
 
@@ -189,3 +189,26 @@ R5. 추측으로 빈칸을 채우지 않는다. TBD는 TBD로 남긴다. 규칙�
 
 펌웨어 전체, `config/poses.json`, `server/calibration.py`, `server/safety.py`, `server/judge.py`,
 `server/device/`, `mcp_server/`. 안전 게이트·clamp·락·해시 테스트는 그대로 통과해야 한다.
+
+### v2 불변 규칙 (R1~R5 에 더한다, DECISIONS §65~§67)
+
+R6. `/api` 는 기본이 교사 전용이다. 학생이 부를 경로는 `server/auth.py` 의 `STUDENT_ROUTES` 에만 넣는다.
+    교사 = 교사 PC(루프백) 또는 교사 쿠키. 교사 로그인은 루프백에서만 받는다.
+    (루프백 신뢰는 임시다 — REVIEW_QUEUE ★1, 정식 인증 때 다시 본다.)
+R7. 정답 · 짝 힌트는 공개 전에 학생 쪽(REST `/me`, WS 학생 채널)으로 나가지 않는다. 짝 힌트는 시범 ·
+    정답 공개 · 내 기록에만 (§65). `tests/test_join_page.py` · `test_classroom.py` 가 고정한다.
+R8. 수업의 글자 구동은 `session.drive_item()` · `drive_demo()` 로만, 기준 자세(중립 · 편 손)는
+    `gate.authorize_reference()` 를 지난 뒤에만. 정지(`stop`)와 안전 자세(`safe`) 외에 게이트를 건너뛰는 장치 호출을 두지 않는다.
+R9. 학생 기록은 기존 `items` · `confusions` 에 "학번 이름" 학습자의 기록 세션으로. 스키마를 바꾸지 않는다.
+    무응답은 오답이 아니다(기록하지 않는다).
+R10. 외부 라이브러리 · 글꼴을 내려받지 않는다. 교실은 오프라인일 수 있다 (QR 은 `web/vendor/qrcode.js` 자작).
+
+### v2 현재 상태 (2026-12-09)
+
+- 단계 0 이름 변경 · 1 디자인 · 2 1:N 수업 · 3 정리 완료. verify 통과 (781 + 1 건너뜀).
+- 1:N 수업: `server/classroom.py`, `server/auth.py`, `web/join.html`, `web/index.html`, 교사 탭 ①~④ 연결.
+  수업용 실행은 `scripts/run_class.ps1` (`--host 0.0.0.0`). 방화벽은 사용자가 직접 허용.
+- 실기 확인 전: QR 휴대폰 판독, 다른 기기에서의 403, 비상 정지 후 수업 멈춤, E 경유 — `docs/REVIEW_QUEUE.md` 5절.
+- 남은 것(기능): 결과 탭 학생별 표 · 학생 상세, 학생 응답 시간 요약("—"), 반 전체 대상 계획(`agent.py`, 명세서 8장 2차),
+  정식 인증(루프백 신뢰 · CSRF). 전부 REVIEW_QUEUE 에 있다.
+

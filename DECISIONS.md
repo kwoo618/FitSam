@@ -4419,6 +4419,8 @@ MCP 로그 패널 안에 접힌 설명(`details.mcpAbout`)을 두었다. 기본�
 - 수업은 학생 여럿의 답을 받으므로 구동만 떼어 `drive_item()` · `drive_demo()` 로 두었다.
 - 두 함수 모두 `gate.authorize_steps()` → 글자마다 `lock.heartbeat` → `move_step` 순서다. 안에서
   지원 글자 · 커리큘럼 · clamp · 속도 제한 · 요청 수 · 락 검사를 전부 거친다.
+- 기준 자세(중립 · 편 손) 시범은 공부 모드와 같이 `gate.authorize_reference()` 를 지난 뒤 `move_to` 다.
+  게이트를 건너뛰는 장치 호출은 정지(`stop`)와 수업 끝의 안전 자세(`safe`)뿐이다.
 - `server/safety.py` 는 바꾸지 않았다.
 - 깊이쌍 해금은 계획 대상 학습자 기준이다. 그 학습자가 없으면 잠긴 것으로 본다(보수적).
 
