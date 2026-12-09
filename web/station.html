@@ -4066,9 +4066,25 @@ function renderPlanTarget() {
 function prepareClassPlan() {
   showView("plan");
   renderPlanTarget();
-  el("discCount").value = String(CLASS_SET_DEFAULT.discrimination);
-  el("wordCount").value = String(CLASS_SET_DEFAULT.word);
+  // 이 수업에서 마지막으로 쓴 문항 수 · 속도 — 없으면 반 전체 기본값 (§95)
+  // 새로 고침해도 남게 탭 저장소에서 읽는다. 서버를 다시 켜면 수업 번호가 겹칠 수 있어 반 이름까지 맞아야 쓴다
+  const saved = readLastSet();
+  const last = room.id && saved && saved.classId === room.id
+    && saved.className === (room.live && room.live.class_name) ? saved : null;
+  el("discCount").value = String(last ? last.discrimination : CLASS_SET_DEFAULT.discrimination);
+  el("wordCount").value = String(last ? last.word : CLASS_SET_DEFAULT.word);
+  const hold = String(last ? last.holdMs : CLASS_HOLD_DEFAULT_MS);
+  for (const input of document.querySelectorAll('input[name="classSpeed"]')) input.checked = input.value === hold;
   if (!el("request").value.trim()) el("request").value = CLASS_REQUEST_EXAMPLE;
+}
+
+// 이 수업에서 마지막으로 승인한 세트의 문항 수 · 속도 (§95). 탭 저장소 — 교사 화면을 새로 고쳐도 남는다
+const LAST_SET_KEY = "fitsam.lastSet";
+function readLastSet() {
+  try { return JSON.parse(sessionStorage.getItem(LAST_SET_KEY) || "null"); } catch (error) { return null; }
+}
+function saveLastSet(value) {
+  try { sessionStorage.setItem(LAST_SET_KEY, JSON.stringify(value)); } catch (error) { /* 저장소를 못 쓰면 기본값 */ }
 }
 
 /** 계획을 만들 대상 이름. 수업 중이면 반 이름이다. */
@@ -4990,6 +5006,16 @@ async function startClassWithPlan() {
       plan_id: teacher.plan.plan_id,
       hold_ms: Number(speed ? speed.value : CLASS_HOLD_DEFAULT_MS),
     });
+    // 다음 세트의 ③ 에 다시 채울 값 — 이 수업 안에서만 (§95)
+    // 문항 수는 승인한 계획에서 센다 — [부스 체험 3문항] 처럼 칸을 거치지 않은 세트도 맞게
+    const planned = teacher.plan.items || [];
+    saveLastSet({
+      classId: room.id,
+      className: room.live ? room.live.class_name : "",
+      discrimination: planned.filter((item) => item.track === "discrimination").length,
+      word: planned.filter((item) => item.track === "word").length,
+      holdMs: Number(speed ? speed.value : CLASS_HOLD_DEFAULT_MS),
+    });
     teacher.plan.status = "approved";
     showView("live");
     renderClass();
@@ -5632,7 +5658,7 @@ el("tvBtn").addEventListener("click", () => {
   if (!tv) el("classOpenNote").textContent = "창이 막혔습니다. 주소창에 /tv 를 여세요.";
 });
 el("setNextBtn").addEventListener("click", () => {
-  // 다음 세트 — 앞 세트 계획은 이미 승인됐으니 내려놓고 ③ 을 반 전체 기본값으로 (§76 · §78)
+  // 다음 세트 — 앞 세트 계획은 이미 승인됐으니 내려놓고 ③ 을 이 수업의 마지막 값으로 (§76 · §78 · §95)
   teacher.plan = null;
   el("planView").hidden = true;
   prepareClassPlan();

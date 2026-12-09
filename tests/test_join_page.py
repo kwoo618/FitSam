@@ -403,3 +403,21 @@ def test_the_estop_note_clears_when_the_hand_moves_again_and_a_moved_device_is_t
     assert 'STUDENT_MOVED: "다른 기기에서 참여 중이에요.' in join
     assert 'failure.code === "STUDENT_MOVED"' in join
 
+
+def test_leftovers_after_a_set_or_class_are_cleared(client):
+    """지난 불편 (§95) — 수업이 없으면 TV 의 QR 그림도 지운다, 세트 사이 대기실에는 "오늘은 몇 %?" 가 없다,
+    ③ 으로 다시 오면 이 수업에서 마지막으로 쓴 문항 수 · 속도."""
+    tv = _page(client, "/tv.html")
+    assert 'el("qr").hidden = !url;' in tv
+    join = _page(client, "/join.html")
+    assert 'el("lobbyAsk").hidden = view.phase === "set_done";' in join
+    station = _page(client, "/station.html")
+    prepare = station[station.index("function prepareClassPlan("):]
+    prepare = prepare[:prepare.index("\n}\n")]
+    assert "saved.classId === room.id" in prepare and "saved.className ===" in prepare
+    start = station[station.index("async function startClassWithPlan("):]
+    start = start[:start.index("\n}\n")]
+    assert "saveLastSet({" in start and 'item.track === "discrimination"' in start
+    # 새로 고침해도 남는다 — 탭 저장소
+    assert 'sessionStorage.setItem(LAST_SET_KEY' in station
+

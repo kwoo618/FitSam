@@ -1025,15 +1025,14 @@ def rule_plan(
 
     # 기록이 없으면 "약점 쌍" 이라고 쓰지 않는다. 교사가 읽는 문장이
     # 측정하지 않은 것을 측정한 것처럼 말하면 안 된다 (§54).
+    # 교사가 읽는 문장이다 — 개발 용어(폴백 · LLM · 트랙) 없이 (§95)
     basis = (
-        "이 학습자는 기록이 없어 설정 순서의 기본 쌍과 첫 단 난이도에서"
+        "기록이 없어 기본 글자 쌍과 첫 단계 난이도로 골랐어요."
         if learner_history(context) == "none"
-        else "약점 쌍과 트랙별 현재 난이도에서"
+        else "약점 쌍과 판별 · 단어별 지금 난이도로 골랐어요."
     )
     return AgentPlan(
-        rationale=(
-            f"규칙 기반 폴백. LLM 계획을 쓸 수 없어 {basis} 문항을 생성했다."
-        ),
+        rationale=f"규칙으로 만든 기본 세트예요. AI를 쓰지 않았어요. {basis}",
         target_pairs=context.weakest_pairs,
         items=tuple(produced),
         estimated_seconds=estimate_seconds(config, produced),

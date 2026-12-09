@@ -558,6 +558,10 @@ def test_two_failed_regenerations_fall_back_to_the_rules(config, words, db):
     assert len(plan.items) == 4
     assert len(attempts) == 3
     assert all(a.report is not None and a.report.regenerate for a in attempts)
+    # 교사가 읽는 설명 — 개발 용어 없이 (§95)
+    assert plan.rationale.startswith("규칙으로 만든 기본 세트예요. AI를 쓰지 않았어요.")
+    for word in ("폴백", "LLM", "트랙"):
+        assert word not in plan.rationale
 
 
 def test_a_regeneration_tells_the_model_what_was_wrong(config, words, db):

@@ -258,7 +258,7 @@
   <section class="card lastRow">
     <div class="grow">
       <div class="label" id="lobbyLastLabel">지난 수업 판별</div>
-      <div><span class="big" id="lobbyLast">—</span> <span class="title" style="font-size: 13px">오늘은 몇 %?</span></div>
+      <div><span class="big" id="lobbyLast">—</span> <span class="title" style="font-size: 13px" id="lobbyAsk">오늘은 몇 %?</span></div>
     </div>
     <button class="linkBtn" type="button" data-go="me" disabled>내 기록</button>
   </section>
@@ -627,6 +627,8 @@ function renderLobby(view) {
   // 이번 세트에 답한 것이 없으면(세트 사이에 처음 들어온 학생) 예전대로 "지난 수업 판별" · "첫 수업이에요"
   const between = view.phase === "set_done" && view.summary && view.summary.by_track.discrimination.answered > 0;
   el("lobbyLastLabel").textContent = between ? "방금 세트 판별" : "지난 수업 판별";
+  // "오늘은 몇 %?" 는 첫 세트 전에만 — 세트 사이에는 방금 결과가 답이다 (§95)
+  el("lobbyAsk").hidden = view.phase === "set_done";
   if (between) {
     const set = view.summary.by_track.discrimination;
     el("lobbyLast").textContent = set.answered ? percent(set.correct / set.answered) : "—";

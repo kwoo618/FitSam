@@ -157,6 +157,9 @@ function render(payload) {
   el("progressView").hidden = lobby;
   if (lobby) {
     el("joinTitle").textContent = !open ? "곧 수업이 열려요" : phase === "set_done" ? "세트 끝 — 다음 세트를 기다려요" : "곧 시작해요";
+    // 수업이 없으면 QR 도 지운다 — 예전 QR 을 찍으면 닫힌 수업으로 간다 (§95)
+    el("qr").hidden = !url;
+    if (!url) state.url = "";
     drawQr(el("qr"), url, 10, "url");
     el("address").textContent = plain || "수업을 열면 주소가 나와요";
     el("count").textContent = String(open ? payload.students : 0);
