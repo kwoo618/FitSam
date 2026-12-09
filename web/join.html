@@ -819,6 +819,9 @@ function renderMe(view) {
     weak.append(make("span", "chip", `${item.pair[0]} · ${item.pair[1]}`));
     if (item.hint) weak.append(make("span", "label", item.hint));
   }
+  // 비어 있으면 제목만 남기지 않는다 (후속 R2)
+  if (!view.letters.strong.length) strong.append(make("span", "empty", "아직 없어요"));
+  if (!view.letters.weak.length) weak.append(make("span", "empty", "아직 없어요"));
   const depth = progress.depth_pairs;
   el("meNext").textContent = depth.unlocked
     ? "다음 단계가 열렸어요"

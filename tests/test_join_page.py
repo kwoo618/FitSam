@@ -164,3 +164,10 @@ def test_the_reading_speed_shows_discrimination_large_and_word_small(client):
     script = _script(body)
     assert "secondsOf(overall.discrimination)" in script
     assert "단어 ${wordSpeed}" in script
+
+
+def test_my_record_lists_say_so_when_empty(client):
+    """잘 읽는 글자 · 조금 더 볼 글자가 비면 제목만 남지 않고 한 줄이 나온다 (후속 R2)."""
+    page = _page(client, "/join.html")
+    assert 'if (!view.letters.strong.length) strong.append(make("span", "empty", "아직 없어요' in page
+    assert 'if (!view.letters.weak.length) weak.append(make("span", "empty", "아직 없어요' in page
