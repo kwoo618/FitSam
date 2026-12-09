@@ -1009,6 +1009,13 @@
      대각선은 하늘 바탕, 대각선 밖에서 일어난 칸은 노란 바탕, 설정의 혼동쌍 칸은
      주황 굵은 테두리. 색만으로 가르지 않게 등재 칸은 0 도 숫자로 적는다. */
   #teacherMode table.matrix { width: auto; }
+  #teacherMode .scope { font-weight: 800; color: var(--navy); margin: var(--sp-3) 0 0; }
+  #teacherMode button.namebtn {
+    border: none; background: none; padding: 0; min-height: 0;
+    color: var(--blue); font-weight: 800; text-decoration: underline; cursor: pointer;
+  }
+  #teacherMode button.namebtn[aria-pressed="true"] { color: var(--navy); text-decoration: none; }
+  #teacherMode #studentDetail h3 { margin-top: var(--sp-5); }
   #teacherMode .matrix th,
   #teacherMode .matrix td {
     min-width: 44px;
@@ -1925,7 +1932,8 @@ end_session(session_id=1)
       <div class="card">
         <h2>혼동 행렬</h2>
         <p class="note">
-          로봇손이 보여 준 글자를 학습자가 무엇으로 읽었는지 한 칸씩 센 격자입니다. 모든 학습자의 기록을 합쳐 셉니다.
+          로봇손이 보여 준 글자를 학습자가 무엇으로 읽었는지 한 칸씩 센 격자입니다. 처음에는 모든 학습자의 기록을 합쳐
+          셉니다. 아래 학생별 표에서 이름을 누르면 그 학생의 기록만 셉니다.
         </p>
         <!-- 읽는 법. 화면이 실제로 그리는 격자를 설명한다 — `/api/stats/confusion` 이
              `expected × given` 칸과 대각선을 준다 (DECISIONS §60 이 §59 의 쌍 목록 읽는 법을 대신한다) -->
@@ -1956,8 +1964,31 @@ end_session(session_id=1)
           <button id="statsRefresh">새로고침</button>
           <p class="note full">[판별] · [단어] 로 볼 트랙을 고릅니다. 격자는 저절로 바뀌지 않습니다 — 훈련이 끝난 뒤에는 [새로고침] 을 누릅니다.</p>
         </div>
+        <p class="scope" id="statsScope">반 전체 (모든 학습자)</p>
         <div id="statsView"></div>
         <div class="error" id="statsError"></div>
+      </div>
+      <!-- 학생별 표 · 학생 상세 (명세서 4장 ⑤). 서버를 바꾸지 않고 기존 창구만 쓴다:
+           /api/learners, /api/learners/{이름}/stats · /progress, 혼동 행렬의 learner_id -->
+      <div class="card" id="studentsCard">
+        <h2>학생별 강점 · 약점</h2>
+        <p class="note">
+          판별과 단어는 따로 셉니다. 순서 오류 · 평균 응답 · 강점 · 약점 쌍은 위에서 고른 트랙 기준입니다.
+          평균 응답은 손이 멈춘 때부터 답을 낸 때까지(서버 시각)입니다. 강점은 최근 문항에서 두 번 이상 보고
+          한 번도 다른 글자와 헷갈리지 않은 글자입니다. 이름을 누르면 위 혼동 행렬이 그 학생 것으로 바뀝니다.
+        </p>
+        <div id="studentsView"></div>
+        <div class="error" id="studentsError"></div>
+      </div>
+      <div class="card" id="studentDetail" hidden>
+        <h2 id="detailTitle"></h2>
+        <p class="note" id="detailSummary"></p>
+        <div id="detailBody"></div>
+        <div class="row">
+          <button id="detailRxBtn">1:1 처방 계획 만들기</button>
+          <button id="detailAllBtn">반 전체 보기</button>
+          <p class="note full">[1:1 처방 계획 만들기] 는 3. 문제 세트 화면에 이 학생 이름을 넣어 엽니다.</p>
+        </div>
       </div>
     </div>
   </div>
@@ -3145,6 +3176,11 @@ const teacher = {
   usage: "",
   track: "discrimination",
   logged: 0,
+  // 결과 화면에서 고른 학생 `{ name, id }`. 없으면 반 전체다.
+  learner: null,
+  // 학생별 표 · 혼동 행렬을 다시 부를 때마다 늘린다. 늦게 온 옛 응답이 새 것을 덮지 않게.
+  studentsLoad: 0,
+  statsLoad: 0,
 };
 
 /** 교사 모드의 호출. 학습자 모드의 `call()` 과 달리 코드를 문구로 옮기지 않는다.
@@ -3380,20 +3416,29 @@ function setTrack(track) {
 }
 
 async function loadStats() {
+  const ticket = ++teacher.statsLoad;
   el("statsError").textContent = "";
   const view = el("statsView");
   clear(view);
   add(view, "p", "note", "불러오는 중…");
+  el("statsScope").textContent = teacher.learner
+    ? `${teacher.learner.name} 의 기록만` : "반 전체 (모든 학습자)";
+  loadStudents();
 
+  // 학생을 고르면 그 학생의 격자다 (명세서 4장 ⑤ "학생 클릭 시 개인").
+  const scope = teacher.learner ? `&learner_id=${teacher.learner.id}` : "";
   let payload;
   try {
-    payload = await teacherCall("GET", `/api/stats/confusion?track=${teacher.track}`);
+    payload = await teacherCall("GET", `/api/stats/confusion?track=${teacher.track}${scope}`);
   } catch (error) {
+    if (ticket !== teacher.statsLoad) return;
     clear(view);
     el("statsError").textContent = error.message;
     return;
   }
 
+  // 그사이 다른 학생 · 트랙을 골랐으면 이 응답은 버린다 (범위 문구와 격자가 어긋나지 않게).
+  if (ticket !== teacher.statsLoad) return;
   clear(view);
   const label = TRACK_LABEL[teacher.track];
   if (!payload.items) {
@@ -3460,6 +3505,184 @@ function renderSkipped(view, skipped) {
   add(view, "p", "note",
       `글자 수가 다른 답 ${length}문항, 순서만 바뀐 답 ${order}문항은 ` +
       "어느 글자를 무엇으로 읽었는지 맞출 수 없어 격자에 넣지 않았습니다.");
+}
+
+// --------------------------------------------------------------------- //
+// 결과 — 학생별 표 · 학생 상세 (명세서 4장 ⑤)
+// 서버를 바꾸지 않는다. 학생 한 명마다 `/stats`(트랙별 정확도 · 순서 오류 · 평균 응답 ·
+// 약점 쌍 · 최근 문항 · 보여준 시간별 정확도)와 `/progress`(참여 수 · 수업별 정확도 ·
+// 깊이 쌍)를 부른다. 트랙은 합치지 않는다.
+// --------------------------------------------------------------------- //
+
+// 강점으로 칠 문턱 — 학생 화면 "잘 읽는 글자" 와 같은 값이다 (`STRONG_MIN_SHOWN` · `STRONG_TOP`).
+const STRONG_MIN_SHOWN = 2;
+const STRONG_TOP = 4;
+
+function secondsText(ms) {
+  return ms === null || ms === undefined ? "—" : `${(ms / 1000).toFixed(1)}초`;
+}
+
+/** 최근 문항에서 두 번 이상 보고 혼동 쌍에 한 번도 들지 않은 글자. 많이 본 순. */
+function strongLetters(trackStats) {
+  const shown = new Map();
+  for (const item of trackStats.recent_items || []) {
+    if (item.result === null || item.result === undefined) continue;
+    for (const letter of item.letters) shown.set(letter, (shown.get(letter) || 0) + 1);
+  }
+  const missed = new Set();
+  for (const c of trackStats.confusions || []) for (const letter of c.pair) missed.add(letter);
+  return [...shown.entries()]
+    .filter(([letter, n]) => n >= STRONG_MIN_SHOWN && !missed.has(letter))
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, STRONG_TOP)
+    .map(([letter]) => letter);
+}
+
+function weakPairs(trackStats, top) {
+  return (trackStats.confusions || []).slice(0, top)
+    .map((c) => `${c.pair[0]}↔${c.pair[1]} ${c.count}회`);
+}
+
+function depthText(depth) {
+  if (depth.unlocked) return "열림";
+  if (depth.items_remaining) return `잠김 · ${depth.items_remaining}문항 남음`;
+  return `잠김 · 기준 ${pct(depth.min_accuracy)}`;
+}
+
+async function loadStudents() {
+  const ticket = ++teacher.studentsLoad;
+  el("studentsError").textContent = "";
+  let rows;
+  try {
+    const names = (await teacherCall("GET", "/api/learners")).learners || [];
+    rows = await Promise.all(names.map(async (name) => {
+      const path = encodeURIComponent(name);
+      const [stats, progress] = await Promise.all([
+        teacherCall("GET", `/api/learners/${path}/stats`),
+        teacherCall("GET", `/api/learners/${path}/progress`),
+      ]);
+      return { name, stats, progress };
+    }));
+  } catch (error) {
+    if (ticket === teacher.studentsLoad) {
+      clear(el("studentsView"));
+      el("studentsError").textContent = error.message;
+    }
+    return;
+  }
+  if (ticket !== teacher.studentsLoad) return;
+  // 답한 문항이 없는 이름(계획만 만든 이름 등)은 표에 넣지 않는다.
+  const answered = (row) =>
+    Object.values(row.stats.by_track).some((t) => t.answered > 0);
+  const students = rows.filter((row) => row.stats.learner_id !== null && answered(row));
+  renderStudents(students, rows.length - students.length);
+  const picked = teacher.learner && students.find((row) => row.name === teacher.learner.name);
+  if (teacher.learner && !picked) {
+    // 고른 학생이 목록에서 빠졌다 — 반 전체로 돌아간다 (격자 · 범위 문구도 함께).
+    selectLearner(null);
+    return;
+  }
+  renderStudentDetail(picked || null);
+}
+
+function renderStudents(students, hidden) {
+  const view = el("studentsView");
+  clear(view);
+  const label = TRACK_LABEL[teacher.track];
+  if (!students.length) {
+    add(view, "p", "empty", "아직 답한 학생이 없습니다.");
+    return;
+  }
+  const table = add(view, "table", "students");
+  const head = add(add(table, "thead"), "tr");
+  for (const title of ["학생", "판별 정확도", "단어 정확도", `순서 오류 (${label})`,
+                       `평균 응답 (${label})`, `강점 (${label})`, `약점 쌍 (${label})`, "깊이 쌍 단계"]) {
+    add(head, "th", null, title).scope = "col";
+  }
+  const body = add(table, "tbody");
+  for (const row of students) {
+    const tracks = row.stats.by_track;
+    const mine = tracks[teacher.track];
+    const tr = add(body, "tr");
+    const nameCell = add(tr, "td");
+    const button = add(nameCell, "button", "namebtn", row.name);
+    button.type = "button";
+    button.setAttribute("aria-pressed", String(!!teacher.learner && teacher.learner.name === row.name));
+    button.addEventListener("click", () => selectLearner(row));
+    for (const track of ["discrimination", "word"]) {
+      add(tr, "td", null, tracks[track].answered ? pct(tracks[track].accuracy) : "—");
+    }
+    add(tr, "td", null, mine.answered ? pct(mine.order_error_rate) : "—");
+    add(tr, "td", null, secondsText(mine.avg_response_ms));
+    add(tr, "td", "letters", strongLetters(mine).join(" · ") || "—");
+    add(tr, "td", null, weakPairs(mine, 2).join(" · ") || "없음");
+    add(tr, "td", null, depthText(row.progress.depth_pairs));
+  }
+  if (hidden) {
+    add(view, "p", "note", `답한 문항이 없는 이름 ${hidden}개는 표에 넣지 않았습니다.`);
+  }
+}
+
+/** 학생을 고른다. 혼동 행렬은 트랙 고르기(`setTrack`)를 거쳐 다시 그린다. */
+function selectLearner(row) {
+  teacher.learner = row ? { name: row.name, id: row.stats.learner_id } : null;
+  setTrack(teacher.track);
+}
+
+function renderStudentDetail(row) {
+  const card = el("studentDetail");
+  card.hidden = !row;
+  if (!row) return;
+  const label = TRACK_LABEL[teacher.track];
+  const tracks = row.stats.by_track;
+  const mine = tracks[teacher.track];
+  el("detailTitle").textContent = `${row.name} 자세히 보기`;
+  el("detailRxBtn").textContent = `${row.name} 1:1 처방 계획 만들기`;
+  el("detailSummary").textContent =
+    `지금까지 ${row.progress.sessions}번 참여 · 판별 답 ${tracks.discrimination.answered}번 · ` +
+    `단어 답 ${tracks.word.answered}번`;
+  const body = el("detailBody");
+  clear(body);
+
+  add(body, "h3", "sub", `수업별 ${label} 정확도`);
+  const sessions = (row.progress.by_track[teacher.track] || {}).sessions || [];
+  if (!sessions.length) {
+    add(body, "p", "empty", `${label} 기록이 없습니다.`);
+  } else {
+    const table = add(body, "table");
+    const head = add(table, "tr");
+    for (const title of ["차례", "날짜", "맞힘 / 답", "정확도"]) add(head, "th", null, title);
+    for (const point of sessions) {
+      const tr = add(table, "tr");
+      add(tr, "td", null, `${point.ordinal}번째`);
+      add(tr, "td", null, sessionWhen(point.started_at));
+      add(tr, "td", null, `${point.correct} / ${point.answered}`);
+      add(tr, "td", null, pct(point.accuracy));
+    }
+  }
+
+  add(body, "h3", "sub", `보여준 시간별 정확도 (${label})`);
+  const buckets = mine.accuracy_by_hold_ms || [];
+  if (!buckets.length) {
+    add(body, "p", "empty", `${label} 기록이 없습니다.`);
+  } else {
+    const table = add(body, "table");
+    const head = add(table, "tr");
+    for (const title of ["한 글자를 보여준 시간", "맞힘 / 답", "정확도"]) add(head, "th", null, title);
+    for (const bucket of buckets) {
+      const tr = add(table, "tr");
+      add(tr, "td", null, secondsText(bucket.hold_ms));
+      add(tr, "td", null, `${bucket.correct} / ${bucket.answered}`);
+      add(tr, "td", null, pct(bucket.accuracy));
+    }
+  }
+
+  add(body, "h3", "sub", `강점 · 약점 (${label})`);
+  const terms = add(body, "ul", "terms");
+  add(terms, "li", null, `강점: ${strongLetters(mine).join(" · ") || "아직 없음"}`);
+  add(terms, "li", null, `약점 쌍: ${weakPairs(mine, 3).join(" · ") || "없음"}`);
+  add(terms, "li", null, `평균 응답: ${secondsText(mine.avg_response_ms)}`);
+  add(terms, "li", null, `깊이 쌍: ${depthText(row.progress.depth_pairs)}`);
 }
 
 // --------------------------------------------------------------------- //
@@ -3788,6 +4011,12 @@ el("lockResetBtn").addEventListener("click", resetLock);
 el("trackDiscrimination").addEventListener("click", () => setTrack("discrimination"));
 el("trackWord").addEventListener("click", () => setTrack("word"));
 el("statsRefresh").addEventListener("click", loadStats);
+el("detailAllBtn").addEventListener("click", () => selectLearner(null));
+el("detailRxBtn").addEventListener("click", () => {
+  if (!teacher.learner) return;
+  el("planLearner").value = teacher.learner.name;
+  showView("plan");
+});
 
 // 기동은 `startTeacher()` 가 한다 — 교사 모드를 처음 열 때다.
 

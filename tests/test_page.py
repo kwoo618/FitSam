@@ -699,3 +699,55 @@ def test_the_training_screen_still_asks_for_a_name(client):
     learner = _learner_markup(body)
     assert 'id="name"' in learner
     assert "learner_name: name" in body
+
+
+# --------------------------------------------------------------------------- #
+# 결과 탭 — 학생별 표 · 학생 상세 (핏샘 v2 명세서 4장 ⑤)
+# --------------------------------------------------------------------------- #
+
+def test_the_student_table_uses_only_the_existing_record_apis(client):
+    """학생별 표 · 상세는 서버를 바꾸지 않고 기존 창구 셋만 부른다. 학생 혼동 행렬은
+    `loadStats()` 의 `learner_id` 로 — 혼동 행렬을 부르는 곳은 여전히 한 곳이다."""
+    body = _page(client)
+    students = _function(body, "loadStudents")
+    assert re.findall(r'"/api/[^"`]*|`/api/[^`]*', students) == [
+        '"/api/learners',
+        "`/api/learners/${path}/stats",
+        "`/api/learners/${path}/progress",
+    ]
+    assert "learner_id=${teacher.learner.id}" in _function(body, "loadStats")
+    # 학생을 고르면 트랙 고르기를 거쳐 격자를 다시 그린다 (새 `loadStats` 호출처가 없다)
+    assert "setTrack(teacher.track);" in _function(body, "selectLearner")
+
+
+def test_the_student_table_keeps_the_tracks_apart(client):
+    """판별 · 단어 정확도는 칸이 따로고, 나머지 칸은 고른 트랙 하나의 값이다. 합친 숫자가 없다."""
+    table = _function(_page(client), "renderStudents")
+    assert '["discrimination", "word"]' in table
+    assert "tracks[teacher.track]" in table
+    assert "accuracy +" not in table and "answered +" not in table
+
+
+def test_the_student_detail_lives_only_in_teacher_mode(client):
+    body = _page(client)
+    learner = _learner_markup(body)
+    for marker in ("studentsView", "studentDetail", "detailRxBtn"):
+        assert marker not in learner, marker
+    assert 'id="studentDetail" hidden' in body
+
+
+def test_the_strong_letter_threshold_matches_the_student_screen(client):
+    """결과 탭의 강점 문턱은 학생 화면 "잘 읽는 글자" 와 같은 값이다 (서버 `api.py` 에서 옮김)."""
+    from server.routes import api
+
+    body = _page(client)
+    assert f"const STRONG_MIN_SHOWN = {api.STRONG_MIN_SHOWN};" in body
+    assert f"const STRONG_TOP = {api.STRONG_TOP};" in body
+
+
+def test_late_answers_do_not_overwrite_a_newer_matrix_or_table(client):
+    body = _page(client)
+    stats = _function(body, "loadStats")
+    assert "const ticket = ++teacher.statsLoad;" in stats
+    assert stats.count("if (ticket !== teacher.statsLoad) return;") == 2
+    assert "const ticket = ++teacher.studentsLoad;" in _function(body, "loadStudents")
