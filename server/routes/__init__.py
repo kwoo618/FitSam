@@ -332,7 +332,7 @@ def create_app(station: Optional[Station] = None, **kwargs: object) -> FastAPI:
         yield
 
     app = FastAPI(
-        title="spellhand", docs_url=None, redoc_url=None, lifespan=lifespan
+        title="FITSAM", docs_url=None, redoc_url=None, lifespan=lifespan
     )
     app.state.station = station
 

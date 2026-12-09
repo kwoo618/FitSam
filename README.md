@@ -1,4 +1,14 @@
-# spellhand
+# 핏샘(FITSAM)
+
+> **교사는 설계하고, 학생은 보고 익히는 맞춤형 지문자 로봇손**
+
+핏샘은 CURI(코드 이름 `spellhand`, 커밋 `746d432`)에서 갈라진 v2 다. 교사 PC 1대 + 교탁 로봇손
+1대 + 학생 각자 기기(1:N)로 수업한다. 교사 PC가 서버이고 클라우드는 없다. v2 사양은
+[`docs/핏샘_v2_명세서.md`](docs/핏샘_v2_명세서.md) 에 있다.
+
+코드 안의 이름(파이썬 패키지, DB 파일 `station.db`, 환경변수 `SPELLHAND_*`, MCP 서버 이름
+`spellhand`)은 그대로 둔다 — 바꾸면 기존 설정·기록이 깨진다. 아래 본문은 CURI 때 쓴 것이며,
+v2에서 달라진 것은 각 절에 따로 적는다.
 
 5서보 로봇손이 영어 지문자(ASL 알파벳)를 만들고, 학습자는 그 손을 **읽는** 연습을 하는
 훈련 스테이션이다. 캡스톤 과제로, 하드웨어는 전기공학 전공이, 이 저장소(소프트웨어·AI)는
@@ -52,8 +62,8 @@
 **준비물:** Python **3.12** (`py -0p` 로 목록에 3.12 가 보여야 한다), Git.
 
 ```powershell
-git clone https://github.com/kwoo618/spellhand.git
-cd spellhand
+git clone https://github.com/kwoo618/FitSam.git
+cd FitSam
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
@@ -334,7 +344,7 @@ notepad "$env:APPDATA\Claude\claude_desktop_config.json"
 > 실제로 이렇게 깨진 적이 있다. 파일에는 아래 JSON 만 들어간다.
 
 **3. `mcpServers` 에 `spellhand` 를 넣는다.** `<프로젝트 경로>` 두 곳을 저장소의
-**절대 경로**로 바꾼다. JSON 안에서는 `\` 를 `\\` 로 두 번 쓴다 (예: `D:\\projects\\spellhand`).
+**절대 경로**로 바꾼다. JSON 안에서는 `\` 를 `\\` 로 두 번 쓴다 (예: `D:\\projects\\FitSam`).
 
 ```json
 {

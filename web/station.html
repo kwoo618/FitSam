@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>지문자 읽기</title>
+<title>핏샘 · 지문자 읽기</title>
 <style>
   /* 한 화면, 두 모드. 학습자 모드와 교사 모드는 **섞지 않는다** (DECISIONS.md §52).
      학습자가 자기 혼동 쌍을 보고 문항을 풀면 순수 판별이 아니게 된다.
@@ -130,6 +130,15 @@
     margin: 0;
     font: 400 1.75rem/1 var(--display);
     letter-spacing: 0.03em;
+  }
+  .topbar .brandLatin { font: 700 0.9rem/1 var(--latin); letter-spacing: 0.12em; }
+  .topbar .tagline {
+    grid-column: 3;
+    grid-row: 1;
+    justify-self: end;
+    margin: 0;
+    font-size: 0.85rem;
+    text-align: right;
   }
   .countBadge {
     grid-column: 1;
@@ -1117,7 +1126,8 @@
   <!-- 머리 줄. 글자 수는 서버가 준 목록으로 채운다 (§56, §57) -->
   <header class="topbar">
     <span class="countBadge" id="letterCount" hidden></span>
-    <h1>지문자 읽기</h1>
+    <h1>핏샘 <span class="brandLatin">FITSAM</span></h1>
+    <p class="tagline">교사는 설계하고, 학생은 보고 익히는 맞춤형 지문자 로봇손</p>
   </header>
 
   <nav class="tabs" aria-label="화면">
@@ -1155,7 +1165,7 @@
     <!-- 홈 — 처음 여는 화면. 무엇을 하는 도구인지, 어떻게 진행되는지를 여기서
          다 알 수 있게 한다. 길게 쓰지 않는다 — 읽고 바로 시작한다 (DECISIONS §57) -->
     <main id="homeView">
-      <h2 class="hero">지문자 읽기 훈련</h2>
+      <h2 class="hero">핏샘 지문자 읽기</h2>
       <!-- 무엇인가 — 2~3문장. 만드는 연습이 아니라 읽는 연습이다 (§57, §59) -->
       <p class="lead">
         로봇손이 미국 수어의 지문자(손가락으로 쓰는 알파벳)를 한 글자씩 만듭니다.<br>
