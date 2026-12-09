@@ -101,7 +101,8 @@ def test_the_page_opens_on_the_guide(client):
     body = _page(client)
     assert '<main id="homeView">' in body
     assert '<main id="trainView" hidden>' in body
-    assert 'const DEFAULT_VIEW = { learner: "home", teacher: "plan" };' in body
+    # 교사 모드는 핏샘 v2 의 첫 탭 [1. 수업 준비] 로 연다 (명세서 3장, DECISIONS §66).
+    assert 'const DEFAULT_VIEW = { learner: "home", teacher: "setup" };' in body
 
 
 def test_the_guide_explains_the_session_without_leaving_the_page(client):

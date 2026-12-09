@@ -1,0 +1,407 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>핏샘 · 수업 참여</title>
+<style>
+  /* 학생 화면 (명세서 4장 "학생 화면" 0 ~ 7, 시안 Student* · Learner).
+     휴대폰 기준 430 폭, 모니터에서는 가운데 정렬.
+
+     지키는 규칙
+     - 색은 명세서 3장 토큰. 시안의 그라데이션은 단색으로 둔다 — 그라데이션·그림자·흐림을
+       쓰지 않는다 (DECISIONS §57 · §58 → §66).
+     - 손이 움직이는 동안(watch)은 남색 화면, 글자를 적지 않는다 (명세서 3장).
+     - 문항이 진행 중인 화면(watch · answer)에는 정답도 짝 힌트도 없다. 짝 힌트는
+       시범(demo) · 정답 공개(reveal) · 내 기록(me)에만 있다 (DECISIONS §65).
+     - 영어 코드 · ms 단위 · 서버 원문을 학생 화면에 쓰지 않는다. 시간은 "초".
+     - 글꼴은 이 서버가 낸다. 외부 주소를 부르지 않는다. */
+  @font-face { font-family: "Gothic A1"; font-weight: 400; font-display: swap;
+               src: url("fonts/GothicA1-Regular.woff2") format("woff2"); }
+  @font-face { font-family: "Gothic A1"; font-weight: 500; font-display: swap;
+               src: url("fonts/GothicA1-Medium.woff2") format("woff2"); }
+  @font-face { font-family: "Gothic A1"; font-weight: 700; font-display: swap;
+               src: url("fonts/GothicA1-Bold.woff2") format("woff2"); }
+  @font-face { font-family: "Gothic A1"; font-weight: 900; font-display: swap;
+               src: url("fonts/GothicA1-Black.woff2") format("woff2"); }
+  @font-face { font-family: "Outfit"; font-weight: 100 900; font-display: swap;
+               src: url("fonts/Outfit.woff2") format("woff2"); }
+  :root {
+    --band: #2466E8;
+    --blue: #2466E8;
+    --navy: #102654;
+    --text: #1A2540;
+    --muted: #5E6D84;   /* 시안 #6B7A90 은 4.5:1 미만 (§66) */
+    --bg: #F3F8FF;
+    --tint: #E8F2FF;
+    --line: #D9E6F7;
+    --yellow: #FFDA52;
+    --yellow-soft: #FFF4CC;
+    --green: #2F8067;
+    --green-soft: #E5F6EE;
+    --red: #BD374D;
+    --pink: #FDEBF0;
+    --pink-ink: #B03048;   /* 시안 #D0455C 는 분홍 바탕 3.9:1 (§66) */
+    --night: #172F60;
+    --night-ink: #B8C6E3;
+    --latin: "Outfit", "Gothic A1", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--bg); }
+  body {
+    margin: 0 auto;
+    max-width: 430px;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg);
+    color: var(--text);
+    font: 400 16px/1.6 "Gothic A1", system-ui, sans-serif;
+    word-break: keep-all;
+  }
+  [hidden] { display: none !important; }
+  body[data-screen="watch"], html:has(body[data-screen="watch"]) { background: var(--night); color: #fff; }
+
+  /* ---- 머리 · 진행 막대 · 아래 탭 ---- */
+  .head { flex: none; height: 52px; padding: 0 16px; background: var(--band); color: #fff; display: flex; align-items: center; gap: 8px; }
+  .head img { width: 34px; height: 34px; border-radius: 8px; display: block; }
+  .head b { font-size: 20px; }
+  .head .latin { font: 700 10px var(--latin); letter-spacing: 0.08em; opacity: 0.9; margin-top: 4px; }
+  .head .grow { flex: 1; }
+  .pill { display: inline-flex; align-items: center; padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+  .head .pill { background: #fff; color: var(--blue); }
+  .progress { flex: none; display: flex; align-items: center; gap: 14px; padding: 18px 20px 0; }
+  .progress .n { font-size: 15px; font-weight: 500; color: var(--navy); font-variant-numeric: tabular-nums; }
+  .progress .track { flex: 1; height: 5px; border-radius: 3px; background: #DCE6F5; }
+  .progress .fill { display: block; height: 100%; width: 0; border-radius: 3px; background: var(--blue); }
+  body[data-screen="watch"] .progress .n { color: #fff; }
+  body[data-screen="watch"] .progress .track { background: rgba(255, 255, 255, 0.25); }
+  body[data-screen="watch"] .progress .fill { background: var(--yellow); }
+  .timer { background: var(--yellow-soft); color: var(--navy); }
+  .tabs { flex: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); background: #fff; border-top: 1px solid var(--line); }
+  .tabs button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 0 14px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 11px; font-weight: 700; cursor: pointer; }
+  .tabs button[aria-current="page"] { color: var(--blue); }
+  .tabs svg { width: 22px; height: 22px; }
+
+  /* ---- 본문 공통 ---- */
+  main { flex: 1; display: flex; flex-direction: column; gap: 14px; padding: 18px 0 24px; }
+  h1 { margin: 4px 24px 0; font-size: 24px; font-weight: 700; line-height: 1.35; color: var(--navy); }
+  .sub { margin: 0 24px; font-size: 12px; color: var(--muted); }
+  .card { margin: 0 20px; padding: 20px; background: #fff; border: 1px solid var(--line); border-radius: 18px; }
+  .card .label { font-size: 12px; color: var(--muted); }
+  .card .title { font-size: 16px; font-weight: 700; color: var(--navy); }
+  .tag { background: var(--tint); color: var(--blue); }
+  .grow { flex: 1; }
+  .foot { flex: none; padding: 0 20px 22px; }
+  .go { display: flex; width: 100%; height: 54px; align-items: center; justify-content: center; border: 0; border-radius: 12px; background: var(--band); color: #fff; font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; }
+  .go:disabled { opacity: 0.45; cursor: default; }
+  .go:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid var(--navy); outline-offset: 2px; }
+  .note { margin: 10px 0 0; text-align: center; font-size: 12px; color: var(--muted); }
+  .error { margin: 10px 20px 0; color: var(--red); font-size: 13px; font-weight: 700; text-align: center; }
+  .error:empty { display: none; }
+  .fields { display: flex; gap: 12px; }
+  .fields > div { flex: 1; min-width: 0; }
+  label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+  input[type="text"] { width: 100%; height: 48px; padding: 0 14px; border: 1px solid var(--line); border-radius: 12px; background: #fff; color: var(--text); font: inherit; font-size: 16px; }
+  .letter { font-family: var(--latin); }
+
+  /* ---- 0 참여 ---- */
+  .classCard { display: flex; align-items: flex-end; gap: 12px; margin-top: 10px; }
+  .className { font-size: 32px; font-weight: 700; color: var(--navy); line-height: 1.2; }
+  .classCard img { width: 88px; height: 88px; border-radius: 20px; display: block; flex: none; }
+  .kicker { margin-top: 22px; font: 700 10px var(--latin); color: var(--blue); letter-spacing: 0.04em; }
+
+  /* ---- 1 대기실 ---- */
+  .wait { margin: 0 20px; padding: 20px; border-radius: 18px; background: var(--band); color: #fff; text-align: center; display: flex; flex-direction: column; align-items: center; }
+  .wait img { width: 80px; height: 80px; border-radius: 18px; display: block; }
+  .wait .big { font-size: 26px; font-weight: 700; margin-top: 8px; }
+  .wait p { margin: 8px 0 12px; font-size: 13px; opacity: 0.92; }
+  .wait .pill { background: var(--yellow-soft); color: var(--navy); }
+  .modes { display: flex; gap: 8px; margin-top: 12px; }
+  .modes button { flex: 1; height: 44px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--navy); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+  .modes button[aria-pressed="true"] { border-color: var(--band); background: var(--band); color: #fff; }
+  .modes button:disabled { cursor: default; }
+  .lastRow { display: flex; align-items: center; gap: 10px; }
+  .lastRow .big { font-size: 26px; font-weight: 500; color: var(--blue); }
+  .linkBtn { border: 0; background: none; color: var(--blue); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+
+  /* ---- 2 시범 ---- */
+  .demoLetter { margin: 4px 0; text-align: center; font: 700 96px/1.1 var(--latin); color: var(--blue); }
+  .pairRow { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 10px; }
+  .pairRow .letter { font-size: 40px; font-weight: 700; color: var(--navy); }
+  .pairRow .vs { font-size: 13px; color: var(--muted); text-align: center; }
+  .pairBox { background: var(--yellow-soft); border-color: var(--yellow-soft); }
+
+  /* ---- 3 손을 보세요 — 남색, 글자 없음 ---- */
+  .watch { flex: 1; display: flex; flex-direction: column; align-items: center; padding: 70px 28px 0; text-align: center; }
+  .rings { width: 140px; height: 140px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.18); display: grid; place-items: center; }
+  .rings > span { width: 96px; height: 96px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.22); display: grid; place-items: center; }
+  .rings > span > span { width: 52px; height: 52px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.3); display: grid; place-items: center; }
+  .rings i { width: 18px; height: 18px; border-radius: 50%; background: var(--yellow); }
+  .watch .pill { margin-top: 50px; background: var(--yellow); color: var(--navy); padding: 7px 22px; }
+  .watch h1 { margin: 22px 0 0; font-size: 44px; color: #fff; line-height: 1.3; }
+  .watch p { margin: 22px 0 0; font-size: 13px; line-height: 1.7; color: var(--night-ink); }
+
+  /* ---- 4 답하기 ---- */
+  .slots { display: flex; justify-content: center; flex-wrap: wrap; gap: 12px; margin-top: 6px; min-height: 52px; }
+  .slot { width: 52px; height: 52px; border-radius: 10px; border: 1px solid var(--blue); background: var(--tint); color: var(--blue); display: grid; place-items: center; font: 500 24px var(--latin); }
+  .slot.empty { border-color: var(--line); background: #fff; color: var(--muted); font-size: 20px; }
+  .keys { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 0 20px; }
+  .keys button { height: 50px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--navy); font: 500 22px var(--latin); cursor: pointer; }
+  .keys button.erase { background: #EEF2F7; color: var(--muted); font: 700 14px "Gothic A1", sans-serif; }
+  .keys button:disabled { opacity: 0.45; cursor: default; }
+  .typed { width: 100%; height: 56px; text-align: center; font: 600 26px var(--latin); letter-spacing: 0.3em; text-transform: uppercase; }
+
+  /* ---- 5 정답 공개 ---- */
+  .verdictBadge { display: grid; place-items: center; width: 56px; height: 56px; margin: 0 auto; border-radius: 50%; background: var(--green-soft); color: var(--green); font-size: 28px; font-weight: 900; }
+  .verdictBadge.wrong { background: var(--pink); color: var(--pink-ink); }
+  .compare { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 8px 12px; }
+  .compare .cells { display: flex; gap: 8px; flex-wrap: wrap; }
+  .compare .cell { width: 44px; height: 44px; border-radius: 10px; border: 1px solid var(--line); display: grid; place-items: center; font: 500 22px var(--latin); color: var(--navy); }
+  .compare .cell.ok { border-color: var(--green); }
+  .compare .cell.bad { border: 2px solid var(--red); color: var(--pink-ink); background: var(--pink); }
+
+  /* ---- 6 수업 끝 · 7 내 기록 ---- */
+  .big { font-size: 40px; font-weight: 700; color: var(--blue); }
+  .bar { height: 8px; border-radius: 4px; background: #DCE6F5; margin-top: 8px; }
+  .bar > span { display: block; height: 100%; width: 0; border-radius: 4px; background: var(--blue); }
+  .twoUp { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0 20px; }
+  .twoUp .card, .threeUp .card { margin: 0; padding: 14px; }
+  .threeUp { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0 20px; }
+  .stat { font-size: 22px; font-weight: 700; color: var(--navy); }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .chips .chip { min-width: 36px; height: 36px; padding: 0 8px; border-radius: 10px; background: var(--tint); color: var(--blue); display: grid; place-items: center; font: 500 18px var(--latin); }
+  .trend { display: flex; align-items: flex-end; gap: 10px; height: 120px; margin-top: 10px; }
+  .trend .col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; height: 100%; font-size: 11px; color: var(--muted); }
+  .trend .col i { display: block; width: 100%; max-width: 36px; border-radius: 6px 6px 0 0; background: var(--tint); }
+  .trend .col:last-child i { background: var(--blue); }
+  .empty { color: var(--muted); font-size: 13px; }
+
+  /* ---- 멈춤 ---- */
+  .paused { background: var(--pink); border-color: var(--pink); color: var(--pink-ink); text-align: center; font-weight: 700; }
+
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body data-screen="join">
+
+<!-- 머리 — 참여 · 대기실 · 시범 · 수업 끝 · 내 기록 -->
+<header class="head" id="head">
+  <img src="img/fitsam_icon.png" alt="핏샘 아이콘" width="34" height="34">
+  <b>핏샘</b><span class="latin">FITSAM</span>
+  <span class="grow"></span>
+  <span class="pill" id="headPill" hidden></span>
+</header>
+
+<!-- 진행 막대 — 손을 보세요 · 답하기 · 정답 공개 (머리 대신) -->
+<div class="progress" id="progress" hidden>
+  <span class="n" id="progressText"></span>
+  <span class="track"><span class="fill" id="progressFill"></span></span>
+  <span class="pill timer" id="timer" hidden></span>
+</div>
+
+<!-- 0 참여 -->
+<main id="screenJoin" data-screen="join">
+  <section class="card">
+    <div><span class="pill tag">참여할 수업</span></div>
+    <div class="classCard">
+      <div class="grow">
+        <div class="className" id="joinClassName">수업 대기 중</div>
+        <p class="sub" style="margin: 10px 0 0">교탁 위 로봇손이 보여주는<br>지문자를 읽고 답합니다.</p>
+      </div>
+      <img src="img/fitsam_icon.png" alt="핏샘 아이콘" width="88" height="88">
+    </div>
+  </section>
+  <section class="card">
+    <div class="fields">
+      <div><label for="studentNo">학번</label><input type="text" id="studentNo" inputmode="numeric" autocomplete="off"></div>
+      <div><label for="studentName">이름</label><input type="text" id="studentName" autocomplete="off"></div>
+    </div>
+    <p class="sub" style="margin: 14px 0 0">내 기록은 학번으로 쌓여요. 이 기기는 다음에 학번과 이름을 기억해요.</p>
+  </section>
+  <p class="error" id="joinError" role="alert"></p>
+  <div class="grow"></div>
+  <div class="foot">
+    <button class="go" id="joinBtn" type="button" disabled>참여하기</button>
+    <p class="note" id="joinNote">선생님이 수업을 열면 참여할 수 있어요.</p>
+    <p class="note">교사는 교사 PC에서 접속해 주세요</p>
+  </div>
+</main>
+
+<!-- 1 대기실 -->
+<main id="screenLobby" data-screen="lobby" hidden>
+  <h1 id="lobbyHello">반가워요!<br>선생님이 곧 시작해요</h1>
+  <section class="wait">
+    <img src="img/fitsam_icon.png" alt="핏샘 아이콘" width="80" height="80">
+    <div class="big">대기 중이에요</div>
+    <p>모두 들어오면 선생님이 문제를 시작해요.<br>시작하면 이 화면이 저절로 바뀌어요.</p>
+    <span class="pill" id="lobbyCount">함께하는 친구 0명</span>
+  </section>
+  <section class="card">
+    <div class="title">답 입력 방법</div>
+    <div class="label">수업이 시작되면 바꿀 수 없어요</div>
+    <div class="modes" id="modes" role="group" aria-label="답 입력 방법">
+      <button type="button" data-mode="buttons" aria-pressed="true" disabled>버튼</button>
+      <button type="button" data-mode="typing" aria-pressed="false" disabled>타자</button>
+      <button type="button" data-mode="drag" aria-pressed="false" disabled>끌어 놓기</button>
+    </div>
+  </section>
+  <section class="card lastRow">
+    <div class="grow">
+      <div class="label">지난 수업 판별</div>
+      <div><span class="big" id="lobbyLast" style="font-size: 26px">—</span> <span class="title" style="font-size: 13px">오늘은 몇 %?</span></div>
+    </div>
+    <button class="linkBtn" type="button" data-go="me" disabled>내 기록</button>
+  </section>
+</main>
+
+<!-- 2 선생님 글자 시범 — 기록 없음. 짝 힌트를 보여주는 곳 (§65) -->
+<main id="screenDemo" data-screen="demo" hidden>
+  <h1>로봇손과 화면을<br>번갈아 보세요</h1>
+  <section class="card">
+    <div class="label">지금 로봇손이 보여주는 글자</div>
+    <div class="demoLetter" id="demoLetter">?</div>
+    <p class="sub" style="margin: 0; text-align: center" id="demoFingers"></p>
+  </section>
+  <section class="card pairBox" id="demoPair" hidden>
+    <div class="label">헷갈리기 쉬운 짝</div>
+    <div class="pairRow" id="demoPairRow"></div>
+  </section>
+  <p class="note">시범은 채점하지 않아요. 문제가 시작되면 화면에 글자가 보이지 않아요.</p>
+</main>
+
+<!-- 3 손을 보세요 — 남색, 글자 · 짝 힌트 없음 -->
+<main id="screenWatch" data-screen="watch" hidden>
+  <div class="watch">
+    <div class="rings" aria-hidden="true"><span><span><i></i></span></span></div>
+    <span class="pill">손이 움직이고 있어요</span>
+    <h1>화면 말고<br>손을 보세요</h1>
+    <p>글자 사이에 중립 자세가 지나가면<br>“여기서 글자가 바뀐다”는 신호예요.</p>
+  </div>
+</main>
+
+<!-- 4 답하기 — 정답 · 짝 힌트 없음 -->
+<main id="screenAnswer" data-screen="answer" hidden>
+  <h1>방금 본 글자를<br>차례대로 골라요</h1>
+  <p class="sub">정답이 공개되기 전까지 고칠 수 있어요</p>
+  <section class="card">
+    <div class="label">내 답</div>
+    <div class="slots" id="slots"></div>
+    <input type="text" class="typed" id="typed" autocomplete="off" aria-label="내 답 입력" hidden>
+  </section>
+  <div class="sub" style="font-size: 14px; font-weight: 700; color: var(--navy)">글자 선택</div>
+  <div class="keys" id="keys"></div>
+  <div class="grow"></div>
+  <div class="foot"><button class="go" id="submitBtn" type="button" disabled>제출하기</button></div>
+</main>
+
+<!-- 5 정답 공개 — 칸별 비교, 짝 힌트 (§65) -->
+<main id="screenReveal" data-screen="reveal" hidden>
+  <div class="verdictBadge" id="verdictBadge" aria-hidden="true">✓</div>
+  <h1 id="verdictTitle" style="text-align: center">맞았어요!</h1>
+  <section class="card">
+    <div class="compare" id="compare"></div>
+  </section>
+  <section class="card pairBox" id="revealPair" hidden>
+    <div class="label">헷갈리기 쉬운 짝</div>
+    <div class="pairRow" id="revealPairRow"></div>
+  </section>
+  <div class="grow"></div>
+  <p class="note">다음 문제를 기다려요</p>
+</main>
+
+<!-- 6 수업 끝 -->
+<main id="screenDone" data-screen="done" hidden>
+  <h1 id="doneTitle">수고했어요!</h1>
+  <section class="card">
+    <div class="label">오늘 판별 정답률</div>
+    <div class="big" id="doneDisc">—</div>
+    <div class="bar"><span id="doneDiscBar"></span></div>
+    <div class="label" id="doneDiscNote" style="margin-top: 8px"></div>
+  </section>
+  <div class="twoUp">
+    <section class="card"><div class="label">단어</div><div class="stat" id="doneWord">—</div></section>
+    <section class="card"><div class="label">평균 답한 시간</div><div class="stat" id="doneTime">—</div></section>
+  </div>
+  <p class="note" style="margin: 0 24px">판별과 단어는 연습하는 능력이 달라서 따로 세요. 자세한 기록은 내 기록에서 볼 수 있어요.</p>
+  <div class="grow"></div>
+  <div class="foot"><button class="go" type="button" data-go="me" disabled>내 기록 보기</button></div>
+</main>
+
+<!-- 7 내 기록 — 짝 힌트 (§65) -->
+<main id="screenMe" data-screen="me" hidden>
+  <h1 id="meTitle">내 기록</h1>
+  <div class="threeUp">
+    <section class="card"><div class="label">참여</div><div class="stat" id="meCount">—</div></section>
+    <section class="card"><div class="label">판별 / 단어</div><div class="stat" id="meAcc">—</div></section>
+    <section class="card"><div class="label">읽는 속도</div><div class="stat" id="meSpeed">—</div></section>
+  </div>
+  <section class="card">
+    <div class="title">수업별 판별 정답률</div>
+    <div class="trend" id="meTrend"></div>
+  </section>
+  <section class="card">
+    <div class="title">잘 읽는 글자</div>
+    <div class="chips" id="meStrong"></div>
+    <div class="title" style="margin-top: 14px">조금 더 볼 글자</div>
+    <div class="chips" id="meWeak"></div>
+  </section>
+  <section class="card">
+    <div class="title">다음 단계까지</div>
+    <div class="label" id="meNext"></div>
+    <div class="bar"><span id="meNextBar"></span></div>
+  </section>
+  <p class="empty" id="meEmpty" style="margin: 0 24px">참여하면 기록이 쌓여요.</p>
+</main>
+
+<!-- 멈춤 — 손 멈추기 · 비상 정지 -->
+<main id="screenPaused" data-screen="paused" hidden>
+  <section class="card paused">잠깐 멈췄어요<br>선생님이 다시 시작할 때까지 기다려요</section>
+</main>
+
+<nav class="tabs" id="tabs" aria-label="학생 메뉴" hidden>
+  <button type="button" data-go="class" aria-current="page" disabled>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M10 8.5l5 3.5-5 3.5z"></path></svg>수업</button>
+  <button type="button" data-go="me" disabled>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20V12M10 20V6M15 20v-9M20 20V9"></path></svg>내 기록</button>
+</nav>
+
+<script>
+"use strict";
+
+// 1단계: 화면만. 수업 참여(1:N)는 2단계에서 붙는다.
+const SCREENS = ["join", "lobby", "demo", "watch", "answer", "reveal", "done", "me", "paused"];
+// 머리 대신 진행 막대를 쓰는 화면 (명세서 3장)
+const PROGRESS_SCREENS = new Set(["watch", "answer", "reveal"]);
+// 아래 탭이 있는 화면
+const TAB_SCREENS = new Set(["lobby", "me", "done"]);
+const REMEMBER_KEY = "fitsam.student";
+
+function el(id) { return document.getElementById(id); }
+
+function showScreen(name) {
+  document.body.dataset.screen = name;
+  for (const screen of SCREENS) {
+    el(`screen${screen[0].toUpperCase()}${screen.slice(1)}`).hidden = screen !== name;
+  }
+  el("head").hidden = PROGRESS_SCREENS.has(name);
+  el("progress").hidden = !PROGRESS_SCREENS.has(name);
+  el("tabs").hidden = !TAB_SCREENS.has(name);
+  for (const tab of el("tabs").querySelectorAll("button")) {
+    const current = (tab.dataset.go === "me") === (name === "me");
+    if (current) tab.setAttribute("aria-current", "page"); else tab.removeAttribute("aria-current");
+  }
+}
+
+// 이 기기가 학번 · 이름을 기억한다 (명세서 4장 학생 0).
+try {
+  const saved = JSON.parse(localStorage.getItem(REMEMBER_KEY) || "null");
+  if (saved) { el("studentNo").value = saved.no || ""; el("studentName").value = saved.name || ""; }
+} catch (error) {
+  console.warn("저장된 학번을 읽지 못했다", error);
+}
+
+showScreen("join");
+</script>
+</body>
+</html>

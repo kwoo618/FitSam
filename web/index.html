@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>핏샘(FITSAM) · 첫 화면</title>
+<style>
+  /* 첫 화면 · 역할 선택 (명세서 4.0, 시안 Main). 색은 명세서 3장 토큰이다.
+     시안의 그라데이션 띠는 단색으로 둔다 — 그라데이션·그림자·흐림을 쓰지 않는다는
+     기존 화면 규칙(DECISIONS §57 · §58)을 지킨다. 글꼴은 이 서버가 낸다 (외부 주소 없음). */
+  @font-face { font-family: "Gothic A1"; font-weight: 400; font-display: swap;
+               src: url("fonts/GothicA1-Regular.woff2") format("woff2"); }
+  @font-face { font-family: "Gothic A1"; font-weight: 500; font-display: swap;
+               src: url("fonts/GothicA1-Medium.woff2") format("woff2"); }
+  @font-face { font-family: "Gothic A1"; font-weight: 700; font-display: swap;
+               src: url("fonts/GothicA1-Bold.woff2") format("woff2"); }
+  @font-face { font-family: "Gothic A1"; font-weight: 900; font-display: swap;
+               src: url("fonts/GothicA1-Black.woff2") format("woff2"); }
+  :root {
+    --band: #2466E8;
+    --blue: #2466E8;
+    --navy: #102654;
+    --text: #1A2540;
+    --muted: #6B7A90;
+    --bg: #F3F8FF;
+    --tint: #E8F2FF;
+    --line: #D9E6F7;
+    --yellow: #FFDA52;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--text);
+    font: 400 16px/1.6 "Gothic A1", system-ui, sans-serif;
+    word-break: keep-all;
+  }
+  [hidden] { display: none !important; }
+  .stage { position: relative; overflow: hidden; min-height: 100vh; padding-bottom: 32px; }
+  .band { position: absolute; inset: 0 0 auto 0; height: 300px; background: var(--band); border-top: 4px solid var(--navy); }
+  .ring { position: absolute; border-radius: 50%; }
+  .ring.a { left: -80px; top: 150px; width: 250px; height: 250px; background: rgba(80, 150, 245, 0.75); }
+  .ring.b { right: -40px; top: -60px; width: 260px; height: 260px; background: rgba(110, 170, 250, 0.55); }
+  .brand { position: relative; display: flex; flex-direction: column; align-items: center; padding-top: 22px; color: #fff; text-align: center; }
+  .brand img { width: 150px; height: 150px; border-radius: 32px; display: block; }
+  .brand .name { margin-top: 8px; font-size: 30px; font-weight: 500; letter-spacing: 0.02em; }
+  .brand .tagline { margin-top: 8px; font-size: 15px; opacity: 0.92; }
+  .cards {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 490px));
+    gap: 32px;
+    justify-content: center;
+    margin: 22px 16px 0;
+  }
+  @media (max-width: 760px) { .cards { grid-template-columns: minmax(0, 490px); } }
+  .card {
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    padding: 26px;
+    display: flex;
+    flex-direction: column;
+    min-height: 400px;
+  }
+  .pill { display: inline-flex; padding: 5px 12px; border-radius: 999px; background: var(--tint); color: var(--blue); font-size: 11px; font-weight: 700; }
+  .card h2 { margin: 12px 0 0; font-size: 28px; font-weight: 700; color: var(--navy); }
+  .card p { margin: 10px 0 0; font-size: 14px; color: var(--muted); }
+  .fields { display: flex; gap: 12px; margin-top: 22px; }
+  .fields > div { flex: 1; min-width: 0; }
+  label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+  input {
+    width: 100%;
+    height: 48px;
+    padding: 0 14px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: #fff;
+    color: var(--text);
+    font: inherit;
+    font-size: 16px;
+  }
+  input:focus { outline: 3px solid var(--blue); outline-offset: 1px; }
+  input:disabled { background: var(--bg); color: var(--muted); }
+  .grow { flex: 1; }
+  .go {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 54px;
+    margin-top: 16px;
+    border: 0;
+    border-radius: 12px;
+    font: inherit;
+    font-size: 16px;
+    font-weight: 700;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .go.learner { background: var(--band); color: #fff; }
+  .go.teacher { background: var(--yellow); color: var(--navy); }
+  .go:disabled { opacity: 0.45; cursor: default; }
+  .go:focus-visible { outline: 3px solid var(--navy); outline-offset: 2px; }
+  .card .why { font-size: 12px; }
+  .foot { position: relative; margin: 24px 16px 0; text-align: center; font-size: 13px; color: var(--muted); }
+  .foot a { color: var(--blue); }
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="band" aria-hidden="true"></div>
+  <div class="ring a" aria-hidden="true"></div>
+  <div class="ring b" aria-hidden="true"></div>
+
+  <header class="brand">
+    <img src="img/fitsam_icon.png" alt="핏샘 아이콘" width="150" height="150">
+    <h1 class="name">핏샘&nbsp; FITSAM</h1>
+    <div class="tagline">교사는 설계하고, 학생은 보고 익히는 맞춤형 지문자 로봇손</div>
+  </header>
+
+  <main class="cards">
+    <!-- 학습자 -->
+    <section class="card" aria-labelledby="learnerTitle">
+      <div><span class="pill">학습자</span></div>
+      <h2 id="learnerTitle">수업에 참여하기</h2>
+      <p>로봇손이 보여주는 글자를 읽고 답합니다. 내 답은 내 이름으로만 기록돼요.</p>
+      <div class="fields">
+        <div><label for="studentNo">학번</label><input id="studentNo" inputmode="numeric" autocomplete="off" disabled></div>
+        <div><label for="studentName">이름</label><input id="studentName" autocomplete="off" disabled></div>
+      </div>
+      <p class="why">기록은 학번으로 쌓여요. 이름이 같아도 섞이지 않습니다.</p>
+      <div class="grow"></div>
+      <!-- 1:N 수업(2단계) 전에는 자리만 둔다 -->
+      <button class="go learner" id="joinBtn" type="button" disabled>참여하기</button>
+      <p class="why" id="joinNote">수업 참여는 준비 중이에요.</p>
+    </section>
+
+    <!-- 교사 -->
+    <section class="card" aria-labelledby="teacherTitle">
+      <div><span class="pill">교사</span></div>
+      <h2 id="teacherTitle">수업 운영하기</h2>
+      <p>문제 세트를 만들고, 로봇손을 움직이고, 학생별 결과를 봅니다. 로봇손은 교사 화면에서만 움직일 수 있어요.</p>
+      <div class="fields">
+        <div><label for="teacherPassword">교사 비밀번호</label><input id="teacherPassword" type="password" autocomplete="off" disabled></div>
+      </div>
+      <div class="grow"></div>
+      <a class="go teacher" id="teacherBtn" href="/station.html?mode=teacher">교사로 들어가기</a>
+      <p class="why" id="teacherNote">비밀번호 확인은 아직 없습니다.</p>
+    </section>
+  </main>
+
+  <p class="foot">
+    접속 주소&nbsp; <span id="address"></span> &nbsp;·&nbsp; 같은 와이파이에 연결된 기기에서 열 수 있어요
+    &nbsp;·&nbsp; <a href="/station.html?mode=teacher#ops">운영 안내</a>
+  </p>
+</div>
+<script>
+"use strict";
+document.getElementById("address").textContent = location.origin;
+</script>
+</body>
+</html>

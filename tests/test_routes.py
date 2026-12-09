@@ -265,10 +265,19 @@ def test_the_confusion_endpoint_keeps_the_tracks_apart(client, station):
     assert word["track"] == TRACK_WORD
 
 
-def test_the_index_redirects_to_the_station(client):
+def test_the_index_opens_the_role_screen(client):
+    """핏샘 v2 의 첫 화면은 역할 선택이다 (명세서 4.0, DECISIONS §66). 스테이션은
+    예전 주소 그대로 열린다 — 아래 테스트."""
     response = client.get("/", follow_redirects=False)
     assert response.status_code in (302, 307)
-    assert response.headers["location"] == "/station.html"
+    assert response.headers["location"] == "/index.html"
+    assert client.get("/station.html").status_code == 200
+
+
+def test_the_join_address_opens_the_student_screen(client):
+    response = client.get("/join", follow_redirects=False)
+    assert response.status_code in (302, 307)
+    assert response.headers["location"] == "/join.html"
 
 
 def test_the_old_page_addresses_still_land_on_the_station(client):

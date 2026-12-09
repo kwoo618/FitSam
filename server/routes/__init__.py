@@ -485,9 +485,15 @@ def create_app(station: Optional[Station] = None, **kwargs: object) -> FastAPI:
 
     app.include_router(api_router)
 
+    # 핏샘 첫 화면 · 역할 선택 (v2 명세서 4.0). CURI 때는 바로 스테이션이었다.
     @app.get("/")
     def _index() -> RedirectResponse:
-        return RedirectResponse(url="/station.html")
+        return RedirectResponse(url="/index.html")
+
+    # 학생 접속 주소 · QR 이 가리키는 곳 (v2 명세서 1장 · 4장)
+    @app.get("/join")
+    def _join() -> RedirectResponse:
+        return RedirectResponse(url="/join.html")
 
     # 학습자 뷰와 진단 뷰는 한 화면의 두 모드가 됐다 (DECISIONS.md §52).
     # 예전 주소는 살려 둔다 — PRD 14장·README·시연 대본이 이 주소를 적고

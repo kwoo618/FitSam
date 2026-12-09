@@ -101,7 +101,7 @@ DEVICE_MODE=mock
 .\.venv\Scripts\python.exe -m uvicorn server.routes:app --port 8000
 ```
 
-브라우저로 <http://127.0.0.1:8000/> 을 연다 (`/station.html` 로 넘어간다).
+브라우저로 <http://127.0.0.1:8000/> 을 연다 — 핏샘 첫 화면(역할 선택, `index.html`)이 나온다. CURI 화면은 <http://127.0.0.1:8000/station.html> 그대로다.
 
 ### 잘 됐는지 확인
 
