@@ -1644,18 +1644,32 @@ def class_me(request: Request, class_id: int, token: str = Query("")) -> Dict[st
     if view["phase"] in (Phase.LOBBY, Phase.SET_DONE, Phase.FINISHED):
         view["progress"] = learner_progress(request, student.learner_name)
         view["letters"] = _student_letters(station, student.learner_id)
-        view["response_ms"] = _student_response_ms(station, student)
+        view["response_ms"] = _student_response_ms(station, student, finished=view["phase"] == Phase.FINISHED)
     return view
 
 
-def _student_response_ms(station, student) -> Dict[str, Dict[str, Optional[float]]]:
+def _mean_response_ms(db, track: str, session_ids: List[int]) -> Optional[float]:
+    """세션 여럿의 평균 답한 시간 — 세션마다 `track_summary` 의 평균을 답한 수로 가중한다(같은 정의, §86).
+    수업 기록은 문항마다 `ready_at` · `answered_at` 이 둘 다 남으므로 답한 수 = 시간이 있는 수다."""
+    total = weight = 0.0
+    for session_id in session_ids:
+        summary = track_summary(db, track, session_id=session_id)
+        if summary.avg_response_ms is not None and summary.answered:
+            total += summary.avg_response_ms * summary.answered
+            weight += summary.answered
+    return total / weight if weight else None
+
+
+def _student_response_ms(station, student, *, finished: bool = False) -> Dict[str, Dict[str, Optional[float]]]:
     """평균 답한 시간 — 손이 멈춘 때(`items.ready_at`)부터 낸 때(`items.answered_at`)까지, 서버 시각
     (명세서 6장). 스키마는 그대로다 — 두 칸은 CURI 때부터 문항마다 남는다. 트랙은 합치지 않는다.
-    `this_class` 는 이 수업의 기록 세션, `overall` 은 이 학번 이름의 모든 기록이다."""
+    `this_class` 는 세트 중 · 세트 끝에는 이번 세트의 기록 세션, 수업 끝에는 이 수업에서 쓴 기록 세션 전부(§86)다.
+    `overall` 은 이 학번 이름의 모든 기록이다."""
+    sessions = student.class_session_ids if finished else [student.session_id]
     with station.database.session() as db:
         return {
             "this_class": {
-                track: track_summary(db, track, session_id=student.session_id).avg_response_ms
+                track: _mean_response_ms(db, track, sessions)
                 for track in TRACKS
             },
             "overall": {

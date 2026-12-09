@@ -1023,3 +1023,24 @@ def test_the_live_view_counts_this_sets_answers_per_track(station, app, teacher)
         done = _run_set(teacher, a, ta, class_id)
     assert done["judged_by_track"] == {"discrimination": 2, "word": 1}
     assert done["accuracy_by_track"] == {"discrimination": 1.0, "word": 1.0}
+
+
+def test_the_class_end_summary_adds_every_set_but_the_set_end_shows_this_set(station, app, teacher):
+    """학생 마지막 요약은 오늘 수업 전체(모든 세트) 합계, 세트 끝 요약은 이번 세트 (§86)."""
+    class_id, plan_id = _open_and_plan(teacher, discrimination=2, word=1)
+    with _student(app, 1) as a:
+        ta = _join(a, class_id, "20261034", "김민지")
+        teacher.post(f"/api/class/{class_id}/auto", json={"enabled": False})
+        for n in range(2):
+            if n:  # 다음 세트는 새 계획으로 (한 계획은 한 번만 쓴다)
+                plan_id = teacher.post("/api/agent/plan", json={"learner_name": "수어 기초 반", "request": "둘째 세트", "discrimination_items": 2, "word_items": 1}).json()["plan_id"]
+            assert teacher.post(f"/api/class/{class_id}/start", json={"plan_id": plan_id}).status_code == 200
+            _run_set(teacher, a, ta, class_id)
+            me = a.get(f"/api/class/{class_id}/me", params={"token": ta}).json()
+            assert me["summary"]["by_track"]["discrimination"]["answered"] == 2
+        teacher.post(f"/api/class/{class_id}/end")
+        me = a.get(f"/api/class/{class_id}/me", params={"token": ta}).json()
+    assert me["phase"] == "finished"
+    assert me["summary"]["by_track"]["discrimination"]["answered"] == 4
+    assert me["summary"]["by_track"]["word"]["answered"] == 2  # 트랙은 따로 합친다
+    assert me["response_ms"]["this_class"]["discrimination"] is not None

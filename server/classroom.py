@@ -175,6 +175,14 @@ class Student:
     no_answers: int = 0
     # 이 학생의 기록 세션이 열려 있는가. 세트가 끝나면 닫고, 다음 세트를 시작할 때 새로 연다 (§78).
     session_open: bool = True
+    # 앞 세트들의 결과 · 기록 세션 — 수업 끝 요약은 오늘 수업 전체 합계다 (§86). 세트 끝 요약은 이번 세트만.
+    earlier_results: List[Dict[str, object]] = field(default_factory=list)
+    earlier_sessions: List[int] = field(default_factory=list)
+
+    @property
+    def class_session_ids(self) -> List[int]:
+        """이 수업에서 이 학생이 쓴 기록 세션 전부(앞 세트 + 지금)."""
+        return [*self.earlier_sessions, self.session_id]
 
 
 Scheduler = Callable[[float, Callable[[], None]], object]
@@ -426,6 +434,7 @@ class Classroom:
             self.demo = None
             self.phase = Phase.READY
             for student in self.students.values():
+                student.earlier_results.extend(student.results)  # 수업 끝 합계용으로 남긴다 (§86)
                 student.answers = {}
                 student.results = []
                 student.no_answers = 0
@@ -442,6 +451,7 @@ class Classroom:
                         )
                         db.add(row)
                         db.commit()
+                        student.earlier_sessions.append(student.session_id)
                         student.session_id = row.id
                         student.session_open = True
                         self.record_session_ids.append(row.id)
@@ -730,8 +740,10 @@ class Classroom:
                 last = student.results[-1]
                 if (last["seq"], last["attempt"]) == (self._seq, self.attempt):
                     view["result"] = last
-            if self.phase in (Phase.SET_DONE, Phase.FINISHED):
-                view["summary"] = self._student_summary(student)
+            if self.phase == Phase.SET_DONE:
+                view["summary"] = self._student_summary(student)  # 이번 세트
+            elif self.phase == Phase.FINISHED:
+                view["summary"] = self._student_summary(student, whole_class=True)  # 오늘 수업 전체 (§86)
             return view
 
     def tv_view(self) -> Dict[str, object]:
@@ -986,15 +998,17 @@ class Classroom:
             out[track] = (correct / judged) if judged else None
         return out
 
-    def _student_summary(self, student: Student) -> Dict[str, object]:
+    def _student_summary(self, student: Student, *, whole_class: bool = False) -> Dict[str, object]:
+        """학생 요약 — 기본은 이번 세트, `whole_class` 면 오늘 수업의 모든 세트 합계 (§86). 트랙은 따로."""
+        results = [*student.earlier_results, *student.results] if whole_class else student.results
         by_track: Dict[str, Dict[str, object]] = {}
         for track in TRACKS:
-            rows = [r for r in student.results if r["track"] == track and r["result"] != NO_ANSWER]
+            rows = [r for r in results if r["track"] == track and r["result"] != NO_ANSWER]
             by_track[track] = {
                 "answered": len(rows),
                 "correct": sum(1 for r in rows if r["result"] == RESULT_CORRECT),
                 "no_answer": sum(
-                    1 for r in student.results if r["track"] == track and r["result"] == NO_ANSWER
+                    1 for r in results if r["track"] == track and r["result"] == NO_ANSWER
                 ),
             }
         return {"by_track": by_track, "session_id": student.session_id}
