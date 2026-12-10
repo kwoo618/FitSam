@@ -45,6 +45,10 @@
     --pink-ink: #B03048;   /* 시안 #D0455C 는 분홍 바탕 3.9:1 (§66) */
     --night: #172F60;
     --night-ink: #B8C6E3;
+    --on-blue: #F3F8FF;      /* 파랑 위 보조 글자 — #2466E8 위 4.75:1 (#E8F2FF 는 4.49:1 로 못 씀, 디자인 v2) */
+    --letter-edge: #BFD3EE;  /* 빈 칸 점선 — station.html 과 같은 값 */
+    --radius-card: 20px;
+    --radius-field: 16px;    /* 입력 · 글자 칸 · 칩 */
     --latin: "Outfit", "Gothic A1", system-ui, sans-serif;
   }
   * { box-sizing: border-box; }
@@ -64,14 +68,37 @@
   body[data-screen="watch"], html:has(body[data-screen="watch"]) { background: var(--night); color: #fff; }
 
   /* ---- 머리 · 진행 막대 · 아래 탭 ---- */
-  .head { flex: none; height: 52px; padding: 0 16px; background: var(--band); color: #fff; display: flex; align-items: center; gap: 8px; }
-  .head img { width: 34px; height: 34px; border-radius: 8px; display: block; }
-  .head b { font-size: 20px; }
-  .head .latin { font: 700 10px var(--latin); letter-spacing: 0.08em; opacity: 0.9; margin-top: 4px; }
+  /* 파랑 띠 + 물결 (디자인 v2 3장 1) — 띠는 단색, 아래 끝 물결은 인라인 SVG(글자 없음, 바탕색) */
+  .head { flex: none; position: relative; min-height: 84px; padding: 14px 16px 44px; background: var(--band); color: #fff; display: flex; align-items: center; gap: 8px; }
+  .wave { position: absolute; left: 0; right: 0; bottom: -1px; display: block; width: 100%; height: 36px; }
+  .wave path { fill: var(--bg); }
+  .head img { width: 36px; height: 36px; border-radius: 10px; display: block; }
+  .head b { font-size: 22px; font-weight: 900; }
+  .head .latin { font: 700 12px var(--latin); letter-spacing: 0.08em; color: var(--on-blue); margin-top: 4px; }
+  /* 참여 · 수업 끝은 제목을 띠 위 흰 글자로 — 띠를 늘리고 본문을 위로 걸친다 */
+  body[data-screen="join"] .head { padding-bottom: 148px; }
+  body[data-screen="join"] #screenJoin { margin-top: -140px; }
+  body[data-screen="done"] .head { padding-bottom: 104px; }
+  body[data-screen="done"] #screenDone { margin-top: -100px; }
+  #joinTitle, #doneTitle { color: #fff; font-weight: 900; }
+  #doneTitle { font-size: 28px; }
   .head .grow { flex: 1; }
   .pill { display: inline-flex; align-items: center; padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; }
-  .head .pill { background: #fff; color: var(--blue); }
-  .progress { flex: none; display: flex; align-items: center; gap: 14px; padding: 18px 20px 0; }
+  .head .pill { background: #fff; color: var(--blue); font-size: 13px; font-weight: 900; }
+  .progress { flex: none; position: relative; display: flex; align-items: center; gap: 14px; padding: 18px 20px 0; }
+  .progress .wave { display: none; }
+  /* 답하기 · 정답 공개 — 진행 막대도 파랑 띠 + 물결, 제목은 띠 위 흰 글자 (디자인 v2 4장) */
+  body[data-screen="answer"] .progress, body[data-screen="reveal"] .progress { background: var(--band); }
+  body[data-screen="answer"] .progress .wave, body[data-screen="reveal"] .progress .wave { display: block; }
+  body[data-screen="answer"] .progress { padding-bottom: 132px; }
+  body[data-screen="answer"] #screenAnswer > p.sub { margin-top: 32px; }
+  body[data-screen="answer"] #screenAnswer { margin-top: -124px; }
+  body[data-screen="answer"] #screenAnswer > h1 { color: #fff; font-weight: 900; }
+  body[data-screen="reveal"] .progress { padding-bottom: 64px; }
+  body[data-screen="reveal"] #screenReveal { margin-top: -60px; }
+  body[data-screen="answer"] .progress .n, body[data-screen="reveal"] .progress .n { color: #fff; font: 700 15px var(--latin); }
+  body[data-screen="answer"] .progress .track, body[data-screen="reveal"] .progress .track { background: var(--on-blue); opacity: 0.35; }
+  body[data-screen="answer"] .progress .fill, body[data-screen="reveal"] .progress .fill { background: var(--yellow); }
   .progress .n { font-size: 15px; font-weight: 500; color: var(--navy); font-variant-numeric: tabular-nums; }
   .progress .track { flex: 1; height: 5px; border-radius: 3px; background: #DCE6F5; }
   .progress .fill { display: block; height: 100%; width: 0; border-radius: 3px; background: var(--blue); }
@@ -79,26 +106,28 @@
   #lobbyLast { font-size: 26px; }
   #lobbyLast.firstClass { font-size: 18px; }
   .letterStep { margin: 0; font: 700 20px/1.3 var(--latin); color: var(--yellow); font-variant-numeric: tabular-nums; }
-  body[data-screen="watch"] .progress .track { background: rgba(255, 255, 255, 0.25); }
+  body[data-screen="watch"] .progress .track { background: #2C4680; }
   body[data-screen="watch"] .progress .fill { background: var(--yellow); }
-  .timer { background: var(--yellow-soft); color: var(--navy); }
+  .timer { background: var(--yellow); color: var(--navy); font: 800 13px var(--latin); }
   .tabs { flex: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); background: #fff; border-top: 1px solid var(--line); }
   .tabs button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 0 14px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 11px; font-weight: 700; cursor: pointer; }
-  .tabs button[aria-current="page"] { color: var(--blue); }
+  .tabs button[aria-current="page"] { color: var(--blue); font-weight: 800; }
   .tabs svg { width: 22px; height: 22px; }
 
   /* ---- 본문 공통 ---- */
-  main { flex: 1; display: flex; flex-direction: column; gap: 14px; padding: 18px 0 24px; }
-  h1 { margin: 4px 24px 0; font-size: 24px; font-weight: 700; line-height: 1.35; color: var(--navy); }
+  main { flex: 1; position: relative; display: flex; flex-direction: column; gap: 14px; padding: 18px 0 24px; }
+  h1 { margin: 4px 24px 0; font-size: 24px; font-weight: 900; line-height: 1.35; color: var(--navy); }
   .sub { margin: 0 24px; font-size: 12px; color: var(--muted); }
-  .card { margin: 0 20px; padding: 20px; background: #fff; border: 1px solid var(--line); border-radius: 18px; }
+  .card { margin: 0 16px; padding: 20px; background: #fff; border: 1px solid var(--line); border-radius: var(--radius-card); }
   .card .label { font-size: 12px; color: var(--muted); }
-  .card .title { font-size: 16px; font-weight: 700; color: var(--navy); }
+  .card .title { font-size: 18px; font-weight: 800; color: var(--navy); }
   .tag { background: var(--tint); color: var(--blue); }
   .grow { flex: 1; }
-  .foot { flex: none; padding: 0 20px 22px; }
+  .foot { flex: none; padding: 0 16px 22px; }
   .foot .go + .go { margin-top: 10px; }
-  .go { display: flex; width: 100%; height: 54px; align-items: center; justify-content: center; border: 0; border-radius: 12px; background: var(--band); color: #fff; font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; }
+  /* 주 버튼 — 파랑 채움 흰 글자 알약 (디자인 v2 3장 2) */
+  .go { display: flex; width: 100%; height: 56px; align-items: center; justify-content: center; border: 0; border-radius: 999px; background: var(--band); color: #fff; font: inherit; font-size: 18px; font-weight: 800; cursor: pointer; }
+  .go::after { content: "›"; margin-left: 8px; }
   .go:disabled { opacity: 0.45; cursor: default; }
   .go:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid var(--navy); outline-offset: 2px; }
   .note { margin: 10px 0 0; text-align: center; font-size: 12px; color: var(--muted); }
@@ -106,80 +135,96 @@
   .error:empty { display: none; }
   .fields { display: flex; gap: 12px; }
   .fields > div { flex: 1; min-width: 0; }
-  label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
-  input[type="text"] { width: 100%; height: 48px; padding: 0 14px; border: 1px solid var(--line); border-radius: 12px; background: #fff; color: var(--text); font: inherit; font-size: 16px; }
+  label { display: block; font-size: 14px; font-weight: 800; color: var(--navy); margin-bottom: 6px; }
+  input[type="text"] { width: 100%; height: 52px; padding: 0 16px; border: 1px solid var(--line); border-radius: var(--radius-field); background: var(--bg); color: var(--text); font: inherit; font-size: 17px; }
   .letter { font-family: var(--latin); }
 
   /* ---- 0 참여 ---- */
+  #screenJoin .fields { flex-direction: column; }
   .classCard { display: flex; align-items: flex-end; gap: 12px; margin-top: 10px; }
-  .className { font-size: 32px; font-weight: 700; color: var(--navy); line-height: 1.2; }
+  .className { font-size: 28px; font-weight: 900; color: var(--navy); line-height: 1.2; }
+  .joinPill { background: var(--yellow-soft); color: #5A4200; }
   .classCard img { width: 88px; height: 88px; border-radius: 20px; display: block; flex: none; }
   .kicker { margin-top: 22px; font: 700 10px var(--latin); color: var(--blue); letter-spacing: 0.04em; }
 
   /* ---- 1 대기실 ---- */
-  .wait { margin: 0 20px; padding: 20px; border-radius: 18px; background: var(--band); color: #fff; text-align: center; display: flex; flex-direction: column; align-items: center; }
-  .wait img { width: 80px; height: 80px; border-radius: 18px; display: block; }
-  .wait .big { font-size: 26px; font-weight: 700; margin-top: 8px; color: #fff; } /* 뒤쪽 .big(파랑)이 파란 카드 위에 덮이지 않게 */
-  .wait p { margin: 8px 0 12px; font-size: 13px; opacity: 0.92; }
-  .wait .pill { background: var(--yellow-soft); color: var(--navy); }
+  .wait { margin: 0 16px; padding: 24px 20px; border-radius: 24px; background: var(--band); color: #fff; text-align: center; display: flex; flex-direction: column; align-items: center; }
+  .wait img { width: 80px; height: 80px; border-radius: 18px; display: block; background: #fff; }
+  .wait .big { font-size: 28px; font-weight: 900; margin-top: 8px; color: #fff; } /* 뒤쪽 .big(파랑)이 파란 카드 위에 덮이지 않게 */
+  .wait p { margin: 8px 0 14px; font-size: 13px; color: var(--on-blue); }
+  .wait .pill { background: var(--yellow); color: var(--navy); font-size: 14px; font-weight: 800; padding: 7px 16px; }
   .modes { display: flex; gap: 8px; margin-top: 12px; }
-  .modes button { flex: 1; height: 44px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--navy); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
-  .modes button[aria-pressed="true"] { border-color: var(--band); background: var(--band); color: #fff; }
+  .modes button { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; height: 76px; border: 1px solid var(--line); border-radius: var(--radius-field); background: #fff; color: var(--navy); font: inherit; font-size: 15px; font-weight: 800; cursor: pointer; }
+  .modes svg { width: 24px; height: 24px; color: var(--blue); }
+  /* 선택 — 노랑 바탕 + 노랑 2px (디자인 v2 3장 3) */
+  .modes button[aria-pressed="true"] { border: 2px solid var(--yellow); background: var(--yellow-soft); color: var(--navy); }
   .modes button:disabled { cursor: default; }
   .lastRow { display: flex; align-items: center; gap: 10px; }
-  .lastRow .big { font-size: 26px; font-weight: 500; color: var(--blue); }
-  .linkBtn { border: 0; background: none; color: var(--blue); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+  .lastRow .big { font: 800 26px var(--latin); color: var(--navy); }
+  .linkBtn { padding: 8px 14px; border: 0; border-radius: 999px; background: #fff; color: var(--blue); font: inherit; font-size: 13px; font-weight: 800; cursor: pointer; }
 
   /* ---- 2 시범 ---- */
-  .demoLetter { margin: 4px 0; text-align: center; font: 700 96px/1.1 var(--latin); color: var(--blue); }
+  .demoChip { align-self: flex-start; margin: 0 24px -6px; background: var(--yellow); color: var(--navy); font-weight: 800; }
+  /* 지금 글자 — 엷은 파랑 원 168px 안 Outfit 120 */
+  .demoLetter { display: grid; place-items: center; width: 168px; height: 168px; margin: 8px auto; border-radius: 50%; background: var(--tint); font: 800 120px/1 var(--latin); color: var(--blue); }
   .pairList { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
-  .pairRow { display: flex; align-items: center; gap: 12px; }
-  .pairRow .letter { flex: none; width: 36px; text-align: center; font-size: 34px; font-weight: 700; color: var(--navy); }
+  .pairRow { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: var(--radius-field); background: #fff; }
+  .pairRow .letter { flex: none; width: 36px; text-align: center; font-size: 30px; font-weight: 800; color: var(--navy); }
   /* 짝 설명은 두 줄까지 — 넘치면 줄임표 */
   .pairRow .vs { flex: 1; min-width: 0; font-size: 13px; line-height: 1.45; color: var(--muted); text-align: center;
     display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
   .pairBox { background: var(--yellow-soft); border-color: var(--yellow-soft); }
+  .pairBox > .label { font-size: 14px; font-weight: 800; color: #5A4200; }
 
   /* ---- 3 손을 보세요 — 남색, 글자 없음 ---- */
   .watch { flex: 1; display: flex; flex-direction: column; align-items: center; padding: 70px 28px 0; text-align: center; }
-  .rings { width: 140px; height: 140px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.18); display: grid; place-items: center; }
-  .rings > span { width: 96px; height: 96px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.22); display: grid; place-items: center; }
-  .rings > span > span { width: 52px; height: 52px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.3); display: grid; place-items: center; }
+  .rings { width: 200px; height: 200px; border-radius: 50%; border: 2px solid #3B5590; display: grid; place-items: center; }
+  .rings > span { width: 136px; height: 136px; border-radius: 50%; border: 2px solid #4A64A0; display: grid; place-items: center; }
+  .rings > span > span { width: 64px; height: 64px; border-radius: 50%; border: 2px solid #5B75B0; display: grid; place-items: center; }
   .rings i { width: 18px; height: 18px; border-radius: 50%; background: var(--yellow); }
-  .watch .pill { margin-top: 50px; background: var(--yellow); color: var(--navy); padding: 7px 22px; }
-  .watch h1 { margin: 22px 0 0; font-size: 44px; color: #fff; line-height: 1.3; }
+  .watch .pill { margin-top: 36px; background: var(--yellow); color: var(--navy); padding: 8px 24px; font-size: 14px; font-weight: 800; }
+  .watch h1 { margin: 14px 0 0; font-size: 44px; font-weight: 900; color: #fff; line-height: 1.3; }
   .watch p { margin: 22px 0 0; font-size: 13px; line-height: 1.7; color: var(--night-ink); }
 
   /* ---- 4 답하기 ---- */
   .slots { display: flex; justify-content: center; flex-wrap: wrap; gap: 12px; margin-top: 6px; min-height: 52px; }
-  .slot { width: 52px; height: 52px; border-radius: 10px; border: 1px solid var(--blue); background: var(--tint); color: var(--blue); display: grid; place-items: center; font: 500 24px var(--latin); }
-  .slot.empty { border-color: var(--line); background: #fff; color: var(--muted); font-size: 20px; }
-  .keys { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 0 20px; }
-  .keys button { height: 50px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--navy); font: 500 22px var(--latin); cursor: pointer; }
-  .keys button.erase { background: #EEF2F7; color: var(--muted); font: 700 14px "Gothic A1", sans-serif; }
+  .slot { width: 64px; height: 64px; border-radius: var(--radius-field); border: 2px solid var(--blue); background: var(--tint); color: var(--blue); display: grid; place-items: center; font: 800 30px var(--latin); }
+  .slot.empty { border: 2px dashed var(--letter-edge); background: #fff; color: var(--muted); font-size: 22px; }
+  .keys { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0 16px; }
+  .keys button { height: 56px; border: 1px solid var(--line); border-radius: var(--radius-field); background: #fff; color: var(--navy); font: 800 24px var(--latin); cursor: pointer; }
+  /* 방금 누른 글자 — 누르면 초점이 남는다. 노랑 선택 모양 (디자인 v2 3장 3) */
+  .keys button:not(.erase):focus { border: 2px solid var(--yellow); background: var(--yellow-soft); }
+  .keys button.erase { background: var(--tint); color: var(--navy); font: 800 15px "Gothic A1", sans-serif; }
   .keys button:disabled { opacity: 0.45; cursor: default; }
   .typed { width: 100%; height: 56px; text-align: center; font: 600 26px var(--latin); letter-spacing: 0.3em; text-transform: uppercase; }
 
   /* ---- 5 정답 공개 ---- */
-  .verdictBadge { display: grid; place-items: center; width: 56px; height: 56px; margin: 0 auto; border-radius: 50%; background: var(--green-soft); color: var(--green); font-size: 28px; font-weight: 900; }
+  /* 판정 배지 — 흰 4px 테두리로 물결에 걸친다 */
+  .verdictBadge { display: grid; place-items: center; width: 72px; height: 72px; margin: 0 auto; border: 4px solid #fff; border-radius: 50%; background: var(--green-soft); color: var(--green); font-size: 34px; font-weight: 900; }
+  #verdictTitle { font-size: 28px; font-weight: 900; }
   .verdictBadge.wrong { background: var(--pink); color: var(--pink-ink); }
   .compare { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 8px 12px; }
   .compare .cells { display: flex; gap: 8px; flex-wrap: wrap; }
-  .compare .cell { width: 44px; height: 44px; border-radius: 10px; border: 1px solid var(--line); display: grid; place-items: center; font: 500 22px var(--latin); color: var(--navy); }
-  .compare .cell.ok { border-color: var(--green); }
-  .compare .cell.bad { border: 2px solid var(--red); color: var(--pink-ink); background: var(--pink); }
+  .compare .cell { width: 56px; height: 56px; border-radius: var(--radius-field); border: 1px solid var(--line); display: grid; place-items: center; font: 800 26px var(--latin); color: var(--navy); }
+  .compare .cell.ok { border: 2px solid var(--green); }
+  .compare .cell.bad { border: 2px solid var(--pink-ink); color: var(--pink-ink); background: var(--pink); }
 
   /* ---- 6 수업 끝 · 7 내 기록 ---- */
   .big { font-size: 40px; font-weight: 700; color: var(--blue); }
+  #doneDisc { font: 800 64px/1.1 var(--latin); }
   .bar { height: 8px; border-radius: 4px; background: #DCE6F5; margin-top: 8px; }
   .bar > span { display: block; height: 100%; width: 0; border-radius: 4px; background: var(--blue); }
   .twoUp { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0 20px; }
   .twoUp .card, .threeUp .card { margin: 0; padding: 14px; }
   .threeUp { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0 20px; }
-  .stat { font-size: 22px; font-weight: 700; color: var(--navy); }
+  .stat { font: 800 22px var(--latin); color: var(--navy); }
   .statSub { margin-top: 2px; font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-  .chips .chip { min-width: 36px; height: 36px; padding: 0 8px; border-radius: 10px; background: var(--tint); color: var(--blue); display: grid; place-items: center; font: 500 18px var(--latin); }
+  .chips .chip { min-width: 44px; height: 40px; padding: 0 12px; border-radius: var(--radius-field); background: var(--tint); color: var(--blue); display: grid; place-items: center; font: 800 18px var(--latin); }
+  /* 잘 읽는 글자 초록, 조금 더 볼 글자 노랑 + 노랑 2px (디자인 v2 4장) */
+  #meStrong .chip { background: var(--green-soft); color: var(--green); font-size: 19px; }
+  #meWeak .chip { background: var(--yellow-soft); border: 2px solid var(--yellow); color: var(--navy); }
+  #meNextBar { background: var(--yellow); }
   .trend { display: flex; align-items: flex-end; gap: 10px; height: 120px; margin-top: 10px; }
   .trend .col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; height: 100%; font-size: 11px; color: var(--muted); }
   .trend .col i { display: block; width: 100%; max-width: 36px; border-radius: 6px 6px 0 0; background: var(--tint); }
@@ -200,6 +245,7 @@
   <b>핏샘</b><span class="latin">FITSAM</span>
   <span class="grow"></span>
   <span class="pill" id="headPill" hidden></span>
+  <svg class="wave" viewBox="0 0 390 36" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d="M0 22 C 70 8 140 6 210 16 S 330 30 390 12 V36 H0 Z"></path></svg>
 </header>
 
 <!-- 진행 막대 — 손을 보세요 · 답하기 · 정답 공개 (머리 대신) -->
@@ -207,12 +253,14 @@
   <span class="n" id="progressText"></span>
   <span class="track"><span class="fill" id="progressFill"></span></span>
   <span class="pill timer" id="timer" hidden></span>
+  <svg class="wave" viewBox="0 0 390 36" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d="M0 22 C 70 8 140 6 210 16 S 330 30 390 12 V36 H0 Z"></path></svg>
 </div>
 
 <!-- 0 참여 -->
 <main id="screenJoin" data-screen="join">
+  <h1 id="joinTitle">수업에 참여하려면<br>내 정보를 입력해 주세요</h1>
   <section class="card">
-    <div><span class="pill tag">참여할 수업</span></div>
+    <div><span class="pill joinPill">참여할 수업</span></div>
     <div class="classCard">
       <div class="grow">
         <div class="className" id="joinClassName">수업 대기 중</div>
@@ -250,9 +298,9 @@
     <div class="title">답 입력 방법</div>
     <div class="label">수업이 시작되면 바꿀 수 없어요</div>
     <div class="modes" id="modes" role="group" aria-label="답 입력 방법">
-      <button type="button" data-mode="buttons" aria-pressed="true" disabled>버튼</button>
-      <button type="button" data-mode="typing" aria-pressed="false" disabled>타자</button>
-      <button type="button" data-mode="drag" aria-pressed="false" disabled>끌어 놓기</button>
+      <button type="button" data-mode="buttons" aria-pressed="true" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4" y="4" width="7" height="7" rx="1.5"></rect><rect x="13" y="4" width="7" height="7" rx="1.5"></rect><rect x="4" y="13" width="7" height="7" rx="1.5"></rect><rect x="13" y="13" width="7" height="7" rx="1.5"></rect></svg>버튼</button>
+      <button type="button" data-mode="typing" aria-pressed="false" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="2.5" y="6" width="19" height="12" rx="2"></rect><path d="M6 10h1M9 10h1M12 10h1M15 10h1M18 10h0M7 14h10"></path></svg>타자</button>
+      <button type="button" data-mode="drag" aria-pressed="false" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"></path></svg>끌어 놓기</button>
     </div>
   </section>
   <section class="card lastRow">
@@ -266,6 +314,7 @@
 
 <!-- 2 선생님 글자 시범 — 기록 없음. 짝 힌트를 보여주는 곳 (§65) -->
 <main id="screenDemo" data-screen="demo" hidden>
+  <span class="pill demoChip">선생님 시범</span>
   <h1>로봇손과 화면을<br>번갈아 보세요</h1>
   <section class="card">
     <div class="label">지금 로봇손이 보여주는 글자</div>

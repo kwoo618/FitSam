@@ -5309,3 +5309,28 @@ POST 를 보내면 쿠키 없이 구동 · 승인이 통과했다(CSRF, CURI 때
   `of_length(8)` == {WILDLIFE} → `of_length(6)` 세 단어 + `of_length(8)` 비어 있음. 모두 목록 값이 바뀐 데 따른 것이다.
   `tests/test_items.py` 의 두 테스트(`test_repeat_letter_words_are_forced_to_explicit` · `test_depth_gating_does_not_apply_to_words`)는 단어 풀 전체를 뽑으려고
   `count=32` 를 썼다 → `count=len(words.words)` (뜻 그대로, 숫자만 목록을 따름).
+
+
+---
+
+## 109. 화면 껍데기 v2 (확정 12/10 캔버스)
+
+구조 · id · 문구 · JS 그대로(§58 방식). 단색 띠 + 인라인 SVG 물결, 노랑 = 다음에 누를 것 · 지금 하는 것, 선택은 노랑 바탕 + 노랑 테두리,
+교사 제목 블록을 파랑 띠로("지금 할 일" 줄, 단계 줄은 흰 글자 · 배경 없음 — §105 그대로), 단계 안 순서 표시, 자동 진행 스위치 · 키 칩 모양, 세트 끝 남색 카드.
+사이드바 없음(§104). `--on-blue #F3F8FF`(4.75:1), `index.html --muted #5E6D84`.
+명세: `docs/design/디자인_v2_적용명세.md`, 그림: `docs/design/v2/*.png`.
+
+### AF1. 학생 · 첫 화면 (`join.html` · `index.html`, 그림 J1~J8 · C1)
+
+- 토큰: `--on-blue` · `--radius-card 20px` · `--radius-field 16px`, `join.html` 에 `--letter-edge #BFD3EE`(station 과 같은 값, 빈 칸 점선). 새 색 없음.
+- 물결은 인라인 SVG(`class="wave"`, `aria-hidden`, 글자 없음, 바탕색). 캔버스 보드의 경로를 읽을 수 없어(캔버스는 저장소 밖) 그림을 보고 비슷한 곡선을 새로 그렸다.
+  `xmlns` 를 넣지 않는다 — HTML 안 SVG 라 필요 없고, 외부 주소 검사(`http://` 없음)를 지킨다.
+- 띠 위 제목: 참여(새 h1 `#joinTitle`) · 수업 끝(`#doneTitle`) · 답하기(h1) 는 `body[data-screen=…]` 일 때 띠를 늘리고 본문에 음수 여백 — JS 를 바꾸지 않는다.
+  정답 공개는 판정 배지(72px, 흰 4px 테두리)가 물결에 걸친다.
+- 답하기의 "방금 누른 글자 노랑 선택" 은 JS 없이 `:focus`(누르면 초점이 남는다)로 그린다. 다른 글자를 누르면 옮겨 간다.
+- 버튼 뒤 "›" 는 CSS `::after` — 글자(마크업)가 아니라 모양이다. 입력 방법 버튼 셋의 아이콘은 인라인 SVG(글자 없음).
+- 첫 화면: 링 장식 두 개를 지우고 단색 띠 + 물결. [?] "비밀번호를 모르겠어요" 접기(8장 새 문구). "사용 가이드" 는 카드 아래 접기로 —
+  안의 `#opsLink` 가 숨어 있으면(교사가 아님, §68) 접기째 숨긴다(CSS `:has`). `#opsLink` · `el("opsLink").hidden = !me.teacher` 는 그대로.
+- 테스트: 바꾼 것 없음.
+- 검토 뒤: `.linkBtn` 바탕을 `--tint` 에서 흰색으로(파랑 글자 4.49 → 5.07:1). `#meStrong .chip` 은 명세 색(`--green` / `--green-soft` 4.26:1)이라 글자를 19px 800 으로 올려 큰 글자 기준(3:1)에 든다.
+  `/index.html` 은 학생 기기에서도 열리므로 "0000" 안내도 보인다 — 로그인은 루프백에서만 받고 `run_class.ps1` 도 알리는 값이라 그대로 둔다. 정식 인증(REVIEW_QUEUE ★2) 때 같이 본다.

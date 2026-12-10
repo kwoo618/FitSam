@@ -17,16 +17,22 @@
                src: url("fonts/GothicA1-Bold.woff2") format("woff2"); }
   @font-face { font-family: "Gothic A1"; font-weight: 900; font-display: swap;
                src: url("fonts/GothicA1-Black.woff2") format("woff2"); }
+  @font-face { font-family: "Outfit"; font-weight: 100 900; font-display: swap;
+               src: url("fonts/Outfit.woff2") format("woff2"); }
   :root {
     --band: #2466E8;
     --blue: #2466E8;
     --navy: #102654;
     --text: #1A2540;
-    --muted: #6B7A90;
+    --muted: #5E6D84;   /* #6B7A90 은 4.5:1 미만 — 디자인 v2 */
     --bg: #F3F8FF;
     --tint: #E8F2FF;
     --line: #D9E6F7;
     --yellow: #FFDA52;
+    --on-blue: #F3F8FF;      /* 파랑 위 보조 글자 4.75:1 */
+    --radius-card: 20px;
+    --radius-field: 16px;
+    --latin: "Outfit", "Gothic A1", system-ui, sans-serif;
   }
   * { box-sizing: border-box; }
   body {
@@ -38,85 +44,99 @@
     word-break: keep-all;
   }
   [hidden] { display: none !important; }
+  /* 디자인 v2 (C1) — 파랑 띠(단색) + 아래 인라인 SVG 물결, 교사 카드가 띠에 80px 걸친다 */
   .stage { position: relative; overflow: hidden; min-height: 100vh; padding-bottom: 32px; }
-  .band { position: absolute; inset: 0 0 auto 0; height: 300px; background: var(--band); border-top: 4px solid var(--navy); }
-  .ring { position: absolute; border-radius: 50%; }
-  .ring.a { left: -80px; top: 150px; width: 250px; height: 250px; background: rgba(80, 150, 245, 0.75); }
-  .ring.b { right: -40px; top: -60px; width: 260px; height: 260px; background: rgba(110, 170, 250, 0.55); }
-  .brand { position: relative; display: flex; flex-direction: column; align-items: center; padding-top: 22px; color: #fff; text-align: center; }
-  .brand img { width: 150px; height: 150px; border-radius: 32px; display: block; }
-  .brand .name { margin-top: 8px; font-size: 30px; font-weight: 500; letter-spacing: 0.02em; }
-  .brand .tagline { margin-top: 8px; font-size: 15px; opacity: 0.92; }
+  .band { position: absolute; inset: 0 0 auto 0; height: 400px; background: var(--band); }
+  .wave { position: absolute; left: 0; right: 0; top: 336px; display: block; width: 100%; height: 64px; }
+  .wave path { fill: var(--bg); }
+  .brand { position: relative; display: flex; flex-direction: column; align-items: center; padding-top: 48px; color: #fff; text-align: center; }
+  .brand img { width: 128px; height: 128px; border-radius: 28px; display: block; background: #fff; }
+  .brand .name { margin: 16px 0 0; font-size: 40px; font-weight: 900; line-height: 1.2; }
+  .brand .name .latin { font: 700 32px var(--latin); letter-spacing: 0.04em; }
+  .brand .tagline { margin-top: 10px; font-size: 18px; font-weight: 700; color: var(--on-blue); }
   .cards {
     position: relative;
     display: grid;
-    grid-template-columns: minmax(0, 490px);
+    grid-template-columns: minmax(0, 520px);
     gap: 32px;
     justify-content: center;
-    margin: 22px 16px 0;
+    margin: 40px 16px 0;
   }
   .card {
     background: #fff;
     border: 1px solid var(--line);
-    border-radius: 18px;
-    padding: 26px;
+    border-radius: var(--radius-card);
+    padding: 32px;
     display: flex;
     flex-direction: column;
-    min-height: 400px;
   }
-  .pill { display: inline-flex; padding: 5px 12px; border-radius: 999px; background: var(--tint); color: var(--blue); font-size: 11px; font-weight: 700; }
-  .card h2 { margin: 12px 0 0; font-size: 28px; font-weight: 700; color: var(--navy); }
-  .card p { margin: 10px 0 0; font-size: 14px; color: var(--muted); }
+  .pill { display: inline-flex; padding: 4px 12px; border-radius: 999px; background: var(--tint); color: var(--blue); font-size: 13px; font-weight: 800; }
+  .card h2 { margin: 12px 0 0; font-size: 32px; font-weight: 900; color: var(--navy); }
+  .card p { margin: 10px 0 0; font-size: 15px; color: var(--muted); }
   .fields { display: flex; gap: 12px; margin-top: 22px; }
   .fields > div { flex: 1; min-width: 0; }
-  label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+  label { display: block; font-size: 15px; font-weight: 800; color: var(--navy); margin-bottom: 8px; }
   input {
     width: 100%;
-    height: 48px;
-    padding: 0 14px;
+    height: 52px;
+    padding: 0 16px;
     border: 1px solid var(--line);
-    border-radius: 12px;
-    background: #fff;
+    border-radius: var(--radius-field);
+    background: var(--bg);
     color: var(--text);
     font: inherit;
     font-size: 16px;
   }
   input:focus { outline: 3px solid var(--blue); outline-offset: 1px; }
-  input:disabled { background: var(--bg); color: var(--muted); }
+  input:disabled { color: var(--muted); }
   .grow { flex: 1; }
+  /* 강조 버튼 — 노랑 채움 남색 글자 900 알약 (한 화면에 하나) */
   .go {
     display: flex;
     align-items: center;
     justify-content: center;
     width: 100%;
-    height: 54px;
+    height: 56px;
     margin-top: 16px;
     border: 0;
-    border-radius: 12px;
+    border-radius: 999px;
     font: inherit;
-    font-size: 16px;
-    font-weight: 700;
+    font-size: 18px;
+    font-weight: 900;
     text-decoration: none;
     cursor: pointer;
   }
+  .go::after { content: "›"; margin-left: 8px; }
   .go.teacher { background: var(--yellow); color: var(--navy); }
   .pill.teacherPill { background: var(--yellow); color: var(--navy); }
   .go:disabled { opacity: 0.45; cursor: default; }
   .go:focus-visible { outline: 3px solid var(--navy); outline-offset: 2px; }
-  .card .why { font-size: 12px; }
-  .foot { position: relative; margin: 24px 16px 0; text-align: center; font-size: 13px; color: var(--muted); }
-  .foot a { color: var(--blue); }
+  .card .why { font-size: 13px; }
+  .card .why:empty { display: none; }
+  /* [?] 접기 — 파랑 원 테두리 안 "?" + 질문 한 줄 (디자인 v2 3장 10) */
+  details.ask { margin-top: 16px; }
+  details.ask > summary { display: flex; align-items: center; gap: 8px; cursor: pointer; list-style: none; color: var(--blue); font-size: 14px; font-weight: 800; }
+  details.ask > summary::-webkit-details-marker { display: none; }
+  details.ask .q { display: grid; place-items: center; width: 22px; height: 22px; border: 2px solid var(--blue); border-radius: 50%; font-size: 12px; font-weight: 900; }
+  details.ask p { margin: 8px 0 0 30px; }
+  .foot { position: relative; margin: 20px 16px 0; text-align: center; font-size: 13px; color: var(--muted); }
+  .foot #address { font: 700 13px var(--latin); color: var(--blue); }
+  .foot a { color: var(--blue); font-weight: 800; }
+  /* 사용 가이드 접기 — 교사로 들어온 브라우저에만(안의 #opsLink 가 숨어 있으면 접기째 숨김, §68) */
+  details.guideFold { position: relative; max-width: 520px; margin: 16px auto 0; padding: 14px 24px; background: #fff; border: 1px solid var(--line); border-radius: var(--radius-card); }
+  details.guideFold:has(#opsLink[hidden]) { display: none; }
+  details.guideFold > summary { cursor: pointer; color: var(--navy); font-size: 15px; font-weight: 800; }
+  details.guideFold p { margin: 8px 0 0; font-size: 14px; }
 </style>
 </head>
 <body>
 <div class="stage">
   <div class="band" aria-hidden="true"></div>
-  <div class="ring a" aria-hidden="true"></div>
-  <div class="ring b" aria-hidden="true"></div>
+  <svg class="wave" viewBox="0 0 1440 64" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d="M0 40 C 240 20 480 16 720 30 S 1200 18 1440 2 V64 H0 Z"></path></svg>
 
   <header class="brand">
-    <img src="img/fitsam_icon.png" alt="핏샘 아이콘" width="150" height="150">
-    <h1 class="name">핏샘&nbsp; FITSAM</h1>
+    <img src="img/fitsam_icon.png" alt="핏샘 아이콘" width="128" height="128">
+    <h1 class="name">핏샘&nbsp; <span class="latin">FITSAM</span></h1>
     <div class="tagline">교사는 설계하고, 학생은 보고 익히는 맞춤형 지문자 로봇손</div>
   </header>
 
@@ -134,15 +154,22 @@
       <div class="grow"></div>
       <button class="go teacher" id="teacherBtn" type="button" disabled>교사로 들어가기</button>
       <p class="why" id="teacherNote" role="alert">교사 PC인지 확인하고 있어요.</p>
+      <details class="ask">
+        <summary><span class="q" aria-hidden="true">?</span>비밀번호를 모르겠어요</summary>
+        <p>따로 정하지 않았다면 0000 이에요. 바꾸는 법은 사용 가이드에 있어요.</p>
+      </details>
     </section>
   </main>
 
   <p class="foot">
     접속 주소&nbsp; <span id="address"></span> &nbsp;·&nbsp; 같은 와이파이에 연결된 기기에서 열 수 있어요
-    <!-- 사용 가이드(옛 운영 안내)는 교사 화면 안에 있다. 교사 로그인 전에는 그 화면이 첫 화면으로 돌려보내므로
-         교사로 들어온 브라우저에만 보인다 (DECISIONS §68). -->
-    <span id="opsLink" hidden>&nbsp;·&nbsp; <a href="/station.html?mode=teacher#guide">사용 가이드</a></span>
   </p>
+  <!-- 사용 가이드(옛 운영 안내)는 교사 화면 안에 있다. 교사 로그인 전에는 그 화면이 첫 화면으로 돌려보내므로
+       교사로 들어온 브라우저에만 보인다 (DECISIONS §68). 링크가 숨어 있으면 접기째 숨는다 (CSS :has) -->
+  <details class="guideFold">
+    <summary>사용 가이드</summary>
+    <p><span id="opsLink" hidden><a href="/station.html?mode=teacher#guide">사용 가이드</a></span></p>
+  </details>
 </div>
 <script>
 "use strict";
