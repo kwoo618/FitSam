@@ -1329,14 +1329,20 @@
   .teacherMenu button:disabled { color: var(--text-3); background: none; cursor: default; }
   .teacherMenu .menuNote { padding: 0 var(--sp-3) var(--sp-2); color: var(--text-3); font-size: 0.85rem; }
   /* 수업 단계 — 보여 주기만 (눌러서 옮기지 않는다) */
-  #teacherMode .flowSteps { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin: 0; padding: 0; list-style: none; counter-reset: flow; }
-  #teacherMode .flowSteps li {
-    counter-increment: flow; padding: var(--sp-1) var(--sp-4); border: 1px solid var(--letter-line); border-radius: 999px;
-    background: #fff; color: var(--text-3); font-weight: 700; font-size: 0.9rem;
-  }
-  #teacherMode .flowSteps li::before { content: counter(flow) ". "; }
-  #teacherMode .flowSteps li[aria-current="step"] { background: var(--navy); border-color: var(--navy); color: #fff; }
+  /* 한 줄 글자 "수업 준비 › 수업 진행 › 결과" — 번호 · 테두리 · 배경 없음, 지금 단계만 굵게 (§105 AB1) */
+  #teacherMode .flowSteps { display: flex; flex-wrap: wrap; align-items: baseline; margin: 0; padding: 0; list-style: none; color: var(--text-3); font-size: 0.95rem; }
+  #teacherMode .flowSteps li { font-weight: 500; }
+  #teacherMode .flowSteps li + li::before { content: "›"; margin: 0 var(--sp-2); font-weight: 500; color: var(--text-3); }
+  #teacherMode .flowSteps li[aria-current="step"] { color: var(--navy); font-weight: 800; }
   #teacherMode .backRow { margin: 0; }
+  #teacherMode .teacherAlert { padding: var(--sp-2) var(--sp-3); border: 2px solid var(--block); border-radius: 10px; background: var(--block-bg); }
+  #teacherMode .teacherAlert p { margin: 0; font-weight: 700; }
+  #teacherMode .teacherAlert summary { color: var(--text-2); font-size: 0.85rem; cursor: pointer; }
+  /* 세트 끝 · 수업 끝 — 요약 카드와 문항 진행 막대만, 한 단으로 (§105 AB2) */
+  #teacherMode #teacherLiveView.setOver { grid-template-columns: minmax(0, 1fr); max-width: 52rem; }
+  /* 고정 바가 떠 있으면 본문 아래 [승인] [거부] 는 숨긴다 — 같은 버튼이 두 번 (§105 AB3). 고정 바는 숨은 진짜 버튼을 누른다 */
+  #teacherMode #planActions.barred > button { display: none; }
+  #teacherMode #logCount.hasBlocked { color: var(--block); font-weight: 800; }
   /* 수업 준비 단계 — 수업 열기 카드는 가운데 좁게, 학생 받기 카드는 넓게 */
   #teacherMode .tstage { width: 100%; max-width: 78rem; margin: 0 auto; display: grid; gap: var(--sp-6); }
   #teacherMode .openCard { width: 100%; max-width: 36rem; justify-self: center; }
@@ -1752,6 +1758,12 @@
         <div class="conn"><span class="dot" id="logDot"></span><span id="conn">실시간 로그 연결 전</span></div>
       </div>
       <p class="lede" id="teacherLede">반 이름을 적고 수업을 열어 학생들을 초대하세요.</p>
+      <!-- 수업 열기 · 비상 정지 · 수업 상태 읽기 실패 — 교사 말 한 줄. 서버 원문은 접힌 개발자 정보 안 (§105 AB6).
+           머리 안이라 어느 단계 · 패널에서도 보인다 -->
+      <div class="teacherAlert" id="teacherAlert" role="alert" hidden>
+        <p id="teacherAlertText"></p>
+        <details class="alertRaw"><summary>개발자 정보</summary><p class="rawline" id="teacherAlertRaw"></p></details>
+      </div>
       <!-- 수업 단계 — 보여 주기만 한다. 눌러서 옮기지 않는다(본문이 수업을 따라 바뀐다, §104) -->
       <ol class="flowSteps" id="flowSteps" aria-label="수업 단계">
         <li data-step="prep">수업 준비</li>
@@ -1853,7 +1865,7 @@
         <!-- 개발자 정보 — AI 도구 호출 기록(MCP). 교사가 매번 볼 것이 아니라 접어 둔다 (§82) -->
         <details class="card devInfo" id="devLog">
           <summary class="logHead">
-            <h2><span aria-hidden="true">▸ </span>개발자 정보 · MCP 호출 로그</h2>
+            <h2><span aria-hidden="true">▸ </span>AI 호출 기록 · MCP</h2>
             <span class="count" id="logCount">0건</span>
           </summary>
           <!-- 시연 ⑥ 의 핵심 패널이다 (PRD 14.2, 15.2) -->
@@ -1975,7 +1987,7 @@ end_session(session_id=1)
         </div>
       </section>
     </div>
-    <!-- 문제 세트 패널 — 계획 · 검증 · 승인 (MCP 로그는 §104 로 기술 정보 패널에). "멈췄다 → 사람이 승인했다 → 그래서
+    <!-- 문제 세트 패널 — 계획 · 검증 · 승인, 아래에 접힌 AI 호출 기록 (§105 AB5). "멈췄다 → 사람이 승인했다 → 그래서
          움직인다" 가 한 화면에서 이어져야 시연 ⑥ 이 성립한다 (DECISIONS §48) -->
     <div class="tsingle" id="teacherPlanView" hidden>
       <section>
@@ -2093,6 +2105,8 @@ end_session(session_id=1)
 
       </section>
 
+      <!-- AI 호출 기록 — 접힌 채 계획 아래에 (§48 · 시연 ⑥). 같은 패널(#logPanel)을 문제 세트와 기술 정보가 옮겨 가며 쓴다 (§105 AB5) -->
+      <div id="planLogSlot"></div>
     </div>
 
 
@@ -2123,18 +2137,18 @@ end_session(session_id=1)
               <button class="primary" type="button" id="newClassBtn" hidden>새 수업 열기</button>
             </div>
             <!-- 부스용 — 지금 수업을 끝내고 같은 반 이름으로 새 수업. 학생 목록이 비고 QR 주소는 그대로 (§104 AA6) -->
-            <div class="row">
+            <div class="row" id="nextGroupRow" hidden>
               <button type="button" id="nextGroupBtn">다음 무리 받기</button>
               <span class="note">부스에서 — 같은 반 이름으로 새 수업을 열고 들어온 학생을 비웁니다. QR 은 그대로예요.</span>
             </div>
           </div>
         </div>
-        <div class="card" aria-labelledby="liveAutoTitle">
+        <div class="card" id="liveAutoCard" aria-labelledby="liveAutoTitle">
           <h2 id="liveAutoTitle">자동 진행</h2>
           <p class="note">모두 내거나 15초가 지나면 정답 공개, 3초 뒤 다음 문항으로 넘어갑니다.</p>
           <div class="row"><button type="button" id="liveAutoBtn" disabled>자동 멈추기</button></div>
         </div>
-        <div class="card" aria-labelledby="liveControlTitle">
+        <div class="card" id="liveControlCard" aria-labelledby="liveControlTitle">
           <h2 id="liveControlTitle">직접 조작</h2>
           <div class="row">
             <button class="primary" type="button" id="livePresent" disabled>보여주기</button>
@@ -2159,7 +2173,7 @@ end_session(session_id=1)
           </div>
         </div>
       </section>
-      <section>
+      <section id="liveAnswersCol">
         <div class="card" aria-labelledby="liveAnswersTitle">
           <div class="logHead">
             <h2 id="liveAnswersTitle">실시간 응답</h2>
@@ -3718,6 +3732,7 @@ function appendLog(event) {
   // 지나갔는가" 는 알아야 한다.
   // 접혀 있어도 차단은 보이게 — 건수 옆에 차단 수 (시연 ⑥, §82)
   if (item.className === "blocked") teacher.blocked = (teacher.blocked || 0) + 1;
+  el("logCount").classList.toggle("hasBlocked", Boolean(teacher.blocked));
   el("logCount").textContent =
     (teacher.logged > LOG_LIMIT
       ? `${teacher.logged}건 (최근 ${LOG_LIMIT}건 표시)`
@@ -4261,6 +4276,7 @@ async function createBoothPlan() {
       planner: "rule",
     });
     teacher.plan = plan;
+    teacher.plan.booth = true;  // 승인하면 이 수업을 부스 수업으로 (§105 AB4)
     renderPlan(plan);
     el("planNote").textContent = "부스 체험 세트를 만들었습니다. 승인은 아래에서 누르세요.";
   } catch (error) {
@@ -4623,6 +4639,8 @@ const ui = {
   teacherStarted: false,
   // 문제 세트 패널을 어디서 열었나 — "rx"(개별 처방)면 닫을 때 그리로 (§104)
   planFrom: "",
+  // 메뉴에서 연 화면인가 — 메뉴 화면에서는 수업 단계 표시를 숨긴다 (§105 AB1)
+  fromMenu: false,
 };
 
 /**
@@ -4673,7 +4691,7 @@ function renderNav() {
   }
 }
 
-function showView(view) {
+function showView(view, options) {
   const views = MODE_VIEWS[ui.mode];
   if (!(view in views)) return;
   if (ui.mode === "learner" && view === "study" && trainingHeld()) { renderNav(); return; }
@@ -4684,6 +4702,7 @@ function showView(view) {
   // 탭을 바꾸면 묻던 것은 취소 — 확인 창이 다른 화면을 가리지 않게 (§99)
   if (ui.view[ui.mode] !== view && el("askDialog").open) el("askDialog").close("cancel");
   ui.view[ui.mode] = view;
+  if (ui.mode === "teacher") ui.fromMenu = Boolean(options && options.menu);
   for (const [name, id] of Object.entries(views)) { show(id, name === view); }
   if (ui.mode === "teacher") {
     el("teacherTitle").textContent = TEACHER_HEAD[view][0];
@@ -4691,6 +4710,11 @@ function showView(view) {
     // 패널이면 [수업으로 돌아가기], 단계 화면이면 없다. 운영 안내는 수업 준비 단계 아래(접힘)와 안내 화면에만 (§104)
     show("backRow", !STAGE_VIEWS.includes(view));
     show("ops", view === "setup" || view === "guide");
+    // 메뉴 화면(지난 기록 · 개별 처방 · 기술 정보 · 운영 안내)과 1:1 에서 연 문제 세트에는 수업 단계 표시가 없다 (§105 AB1)
+    show("flowSteps", !(ui.fromMenu || ["rx", "tech", "guide"].includes(view) || (view === "plan" && ui.planFrom === "rx")));
+    // AI 호출 기록은 한 패널 — 문제 세트에서는 계획 아래, 기술 정보에서는 로봇손 상태 옆 (§105 AB5)
+    if (view === "plan") el("planLogSlot").appendChild(el("logPanel"));
+    if (view === "tech") el("teacherTechView").appendChild(el("logPanel"));
     closeMenu();
     renderFlow();
   }
@@ -4769,7 +4793,8 @@ function closeMenu() {
 /** 운영 안내 — 수업 준비 단계를 보고 있으면 그 아래 접힌 카드를 펼쳐 그 자리로, 아니면 안내 화면으로. */
 function openGuide() {
   el("ops").open = true;
-  showView(ui.view.teacher === "setup" ? "setup" : "guide");
+  // 메뉴 화면으로 연다 — 단계 표시 없이 펼친 운영 안내만 (§105 AB1)
+  showView("guide", { menu: true });
   el("ops").scrollIntoView();
 }
 
@@ -4781,12 +4806,12 @@ function menuAction(action) {
     el("scopeToday").setAttribute("aria-pressed", "false");
     el("scopeAll").setAttribute("aria-pressed", "true");
     teacher.learner = null;
-    showView("confusion");
+    showView("confusion", { menu: true });
   } else if (action === "rx") {
     if (room.id) return;  // 수업 중에는 1:1 을 열지 않는다 — 로봇손은 수업이 쥐고 있다
-    showView("rx");
+    showView("rx", { menu: true });
   } else if (action === "tech") {
-    showView("tech");
+    showView("tech", { menu: true });
   } else if (action === "guide") {
     openGuide();
   }
@@ -4818,7 +4843,8 @@ function setMode(mode) {
     startOpenPoll();
     checkOpenSession();
   }
-  showView(ui.view[mode] || DEFAULT_VIEW[mode]);
+  // 메뉴에서 연 화면이었으면 돌아와도 메뉴 화면이다 — 단계 표시를 다시 내놓지 않는다 (§105 AB1)
+  showView(ui.view[mode] || DEFAULT_VIEW[mode], { menu: mode === "teacher" && ui.fromMenu });
 }
 
 /**
@@ -4853,8 +4879,10 @@ async function emergencyStop() {
   try {
     await teacherCall("POST", "/api/device/stop");
     el("estopNote").textContent = "멈췄습니다";  // 손이 다시 움직이면 지운다 (§94)
+    clearTeacherAlert("estop");
   } catch (error) {
-    el("estopNote").textContent = `멈추지 못했습니다 — ${error.message}`;
+    el("estopNote").textContent = "멈추지 못했습니다";
+    teacherAlert("estop", "비상 정지 요청이 서버에 닿지 않았습니다. [비상 정지] 를 다시 누르세요.", error);
   }
 }
 
@@ -4885,7 +4913,7 @@ async function renderDemoKeys() {
 // 장치 상태를 다시 읽는 것이 아니다 — 락을 붙잡는 것이다.
 const CLASS_HEARTBEAT_MS = 10000;
 
-const room = { id: null, live: null, socket: null, beat: null, joinUrl: "", pickedUrl: "", hideAnswer: false, lastPhase: "", routeOnLoad: false };
+const room = { id: null, live: null, socket: null, beat: null, retry: null, joinUrl: "", pickedUrl: "", hideAnswer: false, lastPhase: "", routeOnLoad: false };
 // 세트가 진행 중인 단계 — 끝내면 지금 문항이 멈춘다 (§91 · §92)
 const SET_RUNNING = ["ready", "moving", "answering", "reveal", "paused"];
 // TV 화면이 같은 브라우저 저장소에서 고른 학생 주소를 읽는다 (tv.html 의 JOIN_URL_KEY 와 같다)
@@ -4902,13 +4930,31 @@ const PHASE_TEXT = {
   finished: "수업이 끝났습니다",
 };
 
+// 머리 아래 알림 한 줄의 종류 — 같은 종류가 다시 성공하면 지운다 (§105 AB6)
+const alertState = { kind: "" };
+
+/** 교사 말 한 줄을 화면 위쪽에. 서버 원문(코드 · 메시지)은 접힌 개발자 정보 안에만. */
+function teacherAlert(kind, text, error) {
+  alertState.kind = kind;
+  el("teacherAlertText").textContent = text;
+  el("teacherAlertRaw").textContent = error ? `${error.code || "오류"} — ${error.message || ""}` : "";
+  el("teacherAlert").hidden = false;
+}
+
+/** 그 종류의 알림이면 지운다 — 다른 종류는 그대로 둔다. */
+function clearTeacherAlert(...kinds) {
+  if (!kinds.includes(alertState.kind)) return;
+  alertState.kind = "";
+  el("teacherAlert").hidden = true;
+}
+
 async function loadClass() {
   try {
     const current = await teacherCall("GET", "/api/class/current");
     room.routeOnLoad = true;  // 새로 고침 — 첫 상태를 읽으면 세트 중 · 세트 끝은 ④ 로 (§92)
     attachClass(current.class_id);
   } catch (error) {
-    if (error.code !== "CLASS_NOT_FOUND") el("classOpenNote").textContent = error.message;
+    if (error.code !== "CLASS_NOT_FOUND") teacherAlert("load", "열려 있는 수업을 읽지 못했습니다. 화면을 새로 고쳐 보세요.", error);
     renderClassControls();
   }
 }
@@ -4919,7 +4965,7 @@ async function openClass() {
     const opened = await teacherCall("POST", "/api/class", { name: el("className").value });
     attachClass(opened.class_id);
   } catch (error) {
-    el("classOpenNote").textContent = error.message;
+    teacherAlert("open", "수업을 열지 못했습니다. 메뉴 › 로봇손 상태에서 다른 연습이 손을 쓰고 있는지 보고, 잠시 뒤 [수업 열기] 를 다시 누르세요.", error);
     el("classOpenBtn").disabled = false;
   }
   loadStation();
@@ -4985,15 +5031,11 @@ async function endClass(options) {
   try {
     ended = await teacherCall("POST", `/api/class/${room.id}/end`);
   } catch (error) {
-    el("classOpenNote").textContent = error.message;
+    teacherAlert("end", "수업을 끝내는 요청이 실패했습니다. 메뉴 › 로봇손 상태에서 손을 놓았는지 확인하세요.", error);
   }
-  detachClass();
-  // 끝낸 수업의 마지막 상태로 ④ 에 "수업이 끝났습니다" 를 그린다 — 소켓 이벤트 순서에 기대지 않는다 (§85)
-  if (ended && ended.phase === "finished") {
-    room.live = ended;
-    renderClass();
-  }
-  loadStation();
+  // 끝낸 수업의 마지막 상태로 "수업이 끝났습니다" 를 그린다 — 소켓 이벤트 순서에 기대지 않는다 (§85).
+  // 떼어 낼 때 바로 넘긴다 — 빈 상태로 한 번 그리면 수업 준비로 깜박인다 (§105 AB7)
+  detachClass(ended && ended.phase === "finished" ? ended : null);
   return Boolean(ended);
 }
 
@@ -5009,14 +5051,14 @@ async function nextGroup() {
   );
   if (!sure) return;
   if (room.id && !(await endClass({ asked: true }))) return;
-  room.live = null;
   el("className").value = name;
-  renderClass();
+  // 수업 끝 카드를 그대로 둔 채 연다 — 새 수업이 붙으면 학생 받기로 한 번에 간다(수업 열기 카드로 깜박이지 않게, §105 AB7)
   await openClass();
 }
 
 function attachClass(id) {
   room.id = id;
+  clearTeacherAlert("load", "open", "end", "beat", "refresh", "gone");
   el("classOpenNote").textContent = "";  // "수업을 열면 …" 은 열기 전 안내다 — 학생 받기 단계에는 남기지 않는다
   const scheme = location.protocol === "https:" ? "wss" : "ws";
   if (room.socket) room.socket.close();
@@ -5038,11 +5080,13 @@ function attachClass(id) {
   refreshClass();  // 처음 받은 단계(대기 · 세트 끝)에서 로봇손 상태를 다시 읽는다 (§80)
 }
 
-function detachClass() {
+/** 수업에서 떨어진다. `last` 는 끝난 수업의 마지막 상태 — 있으면 그것을 그린다(수업 끝 카드, §85 · §105 AB7). */
+function detachClass(last) {
   if (room.socket) room.socket.close();
   clearInterval(room.beat);
+  clearTimeout(room.retry);
   room.id = null;
-  room.live = null;
+  room.live = last || null;
   room.socket = null;
   room.beat = null;
   room.lastPhase = "";
@@ -5059,24 +5103,34 @@ async function classHeartbeat() {
     // 그사이 교사가 수업을 끝냈다 — 끝난 수업의 heartbeat 실패는 알릴 것이 없다 (§104 직접 확인에서 원문이 남았다)
     if (room.id !== id) return;
     // 락이 이미 풀렸다 — 수업은 끝난 것이다. 화면을 그에 맞춘다.
-    el("classOpenNote").textContent = `수업이 끝나 로봇손 사용 권한이 풀렸습니다. (${error.code || "오류"})`;
+    teacherAlert("beat", "수업이 끝나 로봇손 사용 권한이 풀렸습니다.", error);
     refreshClass();
   }
 }
 
 async function refreshClass() {
   if (!room.id) return;
+  const id = room.id;
   try {
-    room.live = await teacherCall("GET", `/api/class/${room.id}/live`);
+    room.live = await teacherCall("GET", `/api/class/${id}/live`);
   } catch (error) {
+    if (room.id !== id) return;  // 그사이 수업에서 떨어졌다 — 지난 수업의 늦은 실패는 알리지 않는다
     room.routeOnLoad = false;  // 첫 읽기가 실패했으면 나중에 갑자기 ④ 로 넘기지 않는다
-    el("classOpenNote").textContent = error.message;
+    // 서버에 이 수업이 없다(서버를 다시 켬) — 다시 읽어도 소용없다. 떨어지고 그렇다고 말한다
+    if (error.code === "CLASS_NOT_FOUND") {
+      detachClass();
+      teacherAlert("gone", "이 수업은 서버에 더 이상 없습니다(서버를 다시 켰을 수 있어요). 새 수업을 열어 주세요.", error);
+      return;
+    }
+    // 세트 진행 중에도 보이게 화면 위쪽에 — 3초 뒤 다시 읽고, 읽히면 지운다 (§105 AB6)
+    teacherAlert("refresh", "수업 상태를 읽지 못했습니다 — 학생 화면과 다를 수 있어요. 다시 읽는 중입니다.", error);
+    clearTimeout(room.retry);
+    room.retry = setTimeout(() => { if (room.id === id) refreshClass(); }, 3000);
     return;
   }
+  clearTeacherAlert("refresh");
   if (room.live.phase === "finished") {
-    const ended = room.live;
-    detachClass();
-    room.live = ended;
+    detachClass(room.live);
   } else if (room.live.phase !== room.lastPhase && ["lobby", "set_done"].includes(room.live.phase)) {
     loadStation();  // 수업이 붙거나 세트가 끝날 때(대기 · 세트 끝으로 들어갈 때) 로봇손 상태 줄을 다시 읽는다
   }
@@ -5240,6 +5294,7 @@ function renderPlanBar() {
   const on = ui.mode === "teacher" && ui.view.teacher === "plan" && Boolean(plan) && plan.status === "pending";
   el("planBar").hidden = !on;
   document.body.classList.toggle("planBarOn", on);
+  el("planActions").classList.toggle("barred", on);
   if (!on) return;
   el("planBarText").textContent = `문항 ${(plan.items || []).length}개 · ${checkSummary(plan.findings || [])}`;
   // 수업이 열려 있으면 [승인 · 이 세트로 수업하기], 없으면 1:1 [승인] — 아래 줄과 같은 규칙 (§73)
@@ -5283,11 +5338,8 @@ async function endDemo() {
   try {
     room.live = await teacherCall("POST", `/api/class/${room.id}/demo-end`);
   } catch (error) {
-    // ② 를 떠나며 불렀으면 ② 의 오류 칸은 숨어 있다 — ④ 에도 적는다
-    for (const id of ["demoError", "liveError"]) {
-      el(id).textContent = `시범을 끝내지 못했습니다 — ${error.message}`;
-      el(id).hidden = false;
-    }
+    // 시범 패널을 떠나며 불렀으면 그 오류 칸은 숨어 있고, 세트 끝에는 ④ 조작 카드도 숨는다 — 화면 위쪽 한 줄로 (§105 AB6)
+    teacherAlert("demo", "시범을 끝내지 못했습니다. 학생 화면이 시범에 머물러 있으면 [글자 시범] 을 다시 열고 닫아 보세요.", error);
   }
   renderClass();
 }
@@ -5335,6 +5387,9 @@ async function startClassWithPlan() {
       word: planned.filter((item) => item.track === "word").length,
       holdMs: Number(speed ? speed.value : CLASS_HOLD_DEFAULT_MS),
     });
+    if (teacher.plan.booth) {
+      try { sessionStorage.setItem(BOOTH_CLASS_KEY, String(room.id)); } catch (error) { /* 저장소가 없으면 반 이름으로만 */ }
+    }
     teacher.plan.status = "approved";
     showView("live");
     renderClass();
@@ -5383,6 +5438,16 @@ function classActionFailure(name, error) {
 // 문항 진행 막대에서 이보다 낮은 정답률 칸은 분홍으로 — 다시 볼 문항이라는 표시. 표시 문턱이다.
 const LOW_ITEM_ACCURACY = 0.6;
 
+// 부스 체험 세트로 돈 수업 번호 — 새로 고침해도 [다음 무리 받기] 가 남게 이 탭 저장소에 (§105 AB4)
+const BOOTH_CLASS_KEY = "fitsam.boothClass";
+
+/** 부스 수업인가 — 반 이름에 "부스" 가 있거나, 이 수업에서 [부스 체험 3문항] 세트를 승인했다. */
+function isBoothClass(live) {
+  if (!live) return false;
+  if ((live.class_name || "").includes("부스")) return true;
+  try { return sessionStorage.getItem(BOOTH_CLASS_KEY) === String(live.class_id); } catch (error) { return false; }
+}
+
 /** 세트 끝 · 수업 끝 요약 — 이번 세트의 판별 · 단어 정답률과 제출 수 (§78 · §85). */
 function renderSetDone(live) {
   const setDone = Boolean(room.id && live && live.phase === "set_done");
@@ -5396,6 +5461,8 @@ function renderSetDone(live) {
   el("setEndBtn").hidden = !setDone;
   el("setDemoBtn").hidden = !setDone;
   el("newClassBtn").hidden = !ended;
+  // [다음 무리 받기] 는 부스에서만 — 부스 체험 세트로 돈 수업이거나 반 이름에 "부스" (§105 AB4)
+  el("nextGroupRow").hidden = !isBoothClass(live);
   // 세트 끝은 [결과 보기](오늘 수업), 수업 끝은 [결과 자세히] — 같은 결과 화면 (§104)
   el("setResultBtn").textContent = ended ? "결과 자세히" : "결과 보기";
   if (ended) {
@@ -5451,6 +5518,12 @@ function renderLive(live) {
       .filter(Boolean).join(" · ");
   const phase = live ? live.phase : "";
   const open = Boolean(room.id);
+  // 세트 끝 · 수업 끝에는 요약 카드와 문항 진행 막대만 — 조작 카드 · 빈 실시간 응답은 숨긴다 (§105 AB2)
+  const over = ["set_done", "finished"].includes(phase);
+  el("teacherLiveView").classList.toggle("setOver", over);
+  el("liveAutoCard").hidden = over;
+  el("liveControlCard").hidden = over;
+  el("liveAnswersCol").hidden = over;
   // 비상 정지 뒤 "멈췄습니다" 는 손이 다시 움직이면 지운다 (§94)
   if (phase === "moving" && el("estopNote").textContent === "멈췄습니다") el("estopNote").textContent = "";
   el("liveAutoBtn").disabled = !open || !live || live.total === 0;

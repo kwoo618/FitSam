@@ -251,7 +251,7 @@ def test_the_teacher_screen_speaks_plainly_and_folds_developer_details(client):
     outside = visible[:visible.index('<details class="card devInfo" id="devLog">')]
     for word in ("폴백", "트랙", "또박또박", "깊이쌍", "깊이 쌍", "session_id", "LLM"):
         assert word not in outside, word
-    assert '<h2><span aria-hidden="true">▸ </span>개발자 정보 · MCP 호출 로그</h2>' in mcp
+    assert '<h2><span aria-hidden="true">▸ </span>AI 호출 기록 · MCP</h2>' in mcp  # 이름은 §105 AB5 (접기는 그대로)
     assert 'if (source === "rule") return "규칙으로 만듦";' in station
     assert 'const TEACHER_BOUNDARY_LABEL = { explicit: "쉼 있음", direct: "쉼 없음" };' in station
     assert '"다음 단계 글자 쌍"' in station
@@ -291,7 +291,7 @@ def test_the_navy_card_turns_into_the_set_or_class_summary(client):
     "수업이 끝났습니다" + [결과 보기] [새 수업 열기]. 마지막 정답 글자는 남기지 않는다 (§85)."""
     station = _page(client, "/station.html")
     navy = station[station.index('<div class="card navy" aria-labelledby="liveItemTitle">'):]
-    navy = navy[:navy.index('<div class="card" aria-labelledby="liveAutoTitle">')]
+    navy = navy[:navy.index('<div class="card" id="liveAutoCard" aria-labelledby="liveAutoTitle">')]
     for button in ('id="setNextBtn"', 'id="setResultBtn"', 'id="setEndBtn"', 'id="newClassBtn"'):
         assert button in navy
     render = station[station.index("function renderSetDone("):]
@@ -300,7 +300,9 @@ def test_the_navy_card_turns_into_the_set_or_class_summary(client):
     assert '"수업이 끝났습니다"' in render
     end = station[station.index("async function endClass("):]
     end = end[:end.index("\n}\n")]
-    assert "room.live = ended;" in end and end.index("detachClass();") < end.index("room.live = ended;")
+    # 끝낸 수업의 마지막 상태로 수업 끝 카드를 그린다 — 떼어 낼 때 넘긴다 (§85, 자리는 §105 AB7)
+    assert 'detachClass(ended && ended.phase === "finished" ? ended : null);' in end
+    assert "room.live = last || null;" in _station_fn(station, "detachClass")
 
 
 
@@ -454,7 +456,7 @@ def test_the_confirm_shades_the_page_and_a_tab_change_cancels_it(client):
     ask = ask[:ask.index("\n}\n")]
     assert 'el("askShade").hidden = false;' in ask and 'el("askShade").hidden = true;' in ask
     assert "showModal" not in station  # 브라우저 모달은 [비상 정지] 까지 막는다 (§91)
-    view = station[station.index("function showView(view) {"):]
+    view = station[station.index("function showView(view, options) {"):]
     view = view[:view.index("\n}\n")]
     assert 'if (ui.view[ui.mode] !== view && el("askDialog").open) el("askDialog").close("cancel");' in view
 
@@ -695,13 +697,14 @@ def test_the_lobby_and_end_cards_carry_the_next_steps(client):
                  "TV에는 [TV 화면] 창을 띄우세요. 디스플레이는 확장(Win + P). 이 화면에는 정답이 보입니다."):
         assert said in lobby, said
     navy = station[station.index('<div id="setDone" hidden>'):]
-    navy = navy[:navy.index('<div class="card" aria-labelledby="liveAutoTitle">')]
+    navy = navy[:navy.index('<div class="card" id="liveAutoCard" aria-labelledby="liveAutoTitle">')]
     for button in ("setDemoBtn", "setNextBtn", "setResultBtn", "setEndBtn", "newClassBtn", "nextGroupBtn"):
         assert f'id="{button}"' in navy, button
     done = _station_fn(station, "renderSetDone")
     assert 'el("setDemoBtn").hidden = !setDone;' in done
     assert 'el("setResultBtn").textContent = ended ? "결과 자세히" : "결과 보기";' in done
-    assert 'el("nextGroupBtn")' not in done  # 세트 끝 · 수업 끝 둘 다 — 카드가 보일 때 늘 있다
+    # 세트 끝 · 수업 끝 둘 다 — 다만 부스 수업에서만 (§105 AB4 가 §104 의 "늘 있다" 를 바꿨다)
+    assert 'el("nextGroupRow").hidden = !isBoothClass(live);' in done
     # [다음 무리 받기] — 먼저 묻고, 수업이 열려 있으면 (다시 묻지 않고) 끝낸 뒤, 같은 반 이름으로 연다
     group = _station_fn(station, "nextGroup")
     assert group.index("await ask(") < group.index("endClass({ asked: true })") < group.index("await openClass();")
@@ -791,3 +794,123 @@ def test_every_id_on_the_station_page_is_unique(client):
     markup = station[:station.index("<script>")]
     ids = re.findall(r'\sid="([^"]+)"', markup)
     assert len(ids) == len(set(ids)), sorted({i for i in ids if ids.count(i) > 1})
+
+
+def test_the_flow_line_is_plain_text_and_hides_on_menu_screens(client):
+    """AB1 (§105) — 단계 표시는 번호 · 버튼 모양 없는 한 줄 글자, 지금 단계만 굵게. 메뉴 화면 넷과 1:1 에서 연 문제 세트에서는 숨긴다."""
+    station = _page(client, "/station.html")
+    css = station[:station.index("</style>")]
+    rules = "\n".join(line for line in css.splitlines() if ".flowSteps" in line)
+    for gone in ("counter", "border-radius", "background"):
+        assert gone not in rules, gone
+    assert '#teacherMode .flowSteps li + li::before { content: "›";' in rules
+    assert "font-weight: 800" in rules
+    view = _station_fn(station, "showView")
+    assert ('show("flowSteps", !(ui.fromMenu || ["rx", "tech", "guide"].includes(view) || '
+            '(view === "plan" && ui.planFrom === "rx")));') in view
+    assert 'if (ui.mode === "teacher") ui.fromMenu = Boolean(options && options.menu);' in view
+    menu = _station_fn(station, "menuAction")
+    for opened in ('showView("confusion", { menu: true });', 'showView("rx", { menu: true });', 'showView("tech", { menu: true });'):
+        assert opened in menu, opened
+    assert 'showView("guide", { menu: true });' in _station_fn(station, "openGuide")
+
+
+def test_finished_sets_show_only_the_summary_and_the_bar_hides_duplicate_buttons(client):
+    """AB2 · AB3 (§105) — 세트 끝 · 수업 끝에는 조작 카드 · 실시간 응답을 숨긴다. 고정 바가 떠 있으면 본문 [승인] [거부] 를 숨긴다
+    (고정 바는 숨은 진짜 버튼을 누른다 — 규칙은 한 곳, §99)."""
+    station = _page(client, "/station.html")
+    live = _station_fn(station, "renderLive")
+    assert 'const over = ["set_done", "finished"].includes(phase);' in live
+    for card in ("liveAutoCard", "liveControlCard", "liveAnswersCol"):
+        assert f'el("{card}").hidden = over;' in live, card
+    assert '<section id="liveAnswersCol">' in station
+    bar = _station_fn(station, "renderPlanBar")
+    assert bar.index('el("planActions").classList.toggle("barred", on);') < bar.index("if (!on) return;")
+    assert "#teacherMode #planActions.barred > button { display: none; }" in station
+    assert ('el("planBarApprove").addEventListener("click", () => (room.id ? el("classApproveBtn") : el("approveBtn")).click());'
+            in station)
+
+
+def test_next_group_is_only_for_booth_classes(client):
+    """AB4 (§105) — [다음 무리 받기] 는 반 이름에 "부스" 가 있거나 이 수업에서 부스 체험 세트를 승인했을 때만."""
+    import json
+    import shutil
+    import subprocess
+
+    node = shutil.which("node")
+    assert node, "node 가 없어 함수를 돌릴 수 없다 (verify 에는 node 가 필요하다)"
+    station = _page(client, "/station.html")
+    assert "teacher.plan.booth = true;" in _station_fn(station, "createBoothPlan")
+    assert "sessionStorage.setItem(BOOTH_CLASS_KEY, String(room.id));" in _station_fn(station, "startClassWithPlan")
+    harness = (
+        'const BOOTH_CLASS_KEY = "fitsam.boothClass";\n'
+        "const store = {};\n"
+        "const sessionStorage = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = v; } };\n"
+        + _station_fn(station, "isBoothClass")
+        + """
+const out = [
+  isBoothClass(null),
+  isBoothClass({ class_id: 1, class_name: "3학년 2반" }),
+  isBoothClass({ class_id: 2, class_name: "부스 체험" }),
+  isBoothClass({ class_id: 3, class_name: "과학축전 부스" }),
+];
+sessionStorage.setItem(BOOTH_CLASS_KEY, "4");
+out.push(isBoothClass({ class_id: 4, class_name: "체험 1조" }), isBoothClass({ class_id: 5, class_name: "체험 2조" }));
+console.log(JSON.stringify(out));
+""")
+    result = subprocess.run([node, "-e", harness], capture_output=True, text=True, encoding="utf-8")
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout) == [False, False, True, True, True, False]
+
+
+def test_the_ai_call_log_sits_folded_under_the_plan_and_in_tech(client):
+    """AB5 (§105 · §48) — AI 호출 기록은 한 패널(#logPanel)이 문제 세트 아래와 기술 정보를 옮겨 다닌다. 기본은 접힘."""
+    station = _page(client, "/station.html")
+    plan = station[station.index('<div class="tsingle" id="teacherPlanView" hidden>'):]
+    plan = plan[:plan.index("<!-- 4. 수업 진행")]
+    assert '<div id="planLogSlot"></div>' in plan
+    assert station.count('id="logPanel"') == 1
+    assert '<details class="card devInfo" id="devLog">' in station  # open 없음 — 접힌 채
+    view = _station_fn(station, "showView")
+    assert 'if (view === "plan") el("planLogSlot").appendChild(el("logPanel"));' in view
+    assert 'if (view === "tech") el("teacherTechView").appendChild(el("logPanel"));' in view
+    assert 'el("logCount").classList.toggle("hasBlocked", Boolean(teacher.blocked));' in station
+
+
+def test_class_failures_speak_teacher_words_with_the_raw_text_folded(client):
+    """AB6 (§105) — 수업 열기 · 비상 정지 · 수업 상태 읽기 실패는 화면 위쪽 한 줄 교사 말, 서버 원문은 접힌 개발자 정보 안.
+    상태 읽기 실패는 머리 안이라 세트 진행 중에도 보이고, 다시 읽히면 지워진다."""
+    station = _page(client, "/station.html")
+    head = station[station.index('<div class="theader">'):station.index('id="flowSteps"')]
+    assert 'id="teacherAlert" role="alert" hidden' in head
+    assert '<details class="alertRaw"><summary>개발자 정보</summary><p class="rawline" id="teacherAlertRaw"></p></details>' in head
+    script = station[station.index("<script>"):]
+    assert "error.message" not in "\n".join(l for l in script.splitlines() if "classOpenNote" in l or "estopNote" in l)
+    assert 'teacherAlert("open", ' in _station_fn(station, "openClass")
+    assert 'teacherAlert("estop", ' in _station_fn(station, "emergencyStop")
+    refresh = _station_fn(station, "refreshClass")
+    assert refresh.index('teacherAlert("refresh", ') < refresh.index('clearTeacherAlert("refresh");')
+    alert = _station_fn(station, "teacherAlert")
+    assert 'el("teacherAlertRaw").textContent = error ? `${error.code || "오류"} — ${error.message || ""}` : "";' in alert
+
+
+def test_ending_a_class_draws_the_end_card_without_a_setup_flash(client):
+    """AB7 (§105) — 끝난 수업에서 떨어질 때 마지막 상태를 바로 넘겨 한 번만 그린다(빈 상태로 그리면 수업 준비로 깜박인다)."""
+    station = _page(client, "/station.html")
+    detach = _station_fn(station, "detachClass")
+    assert detach.index("room.live = last || null;") < detach.index("renderClass();")
+    assert 'detachClass(ended && ended.phase === "finished" ? ended : null);' in _station_fn(station, "endClass")
+    assert "detachClass(room.live);" in _station_fn(station, "refreshClass")
+    group = _station_fn(station, "nextGroup")
+    assert "room.live = null;" not in group and "renderClass();" not in group
+
+
+
+def test_a_class_gone_from_the_server_stops_the_retry(client):
+    """§105 리뷰 — 서버를 다시 켜 수업이 없으면(CLASS_NOT_FOUND) 3초 재시도를 멈추고 떨어진다. 떨어진 뒤 온 지난 수업의 실패는 버린다."""
+    station = _page(client, "/station.html")
+    refresh = _station_fn(station, "refreshClass")
+    assert refresh.index("const id = room.id;") < refresh.index("await teacherCall(")
+    assert refresh.index("if (room.id !== id) return;") < refresh.index('if (error.code === "CLASS_NOT_FOUND") {')
+    assert refresh.index('if (error.code === "CLASS_NOT_FOUND") {') < refresh.index("room.retry = setTimeout(")
+    assert 'teacherAlert("demo", ' in _station_fn(station, "endDemo")
