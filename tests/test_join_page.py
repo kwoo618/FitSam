@@ -522,7 +522,7 @@ def test_overlapping_buttons_are_trimmed(client):
     멈춤 뒤에만 — 잘못된 순서(답 받는 중 · 자동 진행 중 준비)에는 숨는다. 교사 머리 줄에 [학습자 모드로] 없음(1:1 탭 버튼만).
     ① [모의 손 화면 열기] 는 기술 정보 안. ⑤ [다음 세트 요청 문장 만들기] 는 숨김(자리 · 코드는 남김)."""
     station = _page(client, "/station.html")
-    assert 'id="liveStop" disabled>잠깐 멈추기</button>' in station and ">손 멈추기<" not in station
+    assert 'id="liveStop" disabled>잠깐 멈추기<kbd>Esc</kbd></button>' in station and ">손 멈추기<" not in station
     assert 'id="liveStopNote">[잠깐 멈추기] — 학생 화면에 "잠깐 멈췄어요" 가 뜹니다. [보여주기] 로 그 문항을 이어서 합니다.<' in station
     assert 'id="estopBtn">비상 정지</button>' in station
     render = station[station.index("function renderLive("):]
@@ -559,7 +559,16 @@ def test_live_shortcuts_press_the_real_buttons_only_when_they_apply(client):
     node = shutil.which("node")
     assert node, "node 가 없어 단축키 함수를 돌릴 수 없다 (verify 에는 node 가 필요하다)"
     station = _page(client, "/station.html")
-    assert 'id="liveKeys">단축키: Space 다음 단계' in station
+    # 단축키는 버튼 안 <kbd> 칩으로 (§108 AE3 — 따로 있던 "단축키: …" 문단 `liveKeys` 를 지웠다)
+    for chip in ('id="liveReplay" disabled>천천히 한 번 더<kbd>R</kbd></button>',
+                 'id="liveReveal" disabled>정답 공개<kbd id="liveRevealKey">Space</kbd></button>',
+                 'id="liveStop" disabled>잠깐 멈추기<kbd>Esc</kbd></button>',
+                 'id="liveNext" disabled>다음 문항 →<kbd id="liveNextKey" hidden>Space</kbd></button>'):
+        assert chip in station, chip
+    assert 'id="liveKeys"' not in station and "단축키: Space" not in station
+    render = _station_fn(station, "renderLive")
+    assert 'el("liveRevealKey").hidden = phase === "reveal";' in render
+    assert 'el("liveNextKey").hidden = phase !== "reveal";' in render
     assert 'document.addEventListener("keydown", liveShortcut);' in station
     start = station.index("function liveShortcut(event) {")
     body = station[start:station.index("\n}\n", start) + 2]
@@ -1025,3 +1034,40 @@ function teacherAlert() { alerts += 1; }
 """
     out = json.loads(_run_node("async " + watch + harness))
     assert out == {"noneQuiet": True, "attached": [4], "attachedSkip": True, "openingSkip": True, "learnerSkip": True}, out
+
+
+def test_the_auto_switch_always_shows_its_state(client):
+    """AE3 (§108) — #liveAutoBtn 은 role="switch" aria-checked 스위치. 켜짐 "자동 진행 ON", 꺼짐 "자동 진행 OFF · 직접 진행 중".
+    id · 누르면 서버에 반대 값을 보내는 동작은 그대로."""
+    import json
+    import shutil
+    import subprocess
+
+    station = _page(client, "/station.html")
+    assert ('<button type="button" class="switch" id="liveAutoBtn" role="switch" aria-checked="true" disabled>자동 진행 ON</button>'
+            in station)
+    assert 'el("liveAutoBtn").addEventListener("click", () => classAction("auto", { enabled: !room.live.auto }));' in station
+    render = _station_fn(station, "renderLive")
+    start = render.index("  const autoOn =")
+    snippet = render[start:render.index('el("liveNextKey")', start)]
+    snippet = snippet[:snippet.rindex("\n")]
+    node = shutil.which("node")
+    assert node, "node 가 없어 함수를 돌릴 수 없다 (verify 에는 node 가 필요하다)"
+    harness = """
+const attrs = {}; const els = { liveAutoBtn: { setAttribute: (k, v) => { attrs[k] = v; }, textContent: "" },
+  liveRevealKey: {}, liveNextKey: {} };
+const el = (id) => els[id];
+const out = [];
+for (const [live, phase] of [[null, ""], [{ auto: true }, "answering"], [{ auto: false }, "reveal"]]) {
+""" + snippet + """
+  out.push([attrs["aria-checked"], els.liveAutoBtn.textContent, els.liveRevealKey.hidden]);
+}
+console.log(JSON.stringify(out));
+"""
+    result = subprocess.run([node, "-e", harness], capture_output=True, text=True, encoding="utf-8")
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout) == [
+        ["true", "자동 진행 ON", False],
+        ["true", "자동 진행 ON", False],
+        ["false", "자동 진행 OFF · 직접 진행 중", True],
+    ]

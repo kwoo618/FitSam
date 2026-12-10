@@ -5257,3 +5257,14 @@ POST 를 보내면 쿠키 없이 구동 · 승인이 통과했다(CSRF, CURI 때
   `test_the_random_button_asks_for_a_rule_plan_and_never_approves`(락 안 잡음 · 학습자 안 생김 · `/approve` 안 부름 확인은 그대로);
   `test_join_page.py::test_the_lobby_and_end_cards_carry_the_next_steps`([다음 무리 받기] 확인 → 없다는 확인, [수업 끝내기] 는 늘 묻는다),
   `test_ending_a_class_draws_the_end_card_without_a_setup_flash`(`nextGroup` 줄 삭제), `test_next_group_is_only_for_booth_classes` **삭제**(기능 삭제).
+
+### AE3. 자동 진행 ON/OFF 스위치 · 단축키 칩
+
+- `#liveAutoBtn` 은 `role="switch"` + `aria-checked`. 글자는 지금 상태: "자동 진행 ON" / "자동 진행 OFF · 직접 진행 중" (예전 "자동 멈추기" /
+  "자동 다시 켜기" 는 누를 일을 적어 지금 상태가 안 보였다). 세트 전(상태 없음)은 서버 기본대로 ON. 켜짐은 파란 칸(`button.switch[aria-checked="true"]`).
+  id · 누르면 반대 값을 보내는 동작 · 직접 조작이 자동을 멈추는 규칙 · 단축키 규칙(§102)은 그대로. 멈춤 안내는 "위 스위치를 ON 으로".
+- 단축키는 버튼 안 `<kbd>` 칩: [천천히 한 번 더 R] [잠깐 멈추기 Esc] [정답 공개 Space] / [다음 문항 → Space]. Space 칩은 Space 가 누를 버튼에만 보인다 —
+  정답 공개 단계(`reveal`)면 [다음 문항 →], 그 밖에는 [정답 공개](`liveRevealKey` · `liveNextKey` 의 `hidden`). 회색 "단축키: …" 문단(`liveKeys`)은 지웠다.
+  칩 여백은 `--sp-*` 단계(§59 테스트).
+- **바꾼 테스트** (`tests/test_join_page.py`): 단축키 테스트의 `liveKeys` 문단 확인 → 네 버튼의 칩과 Space 칩 옮김 확인(단축키 동작 하네스는 그대로);
+  [잠깐 멈추기] 버튼 문자열에 `<kbd>Esc</kbd>`. 새 `test_the_auto_switch_always_shows_its_state`(node).

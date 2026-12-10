@@ -1081,6 +1081,15 @@
   #teacherMode button.toggle[aria-pressed="true"] {
     background: var(--blue); color: #fff; border-color: var(--blue); border-bottom-color: var(--blue-edge);
   }
+  /* 자동 진행 스위치 — 켜짐/꺼짐이 글자와 색 둘 다로 보인다 (§108 AE3) */
+  #teacherMode button.switch[aria-checked="true"] {
+    background: var(--blue); color: #fff; border-color: var(--blue); border-bottom-color: var(--blue-edge);
+  }
+  /* 단축키 칩 — 버튼 안 작은 글쇠 (§108 AE3) */
+  #teacherMode button kbd {
+    display: inline-block; margin-left: var(--sp-2); padding: 0 var(--sp-1); border: 1px solid currentColor; border-radius: 4px;
+    font: 700 0.75em/1.4 var(--latin); opacity: 0.8;
+  }
 
   #teacherMode table { border-collapse: collapse; width: 100%; margin-top: var(--sp-3); }
   #teacherMode caption { text-align: left; color: var(--text); font-weight: 800; padding-bottom: var(--sp-2); }
@@ -2143,26 +2152,24 @@ end_session(session_id=1)
         <div class="card" id="liveAutoCard" aria-labelledby="liveAutoTitle">
           <h2 id="liveAutoTitle">자동 진행</h2>
           <p class="note">모두 내거나 15초가 지나면 정답 공개, 3초 뒤 다음 문항으로 넘어갑니다.</p>
-          <div class="row"><button type="button" id="liveAutoBtn" disabled>자동 멈추기</button></div>
+          <div class="row"><button type="button" class="switch" id="liveAutoBtn" role="switch" aria-checked="true" disabled>자동 진행 ON</button></div>
         </div>
         <div class="card" id="liveControlCard" aria-labelledby="liveControlTitle">
           <h2 id="liveControlTitle">직접 조작</h2>
           <div class="row">
             <button class="primary" type="button" id="livePresent" disabled>보여주기</button>
-            <button type="button" id="liveReplay" disabled>천천히 한 번 더</button>
+            <button type="button" id="liveReplay" disabled>천천히 한 번 더<kbd>R</kbd></button>
             <button type="button" id="livePair" disabled>두 글자 비교 시범</button>
             <span class="note" id="livePairNote" hidden>정답 공개 뒤 틀린 답이 나오면 켜져요</span>
-            <button class="reveal" type="button" id="liveReveal" disabled>정답 공개</button>
-            <button class="danger" type="button" id="liveStop" disabled>잠깐 멈추기</button>
-            <button type="button" id="liveNext" disabled>다음 문항 →</button>
+            <button class="reveal" type="button" id="liveReveal" disabled>정답 공개<kbd id="liveRevealKey">Space</kbd></button>
+            <button class="danger" type="button" id="liveStop" disabled>잠깐 멈추기<kbd>Esc</kbd></button>
+            <button type="button" id="liveNext" disabled>다음 문항 →<kbd id="liveNextKey" hidden>Space</kbd></button>
           </div>
           <!-- [잠깐 멈추기] 는 이 수업만 멈춘다 — 머리 줄 [비상 정지] 와 다르다 (§101) -->
           <p class="note" id="liveStopNote">[잠깐 멈추기] — 학생 화면에 "잠깐 멈췄어요" 가 뜹니다. [보여주기] 로 그 문항을 이어서 합니다.</p>
           <!-- 답 받는 중에는 [천천히 한 번 더] 만 — [다시 보여주기] 는 없앴다 (§101) -->
           <p class="note" id="liveAgainNote" hidden>[천천히 한 번 더] 는 느리게 또박또박 보여 주고 두 번째 답으로 따로 기록합니다.</p>
-          <!-- 단축키 (§102) — 입력 칸에 커서가 있으면 동작하지 않는다 -->
-          <p class="hint" id="liveKeys">단축키: Space 다음 단계(답 받는 중이면 정답 공개, 정답 공개면 다음 문항) · R 천천히 한 번 더 · Esc 잠깐 멈추기</p>
-          <p class="note" id="liveAutoNote" role="status" hidden>자동 진행을 멈췄어요. 다시 켜려면 위 [자동 다시 켜기].</p>
+          <p class="note" id="liveAutoNote" role="status" hidden>자동 진행을 멈췄어요. 다시 켜려면 위 스위치를 ON 으로.</p>
           <p class="error" id="liveError" hidden></p>
           <!-- 세트 도중에 끝내는 길 — 숫자 탭(①)이 없어져서 여기 둔다. 세트 끝 · 수업 끝에는 남색 카드의 버튼을 쓴다 (§104) -->
           <div class="row" id="liveEndRow" hidden>
@@ -5548,7 +5555,13 @@ function renderLive(live) {
   // 비상 정지 뒤 "멈췄습니다" 는 손이 다시 움직이면 지운다 (§94)
   if (phase === "moving" && el("estopNote").textContent === "멈췄습니다") el("estopNote").textContent = "";
   el("liveAutoBtn").disabled = !open || !live || live.total === 0;
-  el("liveAutoBtn").textContent = live && !live.auto ? "자동 다시 켜기" : "자동 멈추기";
+  // 스위치 — 지금 상태가 늘 보인다(누를 일이 아니라 상태를 적는다, §108 AE3). 세트 전에는 켜진 것으로(서버 기본)
+  const autoOn = !(live && !live.auto);
+  el("liveAutoBtn").setAttribute("aria-checked", String(autoOn));
+  el("liveAutoBtn").textContent = autoOn ? "자동 진행 ON" : "자동 진행 OFF · 직접 진행 중";
+  // Space 칩은 Space 가 누를 버튼에 — 정답 공개 뒤에는 [다음 문항 →], 그 밖에는 [정답 공개] (§102 · §108 AE3)
+  el("liveRevealKey").hidden = phase === "reveal";
+  el("liveNextKey").hidden = phase !== "reveal";
   // [보여주기] 는 자동이 꺼진 채 문항을 처음 보여 줄 때(준비)와 [잠깐 멈추기] 뒤 이어서 할 때(멈춤)만 보인다.
   // 답 받는 중에 한 번 더는 [천천히 한 번 더] 하나로 (§101 — §90 의 [다시 보여주기] 를 없앴다)
   // 정답 공개까지 끝난 문항에서 멈췄으면(공개 뒤 비상 정지 등) 다시 보여 줄 수 없다 — [다음 문항 →] 으로 간다 (§104 B1).
