@@ -1256,3 +1256,21 @@ def test_the_plan_card_shows_quick_start_target_chip_and_folds_the_details(clien
     assert 'el("planTargetChip").hidden = !open;' in target
     assert 'el("planLearnerField").classList.toggle("srOnly", open);' in target
     assert "input.readOnly = true;" in target
+
+
+def test_small_v2_touches_qr_title_rate_chips_and_picked_key(client):
+    """§110 AG4 — 학생 받기 QR 판 위 "학생은 QR 을 찍어요", 결과 학생 표 정답률은 .rateChip(100% .ok, 그 밖 .low),
+    join.html 답하기의 방금 누른 글자 노랑은 :focus 가 아니라 누른 버튼의 .picked(아이폰에서도 보이게). [지우기] · 새 문항이면 지운다."""
+    station = _page(client, "/station.html")
+    lobby = station[station.index('id="lobbyCard"'):station.index('id="qrBox"')]
+    assert '<h3 class="sub">학생은 QR 을 찍어요</h3>' in lobby
+    students = _station_fn(station, "renderStudents")
+    assert 'add(cell, "span", rate === "100%" ? "rateChip ok" : "rateChip low", rate);' in students
+    join = _page(client, "/join.html")
+    assert ".keys button.picked:not(.erase) { border: 2px solid var(--yellow); background: var(--yellow-soft); }" in join
+    assert ":focus { border: 2px solid var(--yellow)" not in join
+    assert 'button.addEventListener("click", () => { typeLetter(letter); markPicked(button); });' in join
+    assert 'erase.addEventListener("click", () => { setAnswer(state.answer.slice(0, -1)); markPicked(null); });' in join
+    answer = join[join.index("function renderAnswer(view) {"):]
+    answer = answer[:answer.index("\n}\n")]
+    assert "markPicked(null);" in answer

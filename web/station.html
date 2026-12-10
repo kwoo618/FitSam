@@ -2232,6 +2232,8 @@
         <!-- QR 은 크게, 들어온 학생과 같은 줄에 (§80) -->
         <div class="joinRow">
           <div>
+            <!-- QR 판 위 제목 (§110) -->
+            <h3 class="sub">학생은 QR 을 찍어요</h3>
             <div class="qrBox" id="qrBox" role="img" aria-label="학생 접속 QR 코드"><span id="qrEmpty">수업을 열면 QR이 나옵니다</span><canvas id="qrCanvas" hidden></canvas></div>
             <p class="address" id="joinAddress" hidden></p>
             <!-- 주소는 하나만 보인다 — 나머지(가상 어댑터 등)는 접어 둔다 -->
@@ -4637,8 +4639,12 @@ function renderStudents(students, hidden) {
     button.type = "button";
     button.setAttribute("aria-pressed", String(!!teacher.learner && teacher.learner.name === row.name));
     button.addEventListener("click", () => selectLearner(row));
+    // 정답률은 칩 — 100% 초록(.ok), 그 밖 노랑(.low). 답이 없으면 "—" 그대로 (§110)
     for (const track of ["discrimination", "word"]) {
-      add(tr, "td", null, tracks[track].answered ? pct(tracks[track].accuracy) : "—");
+      const cell = add(tr, "td");
+      if (!tracks[track].answered) { cell.textContent = "—"; continue; }
+      const rate = pct(tracks[track].accuracy);
+      add(cell, "span", rate === "100%" ? "rateChip ok" : "rateChip low", rate);
     }
     add(tr, "td", null, mine.answered ? pct(mine.order_error_rate) : "—");
     add(tr, "td", null, secondsText(mine.avg_response_ms));

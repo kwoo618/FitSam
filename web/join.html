@@ -192,8 +192,8 @@
   .slot.empty { border: 2px dashed var(--letter-edge); background: #fff; color: var(--muted); font-size: 22px; }
   .keys { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0 16px; }
   .keys button { height: 56px; border: 1px solid var(--line); border-radius: var(--radius-field); background: #fff; color: var(--navy); font: 800 24px var(--latin); cursor: pointer; }
-  /* 방금 누른 글자 — 누르면 초점이 남는다. 노랑 선택 모양 (디자인 v2 3장 3) */
-  .keys button:not(.erase):focus { border: 2px solid var(--yellow); background: var(--yellow-soft); }
+  /* 방금 누른 글자 — 누른 버튼에 .picked (아이폰 Safari 는 누른 버튼에 초점을 주지 않는다). 노랑 선택 모양 (디자인 v2 3장 3 · §110) */
+  .keys button.picked:not(.erase) { border: 2px solid var(--yellow); background: var(--yellow-soft); }
   .keys button.erase { background: var(--tint); color: var(--navy); font: 800 15px "Gothic A1", sans-serif; }
   .keys button:disabled { opacity: 0.45; cursor: default; }
   .typed { width: 100%; height: 56px; text-align: center; font: 600 26px var(--latin); letter-spacing: 0.3em; text-transform: uppercase; }
@@ -800,6 +800,7 @@ function renderAnswer(view) {
   if (state.answerKey !== key) {
     state.answerKey = key;
     state.answer = view.my_answer || "";
+    markPicked(null);  // 새 문항 · 새 시도 — 지난 문항에서 누른 글자 표시를 지운다
     el("typed").value = state.answer;
   }
   const typing = view.input_mode === "typing";
@@ -832,15 +833,21 @@ function renderKeys(drag) {
         button.draggable = true;
         button.addEventListener("dragstart", (event) => event.dataTransfer.setData("text/plain", letter));
       }
-      button.addEventListener("click", () => typeLetter(letter));
+      button.addEventListener("click", () => { typeLetter(letter); markPicked(button); });
       keys.append(button);
     }
     const erase = make("button", "erase", "지우기");
     erase.type = "button";
-    erase.addEventListener("click", () => setAnswer(state.answer.slice(0, -1)));
+    erase.addEventListener("click", () => { setAnswer(state.answer.slice(0, -1)); markPicked(null); });
     keys.append(erase);
     keys.dataset.ready = String(drag);
   }
+}
+
+/** 방금 누른 글자 버튼 하나에만 .picked — 다른 글자를 누르면 옮겨 가고, [지우기] · 새 문항이면 지운다 (§110). */
+function markPicked(button) {
+  for (const node of el("keys").querySelectorAll("button.picked")) node.classList.remove("picked");
+  if (button) button.classList.add("picked");
 }
 
 function typeLetter(letter) { if (state.answer.length < 12) setAnswer(state.answer + letter); }
