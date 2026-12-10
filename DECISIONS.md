@@ -5236,3 +5236,24 @@ POST 를 보내면 쿠키 없이 구동 · 승인이 통과했다(CSRF, CURI 때
   `test_without_a_password_set_the_default_0000_is_checked_on_the_teacher_pc` (사양이 "아무 값 통과" 에서 "0000 확인" 으로 바뀜 —
   확인이 더 엄격해졌다. 학생 기기는 0000 이어도 403 그대로). `test_the_password_comes_from_the_environment` 의 마지막 줄
   "없으면 아무 값" → "없으면 0000 만, 다른 값 거부, 빈 환경변수도 0000".
+
+### AE2. 부스 기능 제거 · [랜덤 3문항]
+
+- **지운 것.** 반 이름에 "부스" 가 들어가면 바뀌던 동작, [다음 무리 받기](`nextGroupRow` · `nextGroupBtn` · `nextGroup()`),
+  부스 수업 표시(`isBoothClass` · 탭 저장소 `fitsam.boothClass` · `teacher.plan.booth`), `endClass` 의 "이미 물었다"(`options.asked`) 길.
+  §104 AA6 · §105 AB4 는 이것으로 없어졌다. 수업은 언제나 [수업 끝내기] → [새 수업 열기]. 서버에는 부스 전용 코드가 없었다(주석만 고침).
+- **[부스 체험 3문항] → [랜덤 3문항]** (`randomPlanBtn`, `createRandomPlan`). §75 의 규칙 계획 길(`"planner": "rule"` → `rule_only`) 그대로,
+  판별 2 · 단어 1(`RANDOM_SET`). 대상 이름은 [계획 생성] 과 같다(`planLearnerName()` — 수업 중이면 반, 아니면 적은 학습자, 비면 칸 아래 안내).
+  고정 이름 "부스 체험" 은 없앴다. 승인은 하지 않는다.
+- **누를 때마다 다른 조합.** 규칙 계획기는 서버의 `PlanAgent._rng` 로 매번 새로 뽑는다(같은 결과가 우연히 나올 수는 있다 — 막지 않는다).
+  문항 은행 · 커리큘럼(깊이쌍 잠금 · 최근 문항) · 검증 10항목을 그대로 지난다. 한 세트 안의 같은 문항은 생성기가 이미 막는다
+  (판별은 `recent` 에 방금 만든 것을 넣고, 단어는 `seen`).
+- **다시 뽑기 (`RULE_ONLY_REDRAWS = 5`).** 테스트 중 찾았다: `words.json` 의 WILDLIFE(8글자)가 검증의 길이 범위(3..7) 밖이라 계획에서 빠져
+  가끔 2문항이 됐다(규칙 폴백에도 있던 기존 불일치). `rule_only` 일 때만, 검증이 어떤 이유로든 문항을 빼면 새로 뽑는다(최대 5번, 그래도 안 되면 마지막 것을 —
+  검증을 건너뛰지 않는다). 단어 목록 · 길이 범위는 바꾸지 않았다(`words.json` 값은 승인 필요) — REVIEW_QUEUE ★4.
+- **바꾼 테스트**: `test_agent.py::test_rule_only_does_not_call_the_model`(3 · 0 → 2 · 1, 대상 이름), 새 `test_random_three_draws_a_new_set_each_press_without_repeats`;
+  `test_classroom.py::test_the_booth_set_runs_as_a_class_after_the_teacher_approves` → `test_the_random_three_set_runs_as_a_class_after_the_teacher_approves`
+  (반 이름 · 2 · 1, 승인 전 멈춤 확인은 그대로); `test_routes.py` 부스 두 개 → `test_the_random_three_set_is_a_pending_rule_plan` ·
+  `test_the_random_button_asks_for_a_rule_plan_and_never_approves`(락 안 잡음 · 학습자 안 생김 · `/approve` 안 부름 확인은 그대로);
+  `test_join_page.py::test_the_lobby_and_end_cards_carry_the_next_steps`([다음 무리 받기] 확인 → 없다는 확인, [수업 끝내기] 는 늘 묻는다),
+  `test_ending_a_class_draws_the_end_card_without_a_setup_flash`(`nextGroup` 줄 삭제), `test_next_group_is_only_for_booth_classes` **삭제**(기능 삭제).

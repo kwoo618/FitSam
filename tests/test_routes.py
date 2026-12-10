@@ -1535,32 +1535,36 @@ def test_item_bank_without_a_name_still_avoids_everyones_recent_items(client, st
 
 
 # --------------------------------------------------------------------------- #
-# 부스 체험 3문항 — 규칙 계획, 승인 대기까지만 (DECISIONS §75, 후속 R4)
+# [랜덤 3문항] — 규칙 계획(판별 2 · 단어 1), 승인 대기까지만 (DECISIONS §75 · §108)
 # --------------------------------------------------------------------------- #
 
-def test_the_booth_set_is_a_pending_rule_plan_of_three_letters(client):
+def test_the_random_three_set_is_a_pending_rule_plan(client):
     made = client.post("/api/agent/plan", json={
-        "learner_name": "부스 체험", "request": "부스 체험 3문항 미니 세트",
-        "discrimination_items": 3, "word_items": 0, "planner": "rule",
+        "learner_name": "체험 1조", "request": "랜덤 3문항",
+        "discrimination_items": 2, "word_items": 1, "planner": "rule",
     })
     assert made.status_code == 201, made.text
     plan = made.json()
     assert plan["status"] == "pending" and plan["session_id"] is None
     assert plan["source"] == "rule"
-    assert [item["track"] for item in plan["items"]] == ["discrimination"] * 3
+    assert [item["track"] for item in plan["items"]] == ["discrimination", "discrimination", "word"]
+    assert len({item["letters"] for item in plan["items"]}) == 3
     # 만들기만 했다 — 로봇손을 쥐지 않았고 학습자도 생기지 않았다
     assert client.get("/api/device/status").json()["lock_holder"] is None
-    assert "부스 체험" not in client.get("/api/learners").json()["learners"]
+    assert "체험 1조" not in client.get("/api/learners").json()["learners"]
 
 
-def test_the_booth_button_asks_for_a_rule_plan_and_never_approves(client):
+def test_the_random_button_asks_for_a_rule_plan_and_never_approves(client):
     body = client.get("/station.html").text.replace("\r\n", "\n")
-    assert 'id="boothPlanBtn"' in body
-    booth = body[body.index("async function createBoothPlan()"):]
-    booth = booth[:booth.index("\n}\n")]
-    assert 'planner: "rule"' in booth and "...BOOTH_SET" in booth
-    assert "const BOOTH_SET = { discrimination_items: 3, word_items: 0 };" in body
-    assert "/approve" not in booth
+    assert 'id="randomPlanBtn" type="button">랜덤 3문항<' in body
+    assert "boothPlanBtn" not in body and "부스" not in body
+    random_fn = body[body.index("async function createRandomPlan()"):]
+    random_fn = random_fn[:random_fn.index("\n}\n")]
+    assert 'planner: "rule"' in random_fn and "...RANDOM_SET" in random_fn
+    # 대상은 [계획 생성] 과 같은 규칙 — 고정 이름("부스 체험")을 만들지 않는다
+    assert "const learner = planLearnerName();" in random_fn
+    assert "const RANDOM_SET = { discrimination_items: 2, word_items: 1 };" in body
+    assert "/approve" not in random_fn
 
 
 # --------------------------------------------------------------------------- #

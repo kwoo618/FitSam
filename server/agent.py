@@ -1209,6 +1209,10 @@ class PlanAttempt:
         }
 
 
+# 규칙 계획만 요청한 세트에서 검증이 문항을 뺐을 때 다시 뽑는 횟수 (DECISIONS §108). 하드웨어 값이 아니다.
+RULE_ONLY_REDRAWS = 5
+
+
 class PlanAgent:
     """자연어 요청 → 검증된 계획. **실행하지 않는다.**
 
@@ -1244,7 +1248,8 @@ class PlanAgent:
         rule_only: bool = False,
     ) -> Tuple[AgentPlan, ValidationReport, Tuple[PlanAttempt, ...]]:
         """계획을 만든다. `rule_only` 면 모델을 부르지 않고 규칙 계획만 만든다 —
-        부스 체험 3문항처럼 모델을 기다릴 이유가 없는 고정 세트 (DECISIONS §75).
+        [랜덤 3문항] 처럼 모델을 기다릴 이유가 없는 작은 세트 (DECISIONS §75 · §108). 누를 때마다
+        `self._rng` 로 새로 뽑는다.
         검증 · 승인 대기는 같다."""
         context = build_context(
             self._config,
@@ -1279,6 +1284,20 @@ class PlanAgent:
             self._config, self._words, context, rng=self._rng
         )
         report = validate_plan(self._config, self._words, fallback, context)
+        # 규칙 계획만 요청한 작은 세트([랜덤 3문항])는 검증이 문항을 빼면 다시 뽑는다 — 단어 목록에는
+        # 길이 범위(LENGTH_MIN..LENGTH_MAX) 밖의 단어가 있어 검증이 빼는 일이 있다(DECISIONS §108).
+        # 검증은 그대로 거치고, 정해진 횟수 안에 다 남는 세트가 없으면 마지막 것을 그대로 낸다.
+        redraws = 0
+        while (
+            rule_only
+            and len(report.plan.items) < len(fallback.items)
+            and redraws < RULE_ONLY_REDRAWS
+        ):
+            redraws += 1
+            fallback = rule_plan(
+                self._config, self._words, context, rng=self._rng
+            )
+            report = validate_plan(self._config, self._words, fallback, context)
         if rule_only:
             logger.info("agent: rule planner requested; the model was not called")
         else:

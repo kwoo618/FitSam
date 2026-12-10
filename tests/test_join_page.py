@@ -689,7 +689,8 @@ console.log(JSON.stringify(out));
 
 def test_the_lobby_and_end_cards_carry_the_next_steps(client):
     """학생 받기 · 세트 끝 · 수업 끝의 버튼 (AA2 · AA5 · AA6) — 학생 받기 [글자 시범] [문제 세트 만들기], 수업을 열면 TV 안내 한 줄,
-    세트 끝 [글자 시범] [다음 세트 만들기] [결과 보기] [수업 끝내기], 수업 끝 [결과 자세히] [새 수업 열기], 둘 다 [다음 무리 받기]."""
+    세트 끝 [글자 시범] [다음 세트 만들기] [결과 보기] [수업 끝내기], 수업 끝 [결과 자세히] [새 수업 열기].
+    [다음 무리 받기] 는 없다 — 부스 기능을 지웠다(§108). 수업은 언제나 [수업 끝내기] → [새 수업 열기]."""
     station = _page(client, "/station.html")
     lobby = station[station.index('id="lobbyCard"'):]
     lobby = lobby[:lobby.index('id="classOpenNote"')]
@@ -698,18 +699,15 @@ def test_the_lobby_and_end_cards_carry_the_next_steps(client):
         assert said in lobby, said
     navy = station[station.index('<div id="setDone" hidden>'):]
     navy = navy[:navy.index('<div class="card" id="liveAutoCard" aria-labelledby="liveAutoTitle">')]
-    for button in ("setDemoBtn", "setNextBtn", "setResultBtn", "setEndBtn", "newClassBtn", "nextGroupBtn"):
+    for button in ("setDemoBtn", "setNextBtn", "setResultBtn", "setEndBtn", "newClassBtn"):
         assert f'id="{button}"' in navy, button
+    for gone in ("nextGroupBtn", "nextGroupRow", "isBoothClass", "BOOTH_CLASS_KEY", "다음 무리", "부스"):
+        assert gone not in station, gone
     done = _station_fn(station, "renderSetDone")
     assert 'el("setDemoBtn").hidden = !setDone;' in done
     assert 'el("setResultBtn").textContent = ended ? "결과 자세히" : "결과 보기";' in done
-    # 세트 끝 · 수업 끝 둘 다 — 다만 부스 수업에서만 (§105 AB4 가 §104 의 "늘 있다" 를 바꿨다)
-    assert 'el("nextGroupRow").hidden = !isBoothClass(live);' in done
-    # [다음 무리 받기] — 먼저 묻고, 수업이 열려 있으면 (다시 묻지 않고) 끝낸 뒤, 같은 반 이름으로 연다
-    group = _station_fn(station, "nextGroup")
-    assert group.index("await ask(") < group.index("endClass({ asked: true })") < group.index("await openClass();")
-    assert 'el("className").value = name;' in group
-    assert "(options && options.asked) || await ask(" in _station_fn(station, "endClass")
+    # [수업 끝내기] 는 언제나 한 번 묻는다 — 묻기를 건너뛰는 길([다음 무리 받기] 의 asked)이 없어졌다 (§108)
+    assert "const sure = await ask(" in _station_fn(station, "endClass")
     # 세트 도중에 끝내는 길은 ④ 직접 조작 아래 (숫자 탭 ① 이 없어져서)
     assert 'el("liveEndRow").hidden = !(open && SET_RUNNING.includes(phase));' in _station_fn(station, "renderLive")
 
@@ -831,38 +829,6 @@ def test_finished_sets_show_only_the_summary_and_the_bar_hides_duplicate_buttons
             in station)
 
 
-def test_next_group_is_only_for_booth_classes(client):
-    """AB4 (§105) — [다음 무리 받기] 는 반 이름에 "부스" 가 있거나 이 수업에서 부스 체험 세트를 승인했을 때만."""
-    import json
-    import shutil
-    import subprocess
-
-    node = shutil.which("node")
-    assert node, "node 가 없어 함수를 돌릴 수 없다 (verify 에는 node 가 필요하다)"
-    station = _page(client, "/station.html")
-    assert "teacher.plan.booth = true;" in _station_fn(station, "createBoothPlan")
-    assert "sessionStorage.setItem(BOOTH_CLASS_KEY, String(room.id));" in _station_fn(station, "startClassWithPlan")
-    harness = (
-        'const BOOTH_CLASS_KEY = "fitsam.boothClass";\n'
-        "const store = {};\n"
-        "const sessionStorage = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = v; } };\n"
-        + _station_fn(station, "isBoothClass")
-        + """
-const out = [
-  isBoothClass(null),
-  isBoothClass({ class_id: 1, class_name: "3학년 2반" }),
-  isBoothClass({ class_id: 2, class_name: "부스 체험" }),
-  isBoothClass({ class_id: 3, class_name: "과학축전 부스" }),
-];
-sessionStorage.setItem(BOOTH_CLASS_KEY, "4");
-out.push(isBoothClass({ class_id: 4, class_name: "체험 1조" }), isBoothClass({ class_id: 5, class_name: "체험 2조" }));
-console.log(JSON.stringify(out));
-""")
-    result = subprocess.run([node, "-e", harness], capture_output=True, text=True, encoding="utf-8")
-    assert result.returncode == 0, result.stderr
-    assert json.loads(result.stdout) == [False, False, True, True, True, False]
-
-
 def test_the_ai_call_log_sits_folded_under_the_plan_and_in_tech(client):
     """AB5 (§105 · §48) — AI 호출 기록은 한 패널(#logPanel)이 문제 세트 아래와 기술 정보를 옮겨 다닌다. 기본은 접힘."""
     station = _page(client, "/station.html")
@@ -901,8 +867,6 @@ def test_ending_a_class_draws_the_end_card_without_a_setup_flash(client):
     assert detach.index("room.live = last || null;") < detach.index("renderClass();")
     assert 'detachClass(ended && ended.phase === "finished" ? ended : null);' in _station_fn(station, "endClass")
     assert "detachClass(room.live);" in _station_fn(station, "refreshClass")
-    group = _station_fn(station, "nextGroup")
-    assert "room.live = null;" not in group and "renderClass();" not in group
 
 
 

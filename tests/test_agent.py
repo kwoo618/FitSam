@@ -536,15 +536,39 @@ def test_a_good_first_answer_needs_no_regeneration(config, words, db):
 
 
 def test_rule_only_does_not_call_the_model(config, words, db):
-    """부스 체험 3문항 — 모델이 있어도 부르지 않고 규칙 계획을 만든다. 검증은 같다 (DECISIONS §75)."""
+    """[랜덤 3문항] — 모델이 있어도 부르지 않고 규칙 계획(판별 2 · 단어 1)을 만든다. 검증은 같다 (DECISIONS §75 · §108)."""
     llm = ReplayLlm(GOOD_RESPONSE)
     plan, report, attempts = agent(config, words, db, llm).plan(
-        "부스 체험", "부스 체험 3문항 미니 세트", discrimination_items=3, word_items=0, rule_only=True
+        "3학년 2반", "랜덤 3문항", discrimination_items=2, word_items=1, rule_only=True
     )
     assert llm.calls == 0 and attempts == ()
     assert plan.source == SOURCE_RULE
-    assert [i.track for i in plan.items] == ["discrimination"] * 3
-    assert report.regenerate is False
+    assert [i.track for i in plan.items] == ["discrimination", "discrimination", "word"]
+    assert report.regenerate is False and len(report.plan.items) == 3
+
+
+def test_random_three_draws_a_new_set_each_press_without_repeats(config, words, db):
+    """[랜덤 3문항] (§108) — 같은 계획기로 여러 번 누르면 조합이 바뀐다. 한 세트 안에 같은 문항이 없고,
+    깊이쌍이 잠긴 기록 없는 대상에게 깊이쌍을 내지 않으며, 검증 10항목이 아무것도 빼지 않는다."""
+    from server.stats import item_contains_depth_pair
+
+    planner = agent(config, words, db, None)
+    sets = []
+    # 40번 — 단어 목록의 8글자 단어(검증의 길이 범위 밖)가 뽑혀도 다시 뽑아 늘 3문항이다 (§108)
+    for _ in range(40):
+        plan, report, attempts = planner.plan(
+            "3학년 2반", "랜덤 3문항", discrimination_items=2, word_items=1, rule_only=True
+        )
+        assert attempts == () and plan.source == SOURCE_RULE
+        assert [i.track for i in plan.items] == ["discrimination", "discrimination", "word"]
+        letters = [i.letters for i in plan.items]
+        assert len(set(letters)) == len(letters), letters
+        assert report.plan.items == plan.items and not report.regenerate
+        assert not any(
+            item_contains_depth_pair(config, i.letters) for i in plan.items if i.track == TRACK_DISCRIMINATION
+        )
+        sets.append(tuple(letters))
+    assert len(set(sets)) > 1, sets
 
 
 def test_two_failed_regenerations_fall_back_to_the_rules(config, words, db):

@@ -517,13 +517,13 @@ def test_live_chips_and_the_roster_show_the_student_number_for_namesakes(app, te
         assert 'add(item, "small", null, student.student_no);' in body, fn
 
 
-def test_the_booth_set_runs_as_a_class_after_the_teacher_approves(app, teacher):
-    """부스 체험 3문항(규칙 계획, §75)은 승인 대기로 멈추고, 교사가 [이 세트로 수업하기] 를 눌러야 시작한다."""
-    opened = teacher.post("/api/class", json={"name": "부스 체험"})
+def test_the_random_three_set_runs_as_a_class_after_the_teacher_approves(app, teacher):
+    """[랜덤 3문항](규칙 계획, §75 · §108)은 승인 대기로 멈추고, 교사가 [이 세트로 수업하기] 를 눌러야 시작한다."""
+    opened = teacher.post("/api/class", json={"name": "3학년 2반"})
     class_id = opened.json()["class_id"]
     plan = teacher.post("/api/agent/plan", json={
-        "learner_name": "부스 체험", "request": "부스 체험 3문항 미니 세트",
-        "discrimination_items": 3, "word_items": 0, "planner": "rule",
+        "learner_name": "3학년 2반", "request": "랜덤 3문항",
+        "discrimination_items": 2, "word_items": 1, "planner": "rule",
     }).json()
     assert plan["status"] == "pending"
     with _student(app, 1) as phone:

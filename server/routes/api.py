@@ -1226,7 +1226,7 @@ def create_plan(request: Request, body: Dict[str, Any] = Body(...)) -> Dict[str,
             body.get("discrimination_items", default.discrimination_items)
         ),
         word_items=int(body.get("word_items", default.word_items)),
-        # `"planner": "rule"` 이면 모델을 부르지 않는다 (부스 체험, §75). 그 밖의 값은 지금과 같다.
+        # `"planner": "rule"` 이면 모델을 부르지 않는다 ([랜덤 3문항], §75 · §108). 그 밖의 값은 지금과 같다.
         rule_only=body.get("planner") == "rule",
     )
     stored = station.plans.add(learner_name, prompt, plan, report, attempts)
