@@ -47,60 +47,70 @@
   * { box-sizing: border-box; }
   /* 한 화면에 — 1920×1080 · 1280×720 · 1024×768 어디서도 스크롤이 없다 (§84). 크기는 화면에 맞춰 clamp */
   html, body { margin: 0; height: 100%; overflow: hidden; }
+  /* 디자인 v4 (§111, 적용명세 3.4, 기준 R1 ~ R3) — 머리 줄은 늘 남색 + 수업 이름 칩. 대기 · 정답 공개 · 세트 끝 · 수업 끝은 파랑,
+     손을 보는 동안 · 답하는 동안은 밤색. 물결 없음, 각진 판 + 아래 두꺼운 테두리 */
   body {
     display: flex; flex-direction: column;
-    background: var(--bg); color: var(--navy);
+    background: var(--blue); color: #fff;
     font: 700 clamp(16px, 2.2vh, 26px)/1.4 "Noto Sans KR", system-ui, sans-serif;
     word-break: keep-all;
   }
-  body[data-phase="moving"] { background: var(--night); color: #fff; }
-  /* 디자인 v2 (§109 AF3) — 대기 · 정답 공개 · 세트 끝 · 수업 끝은 파랑(아래 물결), 손을 보는 동안 · 답하는 동안은 밤색 */
-  body { background: var(--blue); color: #fff; }
-  body[data-phase="ready"], body[data-phase="answering"], body[data-phase="paused"] { background: var(--night); color: #fff; }
-  .wave { position: fixed; left: 0; right: 0; bottom: 0; width: 100%; height: 15vh; display: block; fill: var(--bg); pointer-events: none; }
-  body[data-phase="ready"] .wave, body[data-phase="moving"] .wave, body[data-phase="answering"] .wave, body[data-phase="paused"] .wave { display: none; }
-  main { position: relative; z-index: 1; }
-  header { flex: none; display: flex; align-items: center; gap: 1.5vh; height: clamp(52px, 8vh, 88px); padding: 0 3vw; background: transparent; color: #fff; }
-  header img { width: clamp(36px, 5.5vh, 60px); height: auto; border-radius: 1.2vh; }
-  header h1 { margin: 0; font: 900 clamp(22px, 3.6vh, 40px)/1 "Noto Sans KR", sans-serif; }
-  header .latin { font: 800 clamp(12px, 1.8vh, 20px) "Outfit", sans-serif; color: #fff; letter-spacing: 0.08em; }
-  header .room { margin-left: auto; padding: 0.4vh 1.6vw; border-radius: 999px; background: #fff; color: var(--navy); font-weight: 900;
-    font-size: clamp(16px, 3vh, 32px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 3vw; padding: 3vh 3vw; align-items: center; }
-  main.withHand { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  body[data-phase="ready"], body[data-phase="moving"], body[data-phase="answering"], body[data-phase="paused"] { background: var(--night); }
+  .num { font-family: "Outfit", sans-serif; font-variant-numeric: tabular-nums; }
+  header { flex: none; display: flex; align-items: center; gap: 1.5vh; height: clamp(56px, 9.3vh, 100px); padding: 0 2.5vw; background: var(--navy); color: #fff; }
+  header img { width: clamp(36px, 5.6vh, 60px); height: auto; border-radius: 1.5vh; }
+  header h1 { margin: 0; font: 900 clamp(22px, 3.2vh, 34px)/1 "Noto Sans KR", sans-serif; }
+  header .latin { font: 700 clamp(12px, 1.7vh, 18px) "Outfit", sans-serif; color: var(--yellow); letter-spacing: 0.1em; }
+  header .chip { display: inline-flex; align-items: center; height: clamp(30px, 4.1vh, 44px); padding: 0 12px; border-radius: 4px;
+    background: rgba(255, 255, 255, 0.12); color: var(--yellow); font-size: clamp(15px, 2vh, 22px); font-weight: 800; white-space: nowrap; }
+  header .room { margin-left: auto; font-size: clamp(16px, 2.6vh, 28px); color: #E8F2FF; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  header .room .num { margin-left: 0.4em; color: var(--yellow); }
+  main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4vw; padding: 4.4vh 7.3vw 7.4vh; align-items: center; }
+  main.withHand { grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr); }
   main > section { min-height: 0; max-height: 100%; }
   /* 대기(수업 전 · 세트 사이): QR 은 화면 높이의 절반 넘게, 옆에 주소 한 줄 + 인원 */
-  .join { display: flex; gap: 3vw; align-items: center; justify-content: center; }
-  .join canvas { flex: none; width: min(60vh, 46vw); height: min(60vh, 46vw); padding: 3vh; image-rendering: pixelated; background: #fff; border: 0; border-radius: 4vh; }
-  .join .text { min-width: 0; flex: 1; max-width: 46vw; }
-  .join .title { font: 900 clamp(32px, 9vh, 104px)/1.15 "Noto Sans KR", sans-serif; margin-bottom: 2vh; color: #fff; }
-  .join .text > div:nth-child(2) { color: var(--on-blue); }
-  .join .address { margin-top: 2vh; font: 800 clamp(20px, min(5vh, 3vw), 64px)/1.2 "Outfit", sans-serif; color: var(--yellow); white-space: nowrap; }
-  .join .count { display: inline-block; margin-top: 3vh; padding: 1vh 2vw; border-radius: 999px; background: #fff; color: var(--navy); font-size: clamp(18px, 3.4vh, 40px); font-weight: 900; }
-  .join .count b { font: 900 clamp(22px, 4.4vh, 52px)/1 "Outfit", sans-serif; color: var(--blue); }
-  .progress { text-align: center; }
-  .progress .seq { font: 900 clamp(32px, 7vh, 84px)/1 "Outfit", sans-serif; color: var(--yellow); }
-  .progress .what { display: inline-block; margin-top: 2vh; padding: 0.6vh 2.4vw; border-radius: 999px; background: var(--yellow); color: var(--navy);
-    font: 900 clamp(28px, 6vh, 72px)/1.25 "Noto Sans KR", sans-serif; }
-  /* 정답 공개 — 학생 휴대폰에 이미 공개된 뒤라 TV 에도 크게 (§89) */
-  /* 공개된 정답 — 글자 하나씩 흰 칸 (textContent 로 span 하나씩) */
+  .join { display: flex; gap: 5vw; align-items: center; justify-content: center; }
+  .join canvas { flex: none; width: min(60vh, 46vw); height: min(60vh, 46vw); padding: 4.5vh; image-rendering: pixelated; background: #fff; border: 0;
+    border-bottom: 1.1vh solid var(--edge); border-radius: 20px; }
+  .join .text { min-width: 0; flex: 1; max-width: 50vw; display: flex; flex-direction: column; align-items: flex-start; gap: 3vh; }
+  .join .title { font: 900 clamp(32px, 10.4vh, 112px)/1.1 "Noto Sans KR", sans-serif; color: #fff; }
+  .join .hint { font-size: clamp(16px, 3.3vh, 36px); font-weight: 600; color: var(--on-blue); }
+  .join .address { max-width: 100%; font: 800 clamp(20px, min(6.7vh, 3.8vw), 72px)/1.2 "Outfit", sans-serif; color: var(--yellow); white-space: nowrap; }
+  .join .count { display: inline-flex; align-items: baseline; padding: 1.7vh 1.7vw; border-radius: 10px; background: #fff; border-bottom: 0.75vh solid var(--edge);
+    color: var(--navy); font-size: clamp(18px, 3.7vh, 40px); font-weight: 800; }
+  .join .count b { margin: 0 0 0 0.3em; font: 800 clamp(22px, 5.2vh, 56px)/1 "Outfit", sans-serif; color: var(--blue); }
+  /* 수업 중 */
+  .progress { display: flex; flex-direction: column; align-items: flex-start; gap: 3.3vh; }
+  .progress .what { font: 900 clamp(40px, 13vh, 140px)/1.1 "Noto Sans KR", sans-serif; color: #fff; }
+  .progress .desc { font-size: clamp(18px, 3.7vh, 40px); font-weight: 600; color: #E8F2FF; white-space: pre-line; }
+  .progress .desc:empty { display: none; }
+  .progress .bar { align-self: stretch; display: flex; align-items: center; gap: 20px; }
+  .progress .track { flex: 1; height: 1.85vh; border-radius: 10px; background: rgba(255, 255, 255, 0.15); overflow: hidden; }
+  .progress .track span { display: block; height: 100%; background: var(--yellow); }
+  .progress .sub { font-size: clamp(18px, 3vh, 32px); font-weight: 800; color: #fff; white-space: nowrap; }
+  .progress .sub:empty { display: none; }
+  /* 정답 공개 — 학생 휴대폰에 이미 공개된 뒤라 TV 에도 크게 (§89). 제목은 노랑 칩, 정답은 글자 하나씩 흰 칸 */
+  body[data-phase="reveal"] .progress { align-items: center; gap: 4vh; }
+  body[data-phase="reveal"] .progress .what { align-self: flex-start; display: inline-flex; align-items: center; height: clamp(44px, 7vh, 76px); padding: 0 12px;
+    border-radius: 4px; background: var(--yellow); color: var(--navy); font-size: clamp(24px, 3.7vh, 40px); font-weight: 800; }
   /* 칸은 줄 폭에 맞춰 줄어든다 — 6글자 단어도 한 줄에 다 보인다(cqi = 정답 줄 폭의 1%) */
-  .progress .answer { container-type: inline-size; display: flex; justify-content: center; gap: min(2vw, 2cqi); margin-top: 3vh; }
-  .progress .answer span { flex: 0 1 min(24vh, 14vw); min-width: 0; display: grid; place-items: center; height: min(28vh, 22cqi); border-radius: 3vh;
-    background: #fff; color: var(--navy); font: 900 min(18vh, 12cqi, 200px)/1 "Outfit", sans-serif; }
+  .progress .answer { container-type: inline-size; align-self: stretch; display: flex; justify-content: center; gap: min(1.9vw, 2cqi); }
+  .progress .answer span { flex: 0 1 min(24vh, 13.5vw); min-width: 0; display: grid; place-items: center; height: min(28vh, 22cqi); border-radius: 0;
+    background: #fff; border-bottom: 1.3vh solid var(--edge); color: var(--navy); font: 800 min(20vh, 12cqi, 220px)/1 "Outfit", sans-serif; }
   /* 정답 공개 때는 모의 손 판을 내리고 정답 칸이 화면 폭을 쓴다(그림 R3) */
   body[data-phase="reveal"] #handView { display: none; }
   body[data-phase="reveal"] main.withHand { grid-template-columns: minmax(0, 1fr); }
-  .progress .sub { margin-top: 2.5vh; font-size: clamp(18px, 4vh, 44px); color: #fff; }
-  .small { display: inline-flex; gap: 1.5vh; align-items: center; justify-content: center; margin-top: 4vh; padding: 1.5vh 1.5vw; border-radius: 2.5vh;
-    background: #fff; font-size: clamp(14px, 2.2vh, 24px); color: var(--navy); white-space: nowrap; max-width: 100%; }
-  .small canvas { width: clamp(72px, 13vh, 140px); height: clamp(72px, 13vh, 140px); image-rendering: pixelated; background: #fff; border-radius: 1vh; }
+  .small { display: inline-flex; gap: 20px; align-items: center; padding: 1.7vh 1.7vw; border-radius: 10px; background: rgba(255, 255, 255, 0.12);
+    font-size: clamp(14px, 3vh, 32px); font-weight: 600; color: #E8F2FF; white-space: nowrap; max-width: 100%; }
+  body:not([data-phase="reveal"]) .small { display: none; }
+  body[data-phase="reveal"] .small { align-self: center; }
+  .small canvas { width: clamp(64px, 8.9vh, 96px); height: clamp(64px, 8.9vh, 96px); padding: 6px; image-rendering: pixelated; background: #fff; border-radius: 12px; }
   #addressSmall { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  .hand { height: 100%; }
-  .hand iframe { width: 100%; height: 100%; border: 0; border-radius: 4vh; background: #fff; }
+  .hand { height: 100%; max-height: 67vh; }
+  .hand iframe { width: 100%; height: 100%; border: 0; border-bottom: 1.1vh solid var(--edge); border-radius: 0; background: #fff; }
   /* 전체 화면 (§102) — 수업 중(대기 · 세트 사이가 아닐 때)에는 흐리게 */
-  #fullBtn { flex: none; min-height: clamp(32px, 5vh, 52px); padding: 0 1.5vw; border: 2px solid #fff; border-radius: 999px;
-    background: transparent; color: #fff; font: 800 clamp(13px, 2vh, 20px) "Noto Sans KR", sans-serif; cursor: pointer; }
+  #fullBtn { flex: none; min-height: clamp(34px, 4.8vh, 52px); padding: 0 1.15vw; border: 2px solid rgba(255, 255, 255, 0.4); border-radius: 6px;
+    background: transparent; color: #fff; font: 700 clamp(13px, 1.85vh, 20px) "Noto Sans KR", sans-serif; cursor: pointer; }
   body:not([data-phase="none"]):not([data-phase="lobby"]):not([data-phase="set_done"]) #fullBtn { opacity: 0.25; }
   [hidden] { display: none !important; }
 </style>
@@ -109,7 +119,9 @@
 <header>
   <img src="img/fitsam_icon.png" alt="핏샘 아이콘" width="56" height="56">
   <h1>핏샘</h1><span class="latin">FITSAM</span>
-  <span class="room" id="room">수업 준비 중</span>
+  <span class="chip">지문자 읽기 수업</span>
+  <!-- 수업 이름은 고정 칩(§111). 오른쪽은 수업 전 "수업 준비 중", 수업 중 "문항 n / N" -->
+  <span class="room"><span id="room">수업 준비 중</span><span class="num" id="seq"></span></span>
   <button type="button" id="fullBtn">전체 화면</button>
 </header>
 <main id="main">
@@ -119,17 +131,17 @@
       <canvas id="qr" width="420" height="420" aria-label="학생 접속 QR"></canvas>
       <div class="text">
         <div class="title" id="joinTitle">곧 시작해요</div>
-        <div>휴대폰 카메라로 QR 을 찍거나 주소를 입력하세요</div>
+        <div class="hint">휴대폰 카메라로 QR 을 찍거나 주소를 입력하세요</div>
         <div class="address" id="address">—</div>
         <div class="count">들어온 학생 <b id="count">0</b>명</div>
       </div>
     </div>
     <!-- 수업 중: 진행만. 정답 글자열은 없다 -->
     <div class="progress" id="progressView" hidden>
-      <div class="seq" id="seq">— / —</div>
       <div class="what" id="what">—</div>
+      <div class="desc" id="desc"></div>
       <div class="answer" id="answer" hidden></div>
-      <div class="sub" id="sub"></div>
+      <div class="bar"><span class="track" aria-hidden="true" hidden><span id="barFill"></span></span><span class="sub" id="sub"></span></div>
       <div class="small"><canvas id="qrSmall" width="120" height="120" aria-label="늦게 온 학생용 QR"></canvas><span id="addressSmall"></span></div>
     </div>
   </section>
@@ -137,7 +149,6 @@
     <iframe id="handFrame" title="모의 손" src="about:blank"></iframe>
   </section>
 </main>
-<svg class="wave" viewBox="0 0 1920 160" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d="M0 70 C 420 30 900 85 1300 55 S 1720 0 1920 60 V160 H0 Z"/></svg>
 <script src="vendor/qrcode.js"></script>
 <script>
 "use strict";
@@ -156,6 +167,14 @@ const WHAT = {
   paused: "잠깐 멈췄어요",
   set_done: "세트 끝",
   finished: "수업이 끝났어요",
+};
+
+// 큰 제목 아래 한두 줄 (R2)
+const DESC = {
+  ready: "로봇손이 글자를 보여 주는 중이에요.\n다 보여 주면 휴대폰으로 답해요",
+  moving: "로봇손이 글자를 보여 주는 중이에요.\n다 보여 주면 휴대폰으로 답해요",
+  answering: "휴대폰으로 답해요",
+  paused: "선생님이 다시 시작할 때까지 기다려요",
 };
 
 const state = { url: "", small: "", hand: false };
@@ -199,7 +218,9 @@ function render(payload) {
   const open = Boolean(payload.open);
   const phase = open ? payload.phase : "none";
   document.body.dataset.phase = phase;
-  el("room").textContent = open ? payload.class_name : "수업 준비 중";
+  const running = open && !["lobby", "set_done", "finished"].includes(phase) && payload.total;
+  el("room").textContent = !open ? "수업 준비 중" : running ? "문항" : "";
+  el("seq").textContent = running ? `${payload.seq} / ${payload.total}` : "";
   const url = open ? joinUrl(payload) : "";
   const plain = url.replace(/^http:\/\//, "");
   // 대기 — 수업 전과 세트 사이. 큰 QR · 주소 한 줄 · 인원 (§84)
@@ -216,8 +237,8 @@ function render(payload) {
     el("count").textContent = String(open ? payload.students : 0);
     fitAddress();
   } else {
-    el("seq").textContent = payload.total ? `${payload.seq} / ${payload.total}` : "";
     el("what").textContent = WHAT[phase] || "";
+    el("desc").textContent = DESC[phase] || "";
     // 서버는 정답 공개 단계에만 싣는다 (§89)
     const answer = phase === "reveal" && payload.expected ? payload.expected : "";
     el("answer").hidden = !answer;
@@ -233,6 +254,9 @@ function render(payload) {
     if (phase === "moving" && payload.letter_total) sub = `글자 ${payload.letter} / ${payload.letter_total}`;
     if (phase === "answering") sub = `${payload.submitted} / ${payload.eligible}명 제출`;
     el("sub").textContent = sub;
+    const share = phase === "moving" && payload.letter_total ? Math.round((100 * payload.letter) / payload.letter_total) : 0;
+    el("barFill").style.width = `${share}%`;
+    el("barFill").parentElement.hidden = !share;
     drawQr(el("qrSmall"), url, 3, "small");
     el("addressSmall").textContent = plain ? `늦게 왔다면 ${plain}` : "";
   }

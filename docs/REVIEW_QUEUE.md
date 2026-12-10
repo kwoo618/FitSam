@@ -170,6 +170,10 @@ Claude Code가 작업 중 내린 선택, 보류한 일, 실기에서만 확인�
 | v4-AL | `mockhand.html` 글꼴도 Noto Sans KR(400 · 700)로 옮기고 Gothic A1 · Black Han Sans 파일을 모두 지움 | 지시는 네 페이지만 적었지만 mockhand 가 Gothic A1 을 쓰는 마지막 곳이고 TV 수업 중에 끼워 보인다 — 글꼴이 섞이지 않게 | Gothic A1 Regular · Bold 만 남겨 mockhand 에 두기 | `web/mockhand.html` `@font-face`, `web/fonts/` |
 | v4-AM | 결과 "오늘 수업" · 지난 기록에 날짜 · 시각을 붙이지 않음(적용명세 5-1 과 다름) | 수업 페이로드에 `started_at` 이 없고(행에는 있음) 서버는 바꾸지 않기로 했다. 기준 C6 도 "오늘 수업 (이 수업에 들어온 학생)" 만 쓴다 | `/api/class` 응답에 `started_at` 을 더하고 `statsScope` 에 날짜 · 시각 | `server/classroom.py` `live()`, `web/station.html` `loadStats` |
 | v4-AM | 교사 화면 기준 그림과 남은 차이 — 단계 제목(C2 "학생 받기" · C9 "세트 끝"), 지금 할 일 몇 문장, TV 안내 문장 · "다른 주소" 접기 · "실시간 로그 연결됨", 글자 시범 판 배치, 문제 세트 두 카드, 로봇손 상태 카드, 세트 끝 셋째 칸(많이 헷갈린 짝) | 글자 · 구조를 테스트가 고정하고 있고 적용명세 4장 표에 없다 (§111 AM) | 테스트를 함께 바꾸기(사용자 승인) | `web/station.html`, `tests/test_join_page.py` |
+| v4-AN | 첫 화면 [수업 시작하기 →] 는 `class_run` 이 false(학생 기기가 닿지 않는 실행)면 수업을 열지 않고 교사 화면으로만 감 | 수업 시작 카드의 경고(§80)를 건너뛰지 않게 | 늘 열기 | `web/index.html` `startClass` |
+| v4-AN | 첫 화면 숫자 칸은 글자 수만 로그인 전에도, 짝 · 단어 수는 교사 쿠키가 있을 때만. 넷째 칸 "1대" 는 뺌 | 서버 값만(명세 7장), `/api/capabilities` 는 짝 힌트를 실어 학생 경로에 열지 않음(R7) | 짝 · 단어 수만 주는 공개 경로를 서버에 더하기 | `server/auth.py` `STUDENT_ROUTES`, `web/index.html` `loadNumbers` |
+| v4-AN | TV 정답 칸 모서리 0(기준 R3), 명세 3.4 의 16px 아님. R2 트랙 칩 없음(TV 페이로드에 트랙 없음) | 기준 HTML 우선 · 서버 그대로 | 16px / `tv_view()` 에 트랙 더하기 | `web/tv.html`, `server/classroom.py` |
+| v4-AN | 첫 화면 바닥 줄에 기준 Home.html 의 "POLARIS SIF 2027 · 김연섭 · 김동언 · 최강우" 를 그대로 옮김 | 적용명세 6장 "글자는 Home.html 그대로" | 이름을 빼거나 대회 이름만 | `web/index.html` `<footer>` |
 
 ## 3. 보류한 일 (승인 필요 항목 등)
 

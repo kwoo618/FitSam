@@ -6,9 +6,10 @@
 <title>핏샘(FITSAM) · 첫 화면</title>
 <link rel="icon" type="image/png" href="/img/fitsam_icon.png">
 <style>
-  /* 첫 화면 · 역할 선택 (명세서 4.0, 시안 Main). 색은 명세서 3장 토큰이다.
-     시안의 그라데이션 띠는 단색으로 둔다 — 그라데이션·그림자·흐림을 쓰지 않는다는
-     기존 화면 규칙(DECISIONS §57 · §58)을 지킨다. 글꼴은 이 서버가 낸다 (외부 주소 없음). */
+  /* 첫 화면 — 디자인 v4 랜딩 (§111, 적용명세 3.2, 기준 docs/design/v4/html/Home.html).
+     남색 머리 줄 → 파랑 띠 두 칸(소개 + 수업 시작 카드 | 소개 그림) → 수업 흐름 세 칸 → 숫자 칸 → 바닥 줄.
+     [수업 시작하기 →] 는 교사 로그인이고, 성공하면 열린 수업이 없을 때만 수업을 연다.
+     그라데이션 · 그림자 · 흐림 없음(§57 · §58), 각진 카드 + 아래 두꺼운 테두리. 글꼴은 이 서버가 낸다 (외부 주소 없음). */
   @font-face { font-family: "Noto Sans KR"; font-weight: 400; font-display: swap;
                src: url("fonts/NotoSansKR-Regular.woff2") format("woff2"); }
   @font-face { font-family: "Noto Sans KR"; font-weight: 500; font-display: swap;
@@ -54,142 +55,195 @@
     word-break: keep-all;
   }
   [hidden] { display: none !important; }
-  /* 디자인 v2 (C1) — 파랑 띠(단색) + 아래 인라인 SVG 물결, 교사 카드가 띠에 80px 걸친다 */
-  .stage { position: relative; overflow: hidden; min-height: 100vh; padding-bottom: 32px; }
-  .band { position: absolute; inset: 0 0 auto 0; height: 400px; background: var(--band); }
-  .wave { position: absolute; left: 0; right: 0; top: 336px; display: block; width: 100%; height: 64px; }
-  .wave path { fill: var(--bg); }
-  .brand { position: relative; display: flex; flex-direction: column; align-items: center; padding-top: 48px; color: #fff; text-align: center; }
-  .brand img { width: 128px; height: 128px; border-radius: 28px; display: block; background: #fff; }
-  .brand .name { margin: 16px 0 0; font-size: 40px; font-weight: 900; line-height: 1.2; }
-  .brand .name .latin { font: 700 32px var(--latin); letter-spacing: 0.04em; }
-  .brand .tagline { margin-top: 10px; font-size: 18px; font-weight: 700; color: var(--on-blue); }
-  .cards {
-    position: relative;
-    display: grid;
-    grid-template-columns: minmax(0, 520px);
-    gap: 32px;
-    justify-content: center;
-    margin: 40px 16px 0;
-  }
-  .card {
-    background: #fff;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-card);
-    padding: 32px;
-    display: flex;
-    flex-direction: column;
-  }
-  .pill { display: inline-flex; padding: 4px 12px; border-radius: 999px; background: var(--tint); color: var(--blue); font-size: 13px; font-weight: 800; }
-  .card h2 { margin: 12px 0 0; font-size: 32px; font-weight: 900; color: var(--navy); }
-  .card p { margin: 10px 0 0; font-size: 15px; color: var(--muted); }
-  .fields { display: flex; gap: 12px; margin-top: 22px; }
-  .fields > div { flex: 1; min-width: 0; }
-  label { display: block; font-size: 15px; font-weight: 800; color: var(--navy); margin-bottom: 8px; }
-  input {
-    width: 100%;
-    height: 52px;
-    padding: 0 16px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-field);
-    background: var(--bg);
-    color: var(--text);
-    font: inherit;
-    font-size: 16px;
-  }
-  input:focus { outline: 3px solid var(--blue); outline-offset: 1px; }
-  input:disabled { color: var(--muted); }
-  .grow { flex: 1; }
-  /* 강조 버튼 — 노랑 채움 남색 글자 900 알약 (한 화면에 하나) */
-  .go {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 100%;
-    height: 56px;
-    margin-top: 16px;
-    border: 0;
-    border-radius: 999px;
-    font: inherit;
-    font-size: 18px;
-    font-weight: 900;
-    text-decoration: none;
-    cursor: pointer;
-  }
-  .go::after { content: "›"; margin-left: 8px; }
-  .go.teacher { background: var(--yellow); color: var(--navy); }
+  .num { font-family: var(--latin); font-variant-numeric: tabular-nums; }
+  /* 남색 머리 줄 */
+  .top { display: flex; align-items: center; gap: 12px; padding: 14px 48px; background: var(--navy); color: #fff; }
+  .top img { width: 44px; height: 44px; border-radius: 10px; display: block; }
+  .top .name { font-size: 24px; font-weight: 900; }
+  .top .latin { font: 700 12px var(--latin); letter-spacing: 0.1em; color: var(--yellow); }
+  .chip { display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 4px; font-size: 15px; font-weight: 800; white-space: nowrap; }
+  .top .chip { background: rgba(255, 255, 255, 0.12); color: var(--yellow); }
+  .top .say { margin-left: auto; font-size: 15px; font-weight: 600; color: var(--tint); }
+  /* 파랑 띠 두 칸 */
+  .hero { background: var(--band); color: #fff; padding: 48px 48px 96px; }
+  .heroIn { max-width: 1344px; margin: 0 auto; display: grid; grid-template-columns: 0.92fr 1.08fr; gap: 48px; align-items: center; }
+  .lead { display: flex; flex-direction: column; gap: 22px; align-items: flex-start; }
   .pill.teacherPill { background: var(--yellow); color: var(--navy); }
+  .pill { display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 4px; font-size: 15px; font-weight: 800; white-space: nowrap; }
+  h1 { margin: 0; font-size: 50px; font-weight: 900; line-height: 1.25; }
+  .intro { margin: 0; max-width: 540px; font-size: 19px; line-height: 1.75; color: var(--on-blue); }
+  .card { width: 100%; max-width: 460px; display: flex; flex-direction: column; gap: 12px; padding: 26px; background: #fff; color: var(--text);
+    border: 2px solid var(--line-2); border-bottom: 6px solid var(--edge); border-radius: 0; }
+  .card .eyebrow { margin: 0; font-size: 14px; font-weight: 700; color: var(--muted); }
+  .card h2 { margin: -8px 0 0; font-size: 21px; font-weight: 800; color: var(--navy); }
+  label { font-size: 16px; font-weight: 700; color: #44536B; }
+  input { width: 100%; min-height: 58px; padding: 0 18px; border: 2px solid var(--line-2); border-bottom: 5px solid var(--edge); border-radius: 6px;
+    background: #fff; color: var(--text); font: inherit; font-size: 22px; letter-spacing: 0.3em; }
+  input:focus { outline: 3px solid var(--blue); outline-offset: 1px; }
+  input:disabled { color: var(--muted); background: var(--bg); }
+  /* 강조 버튼 — 노랑, 아래 두꺼운 테두리 (한 화면에 하나) */
+  .go { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 64px; padding: 0 30px; border: 2px solid var(--yellow);
+    border-bottom: 5px solid var(--yellow-edge); border-radius: 6px; background: var(--yellow); color: var(--navy); font: inherit; font-size: 20px;
+    font-weight: 800; cursor: pointer; }
   .go:disabled { opacity: 0.45; cursor: default; }
   .go:focus-visible { outline: 3px solid var(--navy); outline-offset: 2px; }
-  .card .why { font-size: 13px; }
+  .card .hint { margin: 0; font-size: 14px; line-height: 1.6; color: var(--muted); }
+  .card .why { margin: 0; font-size: 14px; font-weight: 700; color: #B0283F; }
   .card .why:empty { display: none; }
-  /* [?] 접기 — 파랑 원 테두리 안 "?" + 질문 한 줄 (디자인 v2 3장 10) */
-  details.ask { margin-top: 16px; }
+  /* [?] 접기 — 파랑 원 테두리 안 "?" + 질문 한 줄 */
   details.ask > summary { display: flex; align-items: center; gap: 8px; cursor: pointer; list-style: none; color: var(--blue); font-size: 14px; font-weight: 800; }
   details.ask > summary::-webkit-details-marker { display: none; }
   details.ask .q { display: grid; place-items: center; width: 22px; height: 22px; border: 2px solid var(--blue); border-radius: 50%; font-size: 12px; font-weight: 900; }
-  details.ask p { margin: 8px 0 0 30px; }
-  .foot { position: relative; margin: 20px 16px 0; text-align: center; font-size: 13px; color: var(--muted); }
-  .foot #address { font: 700 13px var(--latin); color: var(--blue); }
-  .foot a { color: var(--blue); font-weight: 800; }
-  /* 사용 가이드 접기 — 교사로 들어온 브라우저에만(안의 #opsLink 가 숨어 있으면 접기째 숨김, §68) */
-  details.guideFold { position: relative; max-width: 520px; margin: 16px auto 0; padding: 14px 24px; background: #fff; border: 1px solid var(--line); border-radius: var(--radius-card); }
+  details.ask p { margin: 8px 0 0 30px; font-size: 14px; color: var(--muted); }
+  .picture { margin: 0; }
+  .picture .frame { display: block; aspect-ratio: 1672 / 941; overflow: hidden; background: #fff; border: 3px solid #fff; border-bottom: 9px solid var(--edge); border-radius: 0; }
+  .picture img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .picture figcaption { margin-top: 14px; font-size: 16px; font-weight: 700; color: var(--on-blue); }
+  /* 수업 흐름 · 숫자 */
+  main { max-width: 1440px; margin: 0 auto; padding: 36px 48px 24px; display: flex; flex-direction: column; gap: 36px; }
+  main h2 { margin: 0 0 20px; font-size: 28px; font-weight: 800; color: var(--navy); }
+  .steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+  .steps li, .nums { background: #fff; border: 2px solid var(--line-2); border-bottom: 6px solid var(--edge); border-radius: 0; }
+  .steps li { display: flex; flex-direction: column; gap: 12px; padding: 24px; }
+  .steps .tag { display: flex; align-items: center; gap: 12px; font-size: 15px; font-weight: 800; color: var(--blue-edge); }
+  .steps .icon { display: inline-flex; align-items: center; justify-content: center; width: 52px; height: 52px; border-radius: 8px; background: var(--tint); color: var(--blue); }
+  .steps h3 { margin: 0; font-size: 21px; font-weight: 800; color: var(--navy); }
+  .steps p { margin: 0; font-size: 16px; line-height: 1.65; color: #44536B; }
+  /* 숫자 칸 — 서버 값만. 못 얻은 칸은 빠진다(hidden) */
+  .nums { list-style: none; margin: 0; padding: 28px 0; display: flex; }
+  .nums li { flex: 1 1 0; display: flex; flex-direction: column; gap: 4px; padding: 0 28px; border-left: 2px solid var(--line); }
+  .nums b { font-size: 36px; font-weight: 800; color: var(--navy); }
+  .nums li > span { font-size: 15px; font-weight: 700; color: #44536B; }
+  .nums:not(:has(li:not([hidden]))) { display: none; }
+  footer { max-width: 1440px; margin: 0 auto; padding: 16px 48px 32px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px;
+    font-size: 14px; color: var(--muted); }
+  footer #address { font: 700 14px var(--latin); color: var(--blue); }
+  footer a { color: var(--blue); font-weight: 800; }
+  /* 사용 가이드 — 교사로 들어온 브라우저에만(안의 #opsLink 가 숨어 있으면 접기째 숨김, §68) */
+  details.guideFold { flex-basis: 100%; }
   details.guideFold:has(#opsLink[hidden]) { display: none; }
-  details.guideFold > summary { cursor: pointer; color: var(--navy); font-size: 15px; font-weight: 800; }
-  details.guideFold p { margin: 8px 0 0; font-size: 14px; }
+  details.guideFold > summary { cursor: pointer; color: var(--navy); font-weight: 800; }
+  details.guideFold p { margin: 4px 0 0; }
+  @media (max-width: 960px) {
+    .top, .hero, main, footer { padding-left: 20px; padding-right: 20px; }
+    .top .say { display: none; }
+    .heroIn, .steps { grid-template-columns: minmax(0, 1fr); }
+    h1 { font-size: 36px; }
+    .nums { flex-wrap: wrap; row-gap: 20px; }
+    .nums li { flex-basis: 45%; }
+  }
 </style>
 </head>
 <body>
-<div class="stage">
-  <div class="band" aria-hidden="true"></div>
-  <svg class="wave" viewBox="0 0 1440 64" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d="M0 40 C 240 20 480 16 720 30 S 1200 18 1440 2 V64 H0 Z"></path></svg>
+<header class="top">
+  <img src="img/fitsam_icon.png" alt="핏샘 아이콘" width="44" height="44">
+  <span class="name">핏샘</span><span class="latin">FITSAM</span>
+  <span class="chip">지문자 읽기 수업</span>
+  <span class="say">학생은 선생님 화면의 QR 로 들어와요</span>
+</header>
 
-  <header class="brand">
-    <img src="img/fitsam_icon.png" alt="핏샘 아이콘" width="128" height="128">
-    <h1 class="name">핏샘&nbsp; <span class="latin">FITSAM</span></h1>
-    <div class="tagline">교사는 설계하고, 학생은 보고 익히는 맞춤형 지문자 로봇손</div>
-  </header>
+<section class="hero">
+  <div class="heroIn">
+    <div class="lead">
+      <span class="pill teacherPill">교사 한 명 · 로봇손 한 대 · 반 전체</span>
+      <h1>로봇손이 보여 주고,<br>반 전체가 읽어요</h1>
+      <p class="intro">로봇손이 영어 지문자를 한 글자씩 만들면 학생은 손을 보고 <b>읽어서</b> 휴대폰으로 답해요. 헷갈린 글자는 학생마다 따로 쌓여요.</p>
+      <!-- 학습자 카드는 없다 (§104 AA1) — 학생은 QR · /join 으로 들어오고(교사 PC 가 아닌 기기가 / 를 열면 /join 으로 간다),
+           1:1 처방 학습자는 교사 화면 메뉴 › 개별 처방에서만 들어간다. 교사 로그인 = 수업 시작 (§111 AN) -->
+      <section class="card" aria-labelledby="teacherTitle">
+        <p class="eyebrow">교사 · 수업 운영하기</p>
+        <h2 id="teacherTitle">수업 시작하기</h2>
+        <label for="teacherPassword">교사 비밀번호</label>
+        <input id="teacherPassword" type="password" autocomplete="off" disabled>
+        <button class="go" id="teacherBtn" type="button" disabled>수업 시작하기 →</button>
+        <p class="why" id="teacherNote" role="alert">교사 PC인지 확인하고 있어요.</p>
+        <p class="hint">이 PC(교사 PC)에서만 들어갈 수 있어요. 누르면 바로 오늘 수업이 열리고 학생용 QR 이 나와요.</p>
+        <details class="ask">
+          <summary><span class="q" aria-hidden="true">?</span>비밀번호를 모르겠어요</summary>
+          <p>따로 정하지 않았다면 0000 이에요. 바꾸는 법은 사용 가이드에 있어요.</p>
+        </details>
+      </section>
+    </div>
+    <figure class="picture">
+      <span class="frame"><img src="img/fitsam_hero.jpg" alt="핏샘 소개 그림 — 교사가 로봇손으로 지문자를 보여 주고 학생들이 태블릿으로 답하는 교실" width="1672" height="941"></span>
+      <figcaption>교사는 설계하고, 학생은 보고 익히는 맞춤형 지문자 로봇손</figcaption>
+    </figure>
+  </div>
+</section>
 
-  <main class="cards">
-    <!-- 학습자 카드는 없다 (§104 AA1) — 학생은 QR · /join 으로 들어오고(교사 PC 가 아닌 기기가 / 를 열면 /join 으로 간다),
-         1:1 처방 학습자는 교사 화면 메뉴 › 개별 처방에서만 들어간다. 교사 로그인 카드만 가운데 -->
-    <!-- 교사 -->
-    <section class="card" aria-labelledby="teacherTitle">
-      <div><span class="pill teacherPill">교사</span></div>
-      <h2 id="teacherTitle">수업 운영하기</h2>
-      <p>문제 세트를 만들고, 로봇손을 움직이고, 학생별 결과를 봅니다. 로봇손은 교사 화면에서만 움직일 수 있어요.</p>
-      <div class="fields">
-        <div><label for="teacherPassword">교사 비밀번호</label><input id="teacherPassword" type="password" autocomplete="off" disabled></div>
-      </div>
-      <div class="grow"></div>
-      <button class="go teacher" id="teacherBtn" type="button" disabled>교사로 들어가기</button>
-      <p class="why" id="teacherNote" role="alert">교사 PC인지 확인하고 있어요.</p>
-      <details class="ask">
-        <summary><span class="q" aria-hidden="true">?</span>비밀번호를 모르겠어요</summary>
-        <p>따로 정하지 않았다면 0000 이에요. 바꾸는 법은 사용 가이드에 있어요.</p>
-      </details>
-    </section>
-  </main>
+<main>
+  <div>
+    <h2>수업은 이렇게 흘러가요</h2>
+    <ol class="steps">
+      <li>
+        <div class="tag"><span class="icon" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect><path d="M14 14h3v3M21 14v7h-7"></path></svg></span><span>STEP <span class="num">1</span></span></div>
+        <h3>QR 로 반 전체가 들어와요</h3>
+        <p>수업을 시작하면 QR 이 나와요. 학생은 휴대폰 카메라로 찍고 학번과 이름을 넣어요.</p>
+      </li>
+      <li>
+        <div class="tag"><span class="icon" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12M11 11.5V4a1.5 1.5 0 0 1 3 0v8M14 11.5V6a1.5 1.5 0 0 1 3 0v7c0 4-2.5 7-6.5 7-2.5 0-4-1.5-5.5-3.5L3.5 14a1.6 1.6 0 0 1 2.5-2L8 14"></path></svg></span><span>STEP <span class="num">2</span></span></div>
+        <h3>로봇손이 보여 주고, 학생이 읽어요</h3>
+        <p>로봇손이 지문자를 한 글자씩 만들면 학생은 손을 보고 휴대폰으로 답해요. 정답은 TV 와 휴대폰에 함께 떠요.</p>
+      </li>
+      <li>
+        <div class="tag"><span class="icon" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V12M10 20V6M16 20v-9M21 20H3"></path></svg></span><span>STEP <span class="num">3</span></span></div>
+        <h3>헷갈린 짝이 학생마다 쌓여요</h3>
+        <p>결과에서 반 전체와 학생별로 많이 헷갈린 글자 짝을 보고 다음 세트에 넣어요.</p>
+      </li>
+    </ol>
+  </div>
+  <!-- 숫자 칸은 서버 값만 (적용명세 7장 — 적어 넣지 않는다). 글자 수는 누구나 읽는 /api/letters,
+       짝 · 단어 수는 교사 전용 /api/capabilities — 로그인 전에는 못 얻어 칸이 빠진다 -->
+  <ul class="nums" aria-label="핏샘 숫자">
+    <li id="numLetters" hidden><b><span class="num" id="numLettersValue"></span>자</b><span>로봇손이 만드는 글자</span></li>
+    <li id="numPairs" hidden><b><span class="num" id="numPairsValue"></span>쌍</b><span>헷갈리기 쉬운 짝</span></li>
+    <li id="numWords" hidden><b><span class="num" id="numWordsValue"></span>개</b><span>단어 문항</span></li>
+  </ul>
+</main>
 
-  <p class="foot">
-    접속 주소&nbsp; <span id="address"></span> &nbsp;·&nbsp; 같은 와이파이에 연결된 기기에서 열 수 있어요
-  </p>
+<footer>
+  <span>POLARIS SIF 2027 · 김연섭 · 김동언 · 최강우</span>
+  <span>인터넷 없이 교실 와이파이만 · 기록은 이 PC 에만</span>
+  <span>접속 주소&nbsp; <span id="address"></span> &nbsp;·&nbsp; 같은 와이파이에 연결된 기기에서 열 수 있어요</span>
   <!-- 사용 가이드(옛 운영 안내)는 교사 화면 안에 있다. 교사 로그인 전에는 그 화면이 첫 화면으로 돌려보내므로
        교사로 들어온 브라우저에만 보인다 (DECISIONS §68). 링크가 숨어 있으면 접기째 숨는다 (CSS :has) -->
   <details class="guideFold">
     <summary>사용 가이드</summary>
     <p><span id="opsLink" hidden><a href="/station.html?mode=teacher#guide">사용 가이드</a></span></p>
   </details>
-</div>
+</footer>
 <script>
 "use strict";
 
-// 첫 화면 — 교사 로그인 (핏샘 v2 명세서 2장 · 3장, §104 AA1).
+// 첫 화면 — 교사 로그인 = 수업 시작 (핏샘 v2 명세서 2장 · 3장, §104 AA1, 디자인 v4 §111 AN).
 // 교사 PC(이 서버가 도는 PC)가 아니면 학생 참여 화면(/join)으로 보낸다. 서버의 `/` 도 같은 규칙으로 보낸다.
 // 교사 판정은 서버가 한다 — 이 화면은 안내일 뿐 방어선이 아니다.
 function el(id) { return document.getElementById(id); }
 
 el("address").textContent = location.origin;
+let classRun = null;
+
+function showNumber(id, value) {
+  if (!Number.isInteger(value) || value <= 0) return;
+  el(`${id}Value`).textContent = String(value);
+  el(id).hidden = false;
+}
+
+// 숫자 칸 — 서버가 준 값만. 못 얻으면 칸을 빼 둔다(hidden 그대로)
+async function loadNumbers(teacher) {
+  try {
+    const response = await fetch("/api/letters");
+    if (response.ok) showNumber("numLetters", ((await response.json()).letters || []).length);
+  } catch (error) { /* 칸을 뺀다 */ }
+  if (!teacher) return;
+  try {
+    const response = await fetch("/api/capabilities");
+    if (!response.ok) return;
+    const caps = await response.json();
+    showNumber("numPairs", (caps.confusion_pairs || []).length);
+    showNumber("numWords", caps.word_count);
+  } catch (error) { /* 칸을 뺀다 */ }
+}
 
 async function whoami() {
   try {
@@ -206,12 +260,26 @@ async function whoami() {
       location.replace("/join");
       return;
     }
+    classRun = me.class_run;
     el("teacherPassword").disabled = !me.password_required;
     el("teacherBtn").disabled = false;
     el("teacherNote").textContent = me.password_required ? "" : "비밀번호가 정해지지 않아 확인 없이 들어갑니다.";
+    loadNumbers(me.teacher);
   } catch (error) {
     el("teacherNote").textContent = "서버에 닿지 않아요. 잠시 뒤 다시 열어 주세요.";
   }
+}
+
+// 로그인 뒤 — 열린 수업이 없을 때만 연다(이름 없이, 서버가 "수업" 으로). 이미 열려 있으면 그대로 들어간다.
+// 학생 기기가 닿지 않는 실행(class_run === false)이면 열지 않는다 — 교사 화면 수업 시작 카드가 그 경고를 보여 준다 (§80).
+// 열기에 실패해도 교사 화면으로 간다 — 거기 [수업 시작하기] 가 다시 시도하고 까닭을 보여 준다.
+async function startClass() {
+  if (classRun === false) return;
+  try {
+    const current = await fetch("/api/class/current");
+    if (current.ok) return;
+    await fetch("/api/class", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+  } catch (error) { /* 교사 화면에서 다시 */ }
 }
 
 el("teacherBtn").addEventListener("click", async () => {
@@ -223,6 +291,7 @@ el("teacherBtn").addEventListener("click", async () => {
       body: JSON.stringify({ password: el("teacherPassword").value }),
     });
     if (response.ok) {
+      await startClass();
       location.href = "/station.html?mode=teacher";
       return;
     }
