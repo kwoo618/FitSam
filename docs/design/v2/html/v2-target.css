@@ -1,0 +1,160 @@
+/* ====================================================================================
+   디자인 v2 보정 (AG) — 새로 더하는 규칙만. station.html 의 "디자인 v2 (§109)" 블록 끝에 붙인다.
+   기준 페이지: docs/design/v2/html/*.html (station.html 의 실제 CSS 위에 이 파일을 얹은 것)
+   규칙: 그라데이션 · 그림자 · blur · filter 없음, 여백은 --sp-* 만, 색은 토큰만.
+   ==================================================================================== */
+
+/* ---- 공통: [?] 접기 — 회색 설명은 여기 안으로. 파랑 글자 + 동그라미 ? ---- */
+#teacherMode details.help { margin-top: var(--sp-4); }
+#teacherMode details.help > summary {
+  display: inline-flex; align-items: center; gap: var(--sp-2); cursor: pointer; list-style: none;
+  color: var(--blue); font-size: 0.9rem; font-weight: 700;
+}
+#teacherMode details.help > summary::-webkit-details-marker { display: none; }
+#teacherMode details.help > summary::before {
+  content: "?"; width: 20px; height: 20px; display: inline-grid; place-items: center; border: 1.5px solid var(--blue);
+  border-radius: 50%; font: 900 0.75rem/1 var(--latin);
+}
+#teacherMode details.help > :not(summary) { margin: var(--sp-2) 0 0; color: var(--text-2); font-size: 0.9rem; line-height: 1.6; }
+#teacherMode details.help .note { color: var(--text-2); }
+
+/* ---- 공통: 버튼 안 글자를 본문에서 가리킬 때 — 작은 알약. .em 은 노랑(그 화면의 강조 버튼) ---- */
+#teacherMode .btnTag {
+  display: inline-block; padding: 0 var(--sp-2); border: 1px solid var(--letter-line); border-radius: 999px;
+  background: #fff; color: var(--navy); font-weight: 800; white-space: nowrap;
+}
+#teacherMode .btnTag.em { border-color: var(--yellow); background: var(--yellow); }
+#teacherMode .btnTag.stop { border-color: var(--block); background: var(--block); color: #fff; }
+
+/* ====================================================================================
+   수업 진행 (C5 · C5b)
+   ==================================================================================== */
+
+/* 문항 진행 줄 — 칸마다 "번호 + 판별/단어". 세트 끝(.setOver)이면 모든 칸이 끝 표시 */
+#teacherMode .steps li b { white-space: nowrap; }
+
+/* 남색 카드 — 제목 줄 오른쪽에 남은 시간 칩, 아래에 [정답 가리기] + 한 줄 */
+#teacherMode .card.navy .navyHead { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); }
+#teacherMode .card.navy .navyHead h2 { margin: 0; }
+#teacherMode .card.navy .timeChip {
+  padding: var(--sp-1) var(--sp-3); border-radius: 999px; background: var(--yellow); color: var(--navy);
+  font: 800 0.9rem/1.3 var(--latin); white-space: nowrap;
+}
+#teacherMode .card.navy .timeChip:empty { display: none; }
+#teacherMode .card.navy .bigLetter { margin: var(--sp-8) 0 var(--sp-4); text-align: center; color: var(--yellow); }
+#teacherMode .card.navy .navyFoot { display: flex; align-items: center; gap: var(--sp-3); margin-top: var(--sp-12); }
+#teacherMode .card.navy .navyFoot .note { margin: 0; font-size: 0.85rem; }
+#teacherMode #liveNow { display: flex; flex-direction: column; min-height: 100%; }
+#teacherMode #liveNow .navyFoot { margin-top: auto; padding-top: var(--sp-12); }
+
+/* "진행" 카드 하나 — 자동 진행 판 → 지금 누를 것 → 작은 버튼들 → [?] → 맨 아래 [수업 끝내기] */
+#teacherMode #teacherLiveView #liveControlCard { grid-column: 2; grid-row: 2; }
+#teacherMode #liveAutoCard.autoPanel {
+  margin-top: var(--sp-4); padding: var(--sp-4); border: 0; border-radius: var(--radius-field); background: var(--paper);
+}
+#teacherMode #liveAutoCard.autoPanel:has(#liveAutoBtn[aria-checked="false"]) { background: var(--yellow-soft); border: 0; }
+#teacherMode #liveAutoCard.autoPanel .row { margin: 0; }
+#teacherMode #liveAutoCard.autoPanel .note { margin: var(--sp-2) 0 0; font-size: 0.85rem; color: var(--text-2); }
+#teacherMode #liveAutoCard.autoPanel:has(#liveAutoBtn[aria-checked="false"]) .note { color: var(--yellow-ink); }
+/* 스위치 글자: "자동 진행" + 상태 낱말. 상태 낱말은 켜짐 파랑 · 꺼짐 회색, 꺼짐이면 옆에 "직접 진행 중" 칩 */
+#teacherMode button.switch .state { margin-left: var(--sp-2); font-family: var(--latin); }
+#teacherMode button.switch[aria-checked="true"] .state { color: var(--blue); }
+#teacherMode button.switch[aria-checked="false"] .state { color: var(--text-3); }
+#teacherMode button.switch .stateChip {
+  margin-left: var(--sp-2); padding: 0 var(--sp-2); border-radius: 999px; background: #fff; color: var(--yellow-ink);
+  font-size: 0.75rem; font-weight: 800;
+}
+#teacherMode button.switch[aria-checked="true"] .stateChip { display: none; }
+/* 작은 버튼 — 꺼진 버튼은 연하게(자리 유지) */
+#teacherMode #liveControlCard .row button { min-height: 44px; }
+#teacherMode #liveControlCard .row button:disabled,
+#teacherMode #liveControlCard #liveReveal:disabled { border-color: var(--paper); background: var(--paper); color: var(--text-3); opacity: 1; }
+/* [수업 끝내기] — 카드 맨 아래, 구분선 뒤 오른쪽 끝, 작은 위험 버튼 */
+#teacherMode #liveEndRow { justify-content: flex-end; margin-top: var(--sp-6); padding-top: var(--sp-4); border-top: 1px solid var(--letter-line); }
+#teacherMode #liveEndRow button { min-height: 40px; font-size: 0.9rem; }
+
+/* 학생 응답 — 칩은 "이름 · 냄 / 기다림". 기다리는 학생은 점선 */
+#teacherMode #liveRoster li.waiting { border-style: dashed; }
+
+/* ====================================================================================
+   문제 세트 (C4)
+   ==================================================================================== */
+#teacherMode .cardHead { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); }
+#teacherMode .cardHead :is(h2, h3) { margin: 0; }
+#teacherMode .tagChip {
+  padding: var(--sp-1) var(--sp-3); border-radius: 999px; background: var(--tint); color: var(--blue);
+  font-size: 0.8rem; font-weight: 800; white-space: nowrap;
+}
+#teacherMode .tagChip.ok { background: var(--ok-bg); color: var(--green-edge); }
+/* 빠르게 시작 판 — 노랑 연한 바탕, 왼쪽 두 줄 · 오른쪽 [랜덤 3문항] */
+#teacherMode .quickStart {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); margin-top: var(--sp-6);
+  padding: var(--sp-4) var(--sp-6); border-radius: var(--radius-field); background: var(--yellow-soft);
+}
+#teacherMode .quickStart b { display: block; color: var(--navy); font-size: 1.05rem; font-weight: 900; }
+#teacherMode .quickStart span { color: var(--yellow-ink); font-size: 0.85rem; }
+#teacherMode .quickStart #randomPlanBtn { min-height: 52px; padding: 0 var(--sp-6); font-size: 1.05rem; }
+#teacherMode h3.formTitle { margin: var(--sp-8) 0 var(--sp-2); color: var(--navy); font-size: 1.05rem; font-weight: 900; }
+/* 판별 · 단어 · 손 속도 한 줄 */
+#teacherMode .planInline { display: flex; flex-wrap: wrap; align-items: end; gap: var(--sp-4); }
+#teacherMode .planInline input[type="number"] { width: 6rem; }
+#teacherMode .planInline fieldset { margin: 0; padding: 0; border: 0; }
+#teacherMode .planInline fieldset legend { padding: 0; margin-bottom: var(--sp-2); font-weight: 700; }
+/* 손 속도 — 라디오를 세그먼트로 */
+#teacherMode .seg3 { display: inline-flex; padding: var(--sp-1); border: 1px solid var(--letter-line); border-radius: 999px; background: #fff; }
+#teacherMode .seg3 label { position: relative; padding: var(--sp-2) var(--sp-4); border-radius: 999px; color: var(--text-2); font-weight: 700; cursor: pointer; white-space: nowrap; }
+#teacherMode .seg3 input { position: absolute; opacity: 0; pointer-events: none; }
+#teacherMode .seg3 label:has(input:checked) { background: var(--blue); color: #fff; }
+#teacherMode .seg3 label:has(input:focus-visible) { outline: 2px solid var(--navy); outline-offset: 2px; }
+#teacherMode .planGo { display: flex; align-items: center; gap: var(--sp-3); margin-top: var(--sp-6); }
+#teacherMode .planGo .note { margin: 0; }
+/* 만든 계획 — 한 줄 상태 + 세 칸 표. 자세한 것(만든 방법 · 유지 · 쉼 · 검증 줄)은 접기 */
+#teacherMode #planVerdict.pending { margin: var(--sp-2) 0 var(--sp-4); padding: 0; border: 0; background: none; color: var(--text-2); font-size: 0.9rem; }
+#teacherMode #planVerdict.pending strong { display: none; }
+#teacherMode .typeTag { padding: 0 var(--sp-2); border-radius: 999px; background: var(--tint); color: var(--blue); font-size: 0.8rem; font-weight: 800; }
+#teacherMode .typeTag.word { background: var(--yellow-soft); color: var(--yellow-ink); }
+#teacherMode #planView td.letters { font: 800 1.2rem var(--latin); letter-spacing: 0.2em; }
+#teacherMode details.more { margin-top: var(--sp-4); }
+#teacherMode details.more > summary { cursor: pointer; color: var(--text-2); font-size: 0.9rem; font-weight: 700; }
+
+/* ====================================================================================
+   사용 가이드 (C8) — 카드 넷 + 접기 하나
+   ==================================================================================== */
+#teacherMode #teacherGuideView { max-width: 78rem; }
+#teacherMode #teacherGuideView .guide { display: grid; gap: var(--sp-6); }
+#teacherMode #teacherGuideView .guide .card { margin: 0; }
+#teacherMode #teacherGuideView .guide h2 { margin: 0 0 var(--sp-4); font: 900 1.35rem/1.3 var(--sans); color: var(--navy); }
+#teacherMode .flow3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-4); }
+#teacherMode .flow3 > div { padding: var(--sp-4) var(--sp-6); border-radius: var(--radius-field); background: var(--paper); }
+#teacherMode .flow3 h3 { margin: 0 0 var(--sp-3); color: var(--navy); font-size: 1.1rem; font-weight: 900; }
+#teacherMode .flow3 ol { list-style: none; margin: 0; padding: 0; counter-reset: n; }
+#teacherMode .flow3 li { counter-increment: n; position: relative; margin-top: var(--sp-3); padding-left: calc(var(--sp-8) + var(--sp-2)); line-height: 1.6; }
+#teacherMode .flow3 li::before {
+  content: counter(n); position: absolute; left: 0; top: 0; width: 26px; height: 26px; display: grid; place-items: center;
+  border-radius: 50%; background: var(--blue); color: #fff; font: 800 0.8rem/1 var(--latin);
+}
+#teacherMode .guideTwo { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: var(--sp-6); align-items: start; }
+#teacherMode .guide table { width: 100%; border-collapse: collapse; }
+#teacherMode .guide table th { padding: var(--sp-2) var(--sp-3); color: var(--text-3); font-size: 0.85rem; font-weight: 700; text-align: left; }
+#teacherMode .guide table td { padding: var(--sp-3); border-bottom: 1px solid var(--letter-line); vertical-align: top; line-height: 1.5; color: var(--text-2); font-weight: 500; }
+#teacherMode .guide table td:first-child { color: var(--navy); font-weight: 800; white-space: nowrap; }
+#teacherMode .trouble { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-4); }
+#teacherMode .trouble > div { padding: var(--sp-4); border-radius: var(--radius-field); background: var(--paper); }
+#teacherMode .trouble h3 { margin: 0 0 var(--sp-2); color: var(--navy); font-size: 1rem; font-weight: 900; }
+#teacherMode .trouble p { margin: 0; color: var(--text-2); font-size: 0.9rem; line-height: 1.6; }
+#teacherMode .trouble > .danger { background: var(--block-bg); }
+#teacherMode .trouble > .danger h3 { color: var(--block); }
+#teacherMode #teacherGuideView details.card > summary { cursor: pointer; color: var(--navy); font: 900 1.1rem/1.4 var(--sans); }
+#teacherMode #teacherGuideView details.card[open] > summary { margin-bottom: var(--sp-4); }
+#teacherMode #teacherGuideView details.card h3.sub { margin: var(--sp-6) 0 var(--sp-2); }
+@media (max-width: 62rem) {
+  #teacherMode .flow3, #teacherMode .guideTwo { grid-template-columns: minmax(0, 1fr); }
+  #teacherMode .trouble { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* ====================================================================================
+   작은 것 — 결과 학생 표 정답률 칩 (C6)
+   ==================================================================================== */
+#teacherMode .rateChip { display: inline-block; padding: 0 var(--sp-2); border-radius: 999px; font: 800 0.85rem/1.6 var(--latin); }
+#teacherMode .rateChip.ok { background: var(--ok-bg); color: var(--green-edge); }
+#teacherMode .rateChip.low { background: var(--yellow-soft); color: var(--yellow-ink-deep); }

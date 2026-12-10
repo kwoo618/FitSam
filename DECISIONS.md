@@ -5450,3 +5450,10 @@ POST 를 보내면 쿠키 없이 구동 · 승인이 통과했다(CSRF, CURI 때
 - `join.html` 답하기: §109 AF1 의 "방금 누른 글자 노랑" 은 `:focus` 로 그렸는데 아이폰 Safari 는 누른 버튼에 초점을 주지 않아 안 보였다.
   누른 글자 버튼에 `.picked` 를 붙이고(다른 글자를 누르면 옮김) [지우기] · 새 문항 · 새 시도에서 지운다. 정답 · 짝 힌트와 무관(R7 그대로).
 - 테스트: 바꾼 것 없음. 새 테스트 `test_small_v2_touches_qr_title_rate_chips_and_picked_key`.
+
+### AH. AG 마무리
+
+- 결과 "오늘 수업" 학생 표(`loadTodayStudents`, "판별 (오늘)" · "단어 (오늘)")도 전체 기록 표(AG4)처럼 `.rateChip` — 보이는 글자가 100% 면 `.ok`, 그 밖 `.low`.
+  칩 글자는 맞힌 수를 남겨 `맞힌 수 / 답한 수 · n%`(전에는 `1 / 1 (100%)`). 답이 없으면 "—". 트랙은 따로(R9 · 섞지 않음).
+- 기준 자료 `docs/design/v2/html/`(C4 · C5 · C5b · C8 HTML, `v2-target.css`, `README.md`)를 저장소에 넣었다 — 정적 시안, 스크립트 없음.
+- 테스트: 바꾼 것 없음. 새 테스트 `test_today_students_table_uses_rate_chips_with_counts`.

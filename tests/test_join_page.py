@@ -1274,3 +1274,41 @@ def test_small_v2_touches_qr_title_rate_chips_and_picked_key(client):
     answer = join[join.index("function renderAnswer(view) {"):]
     answer = answer[:answer.index("\n}\n")]
     assert "markPicked(null);" in answer
+
+
+def test_today_students_table_uses_rate_chips_with_counts(client):
+    """§110 AH — 결과 "오늘 수업" 학생 표(판별 (오늘) · 단어 (오늘))도 전체 기록 표처럼 .rateChip — 100% .ok, 그 밖 .low.
+    칩 글자는 "맞힌 수 / 답한 수 · n%", 답이 없으면 "—". 트랙은 따로 센다. 함수를 node 로 돌린다."""
+    import json
+    import shutil
+    import subprocess
+
+    station = _page(client, "/station.html")
+    fn = station[station.index("async function loadTodayStudents(ticket) {"):]
+    fn = fn[:fn.index("\n}\n") + 2]
+    loop = fn[fn.index('    for (const track of ["discrimination", "word"]) {'):fn.index('  add(view, "p", "note", "학생 상세')]
+    loop = loop[:loop.rindex("  }\n")]  # 학생 줄 for 의 닫는 괄호는 빼고 트랙 for 만
+    node = shutil.which("node")
+    assert node, "node 가 없어 함수를 돌릴 수 없다 (verify 에는 node 가 필요하다)"
+    harness = """
+function add(parent, tag, className, text) {
+  const node = { tag, className, textContent: text, children: [] };
+  parent.children.push(node); return node;
+}
+const out = [];
+for (const row of [
+  { by_track: { discrimination: { correct: 1, answered: 1 }, word: { correct: 0, answered: 0 } } },
+  { by_track: { discrimination: { correct: 2, answered: 3 }, word: { correct: 1, answered: 1 } } },
+]) {
+  const tr = { children: [] };
+""" + loop + """
+  out.push(tr.children.map((td) => td.children.length ? `${td.children[0].className}|${td.children[0].textContent}` : td.textContent));
+}
+console.log(JSON.stringify(out));
+"""
+    result = subprocess.run([node, "-e", harness], capture_output=True, text=True, encoding="utf-8")
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout) == [
+        ["rateChip ok|1 / 1 · 100%", "—"],
+        ["rateChip low|2 / 3 · 67%", "rateChip ok|1 / 1 · 100%"],
+    ]

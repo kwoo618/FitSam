@@ -4591,9 +4591,13 @@ async function loadTodayStudents(ticket) {
     button.type = "button";
     button.setAttribute("aria-pressed", String(!!teacher.learner && teacher.learner.id === row.learner_id));
     button.addEventListener("click", () => selectLearner({ name: row.name, stats: { learner_id: row.learner_id } }));
+    // 정답률은 칩 — 전체 기록 표와 같은 규칙(보이는 글자 100% 면 .ok, 그 밖 .low). 맞힌 수도 남긴다. 답이 없으면 "—" (§110 AH)
     for (const track of ["discrimination", "word"]) {
       const t = row.by_track[track];
-      add(tr, "td", null, t.answered ? `${t.correct} / ${t.answered} (${Math.round((t.correct / t.answered) * 100)}%)` : "—");
+      const cell = add(tr, "td");
+      if (!t.answered) { cell.textContent = "—"; continue; }
+      const rate = `${Math.round((t.correct / t.answered) * 100)}%`;
+      add(cell, "span", rate === "100%" ? "rateChip ok" : "rateChip low", `${t.correct} / ${t.answered} · ${rate}`);
     }
   }
   add(view, "p", "note", "학생 상세(강점 · 약점 · 다음 단계 글자 쌍)는 그 학생의 전체 기록 기준입니다.");
