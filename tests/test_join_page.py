@@ -435,3 +435,34 @@ def test_the_lobby_head_count_follows_every_student_event(client):
     join = _page(client, "/join.html")
     assert "socket.onmessage = () => refresh();" in join
     assert 'el("lobbyCount").textContent = `함께하는 친구 ${Math.max(0, view.students - 1)}명`;' in join
+
+
+def test_the_confirm_shades_the_page_and_a_tab_change_cancels_it(client):
+    """확인 창 (§99) — 열린 동안 배경을 어둡게 깔아 다른 곳은 누를 수 없고 [비상 정지] 만 살린다. 잘못된 순서 — 창이 열린 채 탭을
+    바꾸면 취소로 닫는다(다른 화면을 가리지 않게)."""
+    station = _page(client, "/station.html")
+    assert '<div id="askShade" hidden></div>' in station
+    assert "#askShade { position: fixed; inset: 0; z-index: 40;" in station
+    assert "body.asking .tabs .navItem, body.asking .modeSwitch { pointer-events: none;" in station
+    ask = station[station.index("function ask(text, okLabel) {"):]
+    ask = ask[:ask.index("\n}\n")]
+    assert 'el("askShade").hidden = false;' in ask and 'el("askShade").hidden = true;' in ask
+    assert "showModal" not in station  # 브라우저 모달은 [비상 정지] 까지 막는다 (§91)
+    view = station[station.index("function showView(view) {"):]
+    view = view[:view.index("\n}\n")]
+    assert 'if (ui.view[ui.mode] !== view && el("askDialog").open) el("askDialog").close("cancel");' in view
+
+
+def test_a_pending_plan_gets_a_bar_at_the_bottom_with_its_decision(client):
+    """③ 승인 고정 바 (§99) — 계획이 승인 대기일 때만, "문항 n개 · 검증 통과 m/10" 과 [승인](수업이면 수업하기) · [거부].
+    잘못된 순서 — 승인 · 거부 뒤 · 다른 탭에서는 바가 없다."""
+    station = _page(client, "/station.html")
+    assert 'id="planBar" role="region"' in station and 'id="planBarApprove"' in station and 'id="planBarReject"' in station
+    bar = station[station.index("function renderPlanBar() {"):]
+    bar = bar[:bar.index("\n}\n")]
+    assert 'ui.view.teacher === "plan" && Boolean(plan) && plan.status === "pending"' in bar
+    assert "검증 통과 ${passed}/${PLAN_TEN_CHECKS.length}" in bar
+    assert 'const target = room.id ? el("classApproveBtn") : el("approveBtn");' in bar
+    assert "PLAN_TEN_CHECKS.length" in bar and station.count('"recent_duplicate", "estimated_seconds",\n];') == 1
+    verdict = station[station.index("function renderVerdict(plan) {"):]
+    assert "renderPlanBar();" in verdict[:verdict.index("\n}\n")]

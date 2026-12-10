@@ -998,10 +998,24 @@
   /* 카드는 시안처럼 1px 테두리, 아래 두꺼운 테두리 없음 (§73 — §59 의 진한 아래 테두리를 교사 카드에서 뺀다) */
   /* 확인 창 — 되돌리기 어려운 누름 앞에서 한 번 묻는다 (§91). 브라우저 기본 confirm 대신 화면 안의 창 */
   #askDialog {
-    /* 모달이 아니다 — 화면 가운데 위에 떠 있고, 머리 줄 [비상 정지] 는 그대로 눌린다. 그림자 대신 굵은 테두리 */
-    position: fixed; top: 30vh; left: 0; right: 0; z-index: 50; max-width: 420px;
+    /* 화면 가운데. 그림자 대신 굵은 테두리. 브라우저 모달은 쓰지 않는다 — 머리 줄 [비상 정지] 는 늘 눌려야 한다 (§91 · §99) */
+    position: fixed; top: 50%; left: 0; right: 0; transform: translateY(-50%); z-index: 50; max-width: 420px;
     padding: var(--sp-6); border: 3px solid var(--navy); border-radius: 16px; color: var(--navy);
   }
+  /* 확인 창이 떠 있는 동안 — 배경을 어둡게 깔아 다른 곳을 누를 수 없게. 머리 줄은 배경 위로 올리되 탭 · 모드 버튼은 잠그고
+     [비상 정지] 만 살린다 (§99) */
+  #askShade { position: fixed; inset: 0; z-index: 40; background: rgba(16, 38, 84, 0.55); }
+  body.asking .tabs { z-index: 45; }
+  body.asking .tabs .navItem, body.asking .modeSwitch { pointer-events: none; opacity: 0.35; }
+  /* ③ 승인 고정 바 — 계획이 승인 대기면 화면 아래에 (§99) */
+  #planBar {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
+    display: flex; align-items: center; gap: var(--sp-4); flex-wrap: wrap;
+    padding: var(--sp-3) var(--sp-6); background: #fff; border-top: 3px solid var(--navy); color: var(--navy);
+  }
+  #planBar[hidden] { display: none; }
+  #planBar .barText { font-weight: 800; margin-right: auto; }
+  body.planBarOn .content { padding-bottom: calc(var(--sp-12) * 2); }
   #askDialog p { margin: 0 0 var(--sp-4); font-weight: 700; line-height: 1.5; }
   /* 수업이 열려 있으면 머리 줄 [학습자 모드로] 를 숨긴다 — 1:1 탭의 버튼으로만 (§92) */
   body[data-mode="teacher"].classOpen #modeBtn { display: none; }
@@ -1663,6 +1677,13 @@
         </div>
       </form>
     </dialog>
+    <div id="askShade" hidden></div>
+    <!-- ③ 승인 고정 바 (§99) — 아래 [승인] · [거부] 를 그대로 누른다. 승인 · 거부 뒤에는 내린다 -->
+    <div id="planBar" role="region" aria-label="승인 대기 계획" hidden>
+      <span class="barText" id="planBarText"></span>
+      <button class="primary" type="button" id="planBarApprove"></button>
+      <button class="danger" type="button" id="planBarReject">거부</button>
+    </div>
     <div class="theader">
       <div class="titleRow">
         <h1 id="teacherTitle">수업 준비</h1>
@@ -4262,6 +4283,7 @@ function renderVerdict(plan) {
   const pending = plan.status === "pending";
   el("planActions").hidden = !pending;
   setDecideEnabled(pending);
+  renderPlanBar();
 
   if (plan.status === "pending") {
     add(node, "strong", null, "승인 대기 — 아무것도 실행되지 않았습니다");
@@ -4554,6 +4576,8 @@ function showView(view) {
   if (!(ui.mode === "learner" && view === "study")) leaveStudy();
   // ② 글자 시범을 떠나면 시범을 끝낸다 — 학생 화면이 시범에 머물지 않게 (§93)
   if (ui.mode === "teacher" && ui.view.teacher === "demo" && view !== "demo") endDemo();
+  // 탭을 바꾸면 묻던 것은 취소 — 확인 창이 다른 화면을 가리지 않게 (§99)
+  if (ui.view[ui.mode] !== view && el("askDialog").open) el("askDialog").close("cancel");
   ui.view[ui.mode] = view;
   for (const [name, id] of Object.entries(views)) { show(id, name === view); }
   if (ui.mode === "teacher") {
@@ -4565,6 +4589,7 @@ function showView(view) {
   if (ui.mode === "learner" && view === "study") { enterStudy(); }
   if (ui.mode === "teacher" && view === "confusion") { loadStats(); }
   if (ui.mode === "teacher" && view === "demo") showDemoHand();
+  renderPlanBar();
 }
 
 /**
@@ -4711,12 +4736,17 @@ function ask(text, okLabel) {
     const onKey = (event) => { if (event.key === "Escape") dialog.close("cancel"); };
     dialog.addEventListener("close", () => {
       document.removeEventListener("keydown", onKey);
+      el("askShade").hidden = true;
+      document.body.classList.remove("asking");
       resolve(dialog.returnValue === "ok");
     }, { once: true });
     document.addEventListener("keydown", onKey);
     dialog.returnValue = "";
+    // 배경을 어둡게 — 다른 곳은 누를 수 없고 [비상 정지] 만 눌린다 (§99)
+    el("askShade").hidden = false;
+    document.body.classList.add("asking");
     try {
-      dialog.show();  // 모달이 아니다 — 창이 떠 있어도 [비상 정지] 가 눌린다
+      dialog.show();  // 브라우저 모달이 아니다 — 창이 떠 있어도 [비상 정지] 가 눌린다
     } catch (error) {
       dialog.close("cancel");
       return;
@@ -4929,6 +4959,30 @@ function renderClassControls() {
   el("approveBtn").hidden = open;
   el("classSpeed").hidden = !open;
   renderPlanTarget();
+  renderPlanBar();
+}
+
+// PRD 13.3 의 검증 10항목 — 고정 바의 "검증 통과 m/10" (§99). 이 밖의 검사(판별 · 단어 값 등)는 세지 않는다
+const PLAN_TEN_CHECKS = [
+  "letters_in_poses", "word_in_pool", "hold_ms_range", "length_range", "no_adjacent_repeat",
+  "depth_pair_locked", "heavy_letter_ratio", "weak_pairs_covered", "recent_duplicate", "estimated_seconds",
+];
+
+/** ③ 승인 고정 바 — 계획이 승인 대기이고 ③ 을 보고 있을 때만. 버튼은 아래 진짜 버튼을 누른다 (§99). */
+function renderPlanBar() {
+  const plan = teacher.plan;
+  const on = ui.mode === "teacher" && ui.view.teacher === "plan" && Boolean(plan) && plan.status === "pending";
+  el("planBar").hidden = !on;
+  document.body.classList.toggle("planBarOn", on);
+  if (!on) return;
+  const flagged = new Set((plan.findings || []).map((f) => f.check).filter((c) => PLAN_TEN_CHECKS.includes(c)));
+  const passed = PLAN_TEN_CHECKS.length - flagged.size;
+  el("planBarText").textContent = `문항 ${(plan.items || []).length}개 · 검증 통과 ${passed}/${PLAN_TEN_CHECKS.length}`;
+  // 수업이 열려 있으면 [승인 · 이 세트로 수업하기], 없으면 1:1 [승인] — 아래 줄과 같은 규칙 (§73)
+  const target = room.id ? el("classApproveBtn") : el("approveBtn");
+  el("planBarApprove").textContent = target.textContent;
+  el("planBarApprove").disabled = target.disabled;
+  el("planBarReject").disabled = el("rejectBtn").disabled;
 }
 
 // 번갈아 보여줄 짝 (시안 글자 시범). 이 손에 없는 글자가 있는 짝은 내놓지 않는다.
@@ -5183,6 +5237,8 @@ el("classOpenBtn").addEventListener("click", openClass);
 el("classEndBtn").addEventListener("click", endClass);
 el("classStartBtn").addEventListener("click", prepareClassPlan);
 el("classApproveBtn").addEventListener("click", startClassWithPlan);
+el("planBarApprove").addEventListener("click", () => (room.id ? el("classApproveBtn") : el("approveBtn")).click());
+el("planBarReject").addEventListener("click", () => el("rejectBtn").click());
 el("demoNeutral").addEventListener("click", () => demoLetter("neutral"));
 el("demoSafe").addEventListener("click", () => demoLetter("safe"));
 el("demoEndBtn").addEventListener("click", endDemo);
