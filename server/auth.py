@@ -5,7 +5,8 @@
 규칙
 - 교사 로그인(`POST /api/auth/teacher`)은 **교사 PC 자신**(루프백 주소)에서 온 요청만 받는다.
   학생 기기(다른 주소)는 비밀번호가 맞아도 교사가 될 수 없다.
-- 비밀번호: 환경변수 `FITSAM_TEACHER_PASSWORD` 가 있으면 확인하고, 없으면 아무 값이나 통과.
+- 비밀번호: 환경변수 `FITSAM_TEACHER_PASSWORD` 가 있으면 그 값, 없으면 기본값 `0000` (DECISIONS §108).
+  `TeacherAuth(password=None)` (테스트 기본 판정)만 확인하지 않는다 — 서버를 띄우는 길(`from_env`)은 늘 확인한다.
 - `/api` 는 **기본이 교사 전용**이다. 학생이 부를 수 있는 길은 `STUDENT_ROUTES` 에 적은
   것뿐이다 — 새 API 를 만들고 여기 적지 않으면 학생에게 닫혀 있다 (기본 거부).
 - 교사로 보는 요청 (DECISIONS §68): **교사 PC 자신(루프백)에서 온 요청만**, 그리고
@@ -43,6 +44,7 @@ __all__ = [
     "JOIN_HOST_ENV",
     "LOOPBACK_HOSTS",
     "PASSWORD_ENV",
+    "DEFAULT_PASSWORD",
     "SERVER_NAMES",
     "TeacherAuth",
     "TeacherPasswordError",
@@ -55,6 +57,8 @@ __all__ = [
 ]
 
 PASSWORD_ENV = "FITSAM_TEACHER_PASSWORD"
+# 환경변수가 없을 때의 교사 비밀번호 (DECISIONS §108). 교사 로그인은 여전히 교사 PC(루프백)에서만 받는다.
+DEFAULT_PASSWORD = "0000"
 # 학생 접속 주소로 맨 앞에 내놓을 이 PC 의 주소(또는 이름). 어댑터가 여럿인 PC 에서 교사가 고정한다.
 JOIN_HOST_ENV = "FITSAM_JOIN_HOST"
 # `scripts/run_class.ps1` 이 넘기는 표시 — 모든 주소에서 받는 수업용 실행이다. 없으면 교사 화면이 경고한다 (DECISIONS 의 "① 수업 준비 정리" 절).
@@ -193,7 +197,7 @@ class TeacherAuth:
 
     @classmethod
     def from_env(cls) -> "TeacherAuth":
-        return cls(password=os.environ.get(PASSWORD_ENV) or None)
+        return cls(password=os.environ.get(PASSWORD_ENV) or DEFAULT_PASSWORD)
 
     @property
     def password_required(self) -> bool:

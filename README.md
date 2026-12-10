@@ -118,7 +118,7 @@ DEVICE_MODE=mock
 | `ANTHROPIC_API_KEY` | AI 문제 세트 생성 | 없음 → 규칙으로 생성 |
 | `AGENT_MODEL` | AI 모델 | `claude-opus-5` |
 | `STATION_URL` | MCP 서버가 부를 서버 주소 | `http://127.0.0.1:8000` |
-| `FITSAM_TEACHER_PASSWORD` | 교사 로그인 비밀번호 | 없음 → 교사 PC 에서 확인 없이 들어감 |
+| `FITSAM_TEACHER_PASSWORD` | 교사 로그인 비밀번호 | 기본 `0000`, 바꾸려면 이 값을 정한다 |
 | `FITSAM_JOIN_HOST` | QR 에 넣을 이 PC 의 IP | 없음 → 자동 |
 | `FITSAM_DB_PATH` | 기록 파일 (리허설·부스 분리용) | 저장소 루트 `station.db` |
 
@@ -165,7 +165,7 @@ PowerShell 에서 `$env:이름 = "값"` 으로 준 값이 `.env` 보다 우선�
 ### 2-2. 수업 — 학생 휴대폰이 붙을 때
 
 ```powershell
-$env:FITSAM_TEACHER_PASSWORD = "정한-비밀번호"     # 시연·부스에서는 꼭 정한다
+$env:FITSAM_TEACHER_PASSWORD = "정한-비밀번호"     # 없으면 기본 0000. 시연에서는 바꾼다
 powershell -ExecutionPolicy Bypass -File scripts\run_class.ps1
 ```
 

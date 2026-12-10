@@ -5218,3 +5218,21 @@ POST 를 보내면 쿠키 없이 구동 · 승인이 통과했다(CSRF, CURI 때
    또 `_finish_set` 은 이미 끝난 수업(`FINISHED`)이면 아무것도 하지 않는다 — 늦게 온 세트 끝이 단계를 세트 끝으로 되돌리고 세트 수를 늘리던 것을 막는다.
 - **테스트** (지운 것 · 약화한 것 없음): 전각 학번 · 재시작 정리 둘(고아 수업 정리 / 1:1 락과 이 프로세스 수업은 그대로) · 세트 끝 타이머 · 끝난 뒤 세트 끝 ·
   학생 소켓 재연결(node) · 교사 탭 수업 찾기(node).
+
+
+---
+
+## 108. 기능 · 구조 정리 (AE) — 교사 비밀번호 기본값 · 부스 제거와 랜덤 3문항 · 자동 진행 스위치 · 결과 버튼 묶음 · 사용 가이드
+
+디자인 겉모양(색 · 글꼴 · 물결)은 이번에 하지 않았다 — `docs/design` 명세로 따로 한다.
+
+### AE1. 교사 비밀번호 기본값 0000
+
+- `FITSAM_TEACHER_PASSWORD` 가 없거나 비었으면 `0000` (`auth.DEFAULT_PASSWORD`). 예전에는 아무 값이나 통과했다 (§67).
+  서버를 띄우는 길(`TeacherAuth.from_env`)은 이제 늘 비밀번호를 확인한다. 교사 로그인은 여전히 루프백에서만(§67 · §68 그대로).
+- `TeacherAuth(password=None)` 은 테스트용 기본 판정(`build_station` 의 기본값)으로 남는다 — 실제 서버는 그 길을 지나지 않는다.
+- `run_class.ps1` 은 "기본 0000, 바꾸려면 …" 을 알린다. README 환경변수 표도 같다.
+- **바꾼 테스트** (`tests/test_auth.py`): `test_without_a_password_set_any_value_passes_on_the_teacher_pc` →
+  `test_without_a_password_set_the_default_0000_is_checked_on_the_teacher_pc` (사양이 "아무 값 통과" 에서 "0000 확인" 으로 바뀜 —
+  확인이 더 엄격해졌다. 학생 기기는 0000 이어도 403 그대로). `test_the_password_comes_from_the_environment` 의 마지막 줄
+  "없으면 아무 값" → "없으면 0000 만, 다른 값 거부, 빈 환경변수도 0000".

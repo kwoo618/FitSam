@@ -33,8 +33,8 @@ if (-not $env:FITSAM_JOIN_HOST) {
 if ($env:FITSAM_JOIN_HOST) { Write-Host ("QR 에 넣을 주소: {0}" -f $env:FITSAM_JOIN_HOST) }
 
 if (-not $env:FITSAM_TEACHER_PASSWORD) {
-    Write-Host "주의: FITSAM_TEACHER_PASSWORD 가 없습니다. 교사 PC 에서는 비밀번호 확인 없이 교사로 들어갑니다."
-    Write-Host '      정하려면:  $env:FITSAM_TEACHER_PASSWORD = "..."  (이 창에서만 유효)'
+    Write-Host "교사 비밀번호: 기본 0000 (FITSAM_TEACHER_PASSWORD 가 없습니다)."
+    Write-Host '      바꾸려면:  $env:FITSAM_TEACHER_PASSWORD = "..."  (이 창에서만 유효)'
 }
 
 Write-Host ""

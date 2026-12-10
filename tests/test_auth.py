@@ -119,16 +119,22 @@ def test_the_teacher_logs_in_on_the_teacher_pc(app):
         assert teacher.post("/api/device/stop").status_code == 200
 
 
-def test_without_a_password_set_any_value_passes_on_the_teacher_pc(config, clock):
+def test_without_a_password_set_the_default_0000_is_checked_on_the_teacher_pc(config, clock, monkeypatch):
+    """환경변수가 없으면 기본 비밀번호 0000 (DECISIONS §108). 다른 값은 거부, 학생 기기는 0000 이어도 거부."""
+    monkeypatch.delenv(auth.PASSWORD_ENV, raising=False)
     station = build_station(
         config_path=REAL_POSES, words_path=REAL_WORDS, database=Database.in_memory(),
         device=MockDevice(config, sleep=clock.sleep), clock=clock,
-        background=lambda work: work(), auth=TeacherAuth(password=None),
+        background=lambda work: work(), auth=TeacherAuth.from_env(),
     )
     with TestClient(create_app(station), client=TEACHER_PC) as teacher:
-        assert teacher.post("/api/auth/teacher", json={"password": "아무거나"}).status_code == 200
+        assert teacher.get("/api/auth/whoami").json()["password_required"] is True
+        wrong = teacher.post("/api/auth/teacher", json={"password": "아무거나"})
+        assert wrong.status_code == 401 and wrong.json()["code"] == "TEACHER_PASSWORD"
+        assert teacher.post("/api/auth/teacher", json={"password": ""}).status_code == 401
+        assert teacher.post("/api/auth/teacher", json={"password": "0000"}).status_code == 200
     with TestClient(create_app(station), client=STUDENT_DEVICE) as student:
-        assert student.post("/api/auth/teacher", json={"password": ""}).status_code == 403
+        assert student.post("/api/auth/teacher", json={"password": "0000"}).status_code == 403
 
 
 def test_student_routes_stay_open_to_student_devices(app):
@@ -158,7 +164,13 @@ def test_the_password_comes_from_the_environment(monkeypatch):
     assert TeacherAuth.from_env().check_password("s3cret")
     assert not TeacherAuth.from_env().check_password("other")
     monkeypatch.delenv(auth.PASSWORD_ENV)
-    assert TeacherAuth.from_env().check_password("anything")
+    assert TeacherAuth.from_env().check_password(auth.DEFAULT_PASSWORD)
+    assert auth.DEFAULT_PASSWORD == "0000"
+    assert not TeacherAuth.from_env().check_password("anything")
+    # 빈 값도 "없음" 으로 본다 — 확인 없이 통과하지 않는다
+    monkeypatch.setenv(auth.PASSWORD_ENV, "")
+    assert TeacherAuth.from_env().check_password("0000")
+    assert not TeacherAuth.from_env().check_password("")
 
 
 def test_an_unpatched_auth_does_not_treat_the_test_client_as_the_teacher_pc():
