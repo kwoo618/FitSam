@@ -50,12 +50,11 @@
   .cards {
     position: relative;
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 490px));
+    grid-template-columns: minmax(0, 490px);
     gap: 32px;
     justify-content: center;
     margin: 22px 16px 0;
   }
-  @media (max-width: 760px) { .cards { grid-template-columns: minmax(0, 490px); } }
   .card {
     background: #fff;
     border: 1px solid var(--line);
@@ -100,7 +99,6 @@
     text-decoration: none;
     cursor: pointer;
   }
-  .go.learner { background: var(--band); color: #fff; }
   .go.teacher { background: var(--yellow); color: var(--navy); }
   .pill.teacherPill { background: var(--yellow); color: var(--navy); }
   .go:disabled { opacity: 0.45; cursor: default; }
@@ -123,21 +121,8 @@
   </header>
 
   <main class="cards">
-    <!-- 학습자 -->
-    <section class="card" aria-labelledby="learnerTitle">
-      <div><span class="pill">학습자</span></div>
-      <h2 id="learnerTitle">수업에 참여하기</h2>
-      <p>로봇손이 보여주는 글자를 읽고 답합니다. 내 답은 내 이름으로만 기록돼요.</p>
-      <div class="fields">
-        <div><label for="studentNo">학번</label><input id="studentNo" inputmode="numeric" autocomplete="off"></div>
-        <div><label for="studentName">이름</label><input id="studentName" autocomplete="off"></div>
-      </div>
-      <p class="why">기록은 학번으로 쌓여요. 이름이 같아도 섞이지 않습니다.</p>
-      <div class="grow"></div>
-      <button class="go learner" id="joinBtn" type="button">참여하기</button>
-      <p class="why" id="joinNote" role="alert"></p>
-    </section>
-
+    <!-- 학습자 카드는 없다 (§104 AA1) — 학생은 QR · /join 으로 들어오고(교사 PC 가 아닌 기기가 / 를 열면 /join 으로 간다),
+         1:1 처방 학습자는 교사 화면 메뉴 › 개별 처방에서만 들어간다. 교사 로그인 카드만 가운데 -->
     <!-- 교사 -->
     <section class="card" aria-labelledby="teacherTitle">
       <div><span class="pill teacherPill">교사</span></div>
@@ -162,32 +147,12 @@
 <script>
 "use strict";
 
-// 첫 화면 — 역할 선택 (핏샘 v2 명세서 2장 · 3장).
-// 교사 카드는 교사 PC(이 서버가 도는 PC)에서만 열린다. 학생 기기에서는 비활성이다.
-// 서버도 같은 규칙으로 막는다 — 이 화면은 안내일 뿐 방어선이 아니다.
-const REMEMBER_KEY = "fitsam.student";
-
+// 첫 화면 — 교사 로그인 (핏샘 v2 명세서 2장 · 3장, §104 AA1).
+// 교사 PC(이 서버가 도는 PC)가 아니면 학생 참여 화면(/join)으로 보낸다. 서버의 `/` 도 같은 규칙으로 보낸다.
+// 교사 판정은 서버가 한다 — 이 화면은 안내일 뿐 방어선이 아니다.
 function el(id) { return document.getElementById(id); }
 
 el("address").textContent = location.origin;
-
-try {
-  const saved = JSON.parse(localStorage.getItem(REMEMBER_KEY) || "null");
-  if (saved) { el("studentNo").value = saved.no || ""; el("studentName").value = saved.name || ""; }
-} catch (error) {
-  console.warn("저장된 학번을 읽지 못했다", error);
-}
-
-el("joinBtn").addEventListener("click", () => {
-  const no = el("studentNo").value.trim();
-  const name = el("studentName").value.trim();
-  if (!/^[0-9]+$/.test(no) || !name) {
-    el("joinNote").textContent = "학번은 숫자로, 이름과 함께 적어 주세요.";
-    return;
-  }
-  try { localStorage.setItem(REMEMBER_KEY, JSON.stringify({ no, name })); } catch (error) { /* 저장 못 해도 참여는 된다 */ }
-  location.href = "/join?go=1";
-});
 
 async function whoami() {
   try {
@@ -197,9 +162,11 @@ async function whoami() {
     // 교사 PC 에서는 주소창이 127.0.0.1 이다 — 학생이 쓸 주소(수업 준비의 첫 주소)를 적는다.
     if (me.join_url) el("address").textContent = me.join_url.replace(/^http:\/\//, "");
     if (!me.teacher_pc) {
+      // 학생 기기 — 참여 화면으로 (교사 카드를 보여 줄 까닭이 없다)
       el("teacherPassword").disabled = true;
       el("teacherBtn").disabled = true;
       el("teacherNote").textContent = "교사는 교사 PC에서 접속해 주세요.";
+      location.replace("/join");
       return;
     }
     el("teacherPassword").disabled = !me.password_required;

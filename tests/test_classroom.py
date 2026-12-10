@@ -959,6 +959,27 @@ def test_watching_students_get_the_letter_number_but_not_the_letter(station, app
     assert room.phase == Phase.ANSWERING and "letter" not in room.tv_view()
 
 
+def test_toggling_auto_while_the_hand_moves_keeps_the_letter_number_going(station, app, teacher):
+    """잘못된 순서 — 손이 움직이는 중에 자동을 끄고 켜도 "글자 n / N" 이 끝까지 오른다 (§104 B3).
+    예전에는 자동 켜기 · 끄기가 올리는 번호(`_tick`)로 걸러서 진행 표시가 멈췄다."""
+    class_id, plan_id = _open_and_plan(teacher, discrimination=0, word=1)
+    room = station.classes[class_id]
+    queued = []
+    room._background = queued.append  # 구동을 쌓아 두었다가 자동을 바꾼 뒤에 돌린다
+    with _student(app, 1) as a:
+        _join(a, class_id, "20261034", "김민지")
+        teacher.post(f"/api/class/{class_id}/auto", json={"enabled": False})
+        teacher.post(f"/api/class/{class_id}/start", json={"plan_id": plan_id})
+        assert room.phase == Phase.MOVING
+        teacher.post(f"/api/class/{class_id}/auto", json={"enabled": True})
+        teacher.post(f"/api/class/{class_id}/auto", json={"enabled": False})
+        queued[0]()
+    word = room.items[0].letters
+    progress = [e["letter"] for e in _students_events(station, class_id) if e.get("type") == "progress"]
+    assert progress == list(range(1, len(word) + 1))
+    assert room.phase == Phase.ANSWERING
+
+
 
 # --------------------------------------------------------------------------- #
 # ⑤ 결과 "오늘 수업" — 이 수업의 학생 기록 세션만 (DECISIONS §81, 후속 U6)

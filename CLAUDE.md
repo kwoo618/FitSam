@@ -74,6 +74,8 @@ R5. 추측으로 빈칸을 채우지 않는다. TBD는 TBD로 남긴다. 규칙�
 - **PRD 14장 화면 주소.** PRD 는 `/practice.html` · `/teacher.html` 두 페이지로 적고
   있으나 지금은 `station.html` 한 화면의 두 모드다 (DECISIONS §52). 예전 주소는
   리다이렉트로 살아 있다
+- **핏샘 v2 명세서 4.0 · 교사 탭 ①~⑤ · ③ 오른쪽 AI 호출 기록.** 명세서와 시안(`TeacherSetup` · `TeacherPlan`)은 숫자 탭과
+  학습자 카드를 그린다. 지금은 단계 한 흐름 + [메뉴 ▾], 첫 화면은 교사 로그인만, MCP 로그는 메뉴 › 기술 정보 (DECISIONS §104). 코드가 맞다
 - v2.1이 구본 v2의 불일치 3건(`servo_range_deg` 누락, Python 버전,
   마이그레이션 전제)은 모두 해소했다. 새로 어긋나는 것을 발견하면 여기 적는다
 - **2026-09-29 전수 대조에서 찾은 불일치**는 `docs/현재_상태.md` 의 "문서 불일치" 절에 있다.
@@ -208,7 +210,7 @@ R10. 외부 라이브러리 · 글꼴을 내려받지 않는다. 교실은 오�
 
 - **단계 0~3 과 후속(커밋 표기 A · B · C · E · F · G · I · J · Q · P1 · P2 · R1~R6)이 모두 끝났다.** D · H · K 는 확인 보고만이라 커밋이 없다. verify 통과 (843 + 1 건너뜀). 코드에서 막힌 것은 없다.
   **남은 것은 실기 확인과 자료(사람이 하는 일)다.**
-- 1:N 수업: `server/classroom.py`, `server/auth.py`, `web/join.html`, `web/index.html`, 교사 탭 ①~⑤.
+- 1:N 수업: `server/classroom.py`, `server/auth.py`, `web/join.html`, `web/index.html`. 교사 화면은 숫자 탭 없이 수업 단계 한 흐름 + [메뉴 ▾] (§104 — 지난 기록 · 개별 처방 · 기술 정보 · 운영 안내). `/` 는 교사 PC 가 아니면 `/join`.
   수업용 실행은 `scripts/run_class.ps1` (`--host 0.0.0.0`, 저장소 루트로 옮겨 감). 방화벽은 사용자가 직접 허용.
 - 후속에서 바뀐 규칙 (DECISIONS):
   §68 교사 판정 좁히기(브라우저는 쿠키 필수, Origin · Host 검사) · §69 접속 주소 고르기(`FITSAM_JOIN_HOST`, 기본 경로 우선) ·

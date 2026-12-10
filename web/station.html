@@ -1303,6 +1303,58 @@
   #classSpeed { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-4); margin: 0; padding: 0; border: 0; }
   #classSpeed[hidden] { display: none; }
   #classSpeed legend { width: 100%; margin-bottom: var(--sp-1); padding: 0; font-weight: 700; }
+
+  /* ==== 교사 화면 한 흐름 (§104) — 숫자 탭 대신 반 상태 · [TV 화면] · [메뉴 ▾] · [비상 정지] ==== */
+  body[data-mode="teacher"] #teacherNav { gap: 0 var(--sp-3); }
+  .classStatus {
+    flex: 1; min-width: 0; margin: 0 var(--sp-2);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    color: var(--navy); font-weight: 800; font-size: 1rem;
+  }
+  .classStatus b { color: var(--blue-edge); }
+  body[data-mode="teacher"] #teacherNav .navStop { margin-left: 0; }
+  .menuWrap { position: relative; align-self: center; }
+  .menuWrap .navTool { margin-left: 0; }
+  .teacherMenu {
+    position: absolute; top: calc(100% + var(--sp-1)); right: 0; z-index: 20;
+    min-width: 16rem; margin: 0; padding: var(--sp-2); list-style: none;
+    background: #fff; border: 2px solid var(--navy); border-radius: 12px;
+  }
+  .teacherMenu li { display: grid; }
+  .teacherMenu button {
+    min-height: 44px; padding: 0 var(--sp-3); border: 0; border-radius: 8px; background: none;
+    color: var(--navy); font: 700 0.95rem var(--sans); text-align: left; cursor: pointer;
+  }
+  .teacherMenu button:hover, .teacherMenu button:focus-visible { background: var(--tint); }
+  .teacherMenu button:disabled { color: var(--text-3); background: none; cursor: default; }
+  .teacherMenu .menuNote { padding: 0 var(--sp-3) var(--sp-2); color: var(--text-3); font-size: 0.85rem; }
+  /* 수업 단계 — 보여 주기만 (눌러서 옮기지 않는다) */
+  #teacherMode .flowSteps { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin: 0; padding: 0; list-style: none; counter-reset: flow; }
+  #teacherMode .flowSteps li {
+    counter-increment: flow; padding: var(--sp-1) var(--sp-4); border: 1px solid var(--letter-line); border-radius: 999px;
+    background: #fff; color: var(--text-3); font-weight: 700; font-size: 0.9rem;
+  }
+  #teacherMode .flowSteps li::before { content: counter(flow) ". "; }
+  #teacherMode .flowSteps li[aria-current="step"] { background: var(--navy); border-color: var(--navy); color: #fff; }
+  #teacherMode .backRow { margin: 0; }
+  /* 수업 준비 단계 — 수업 열기 카드는 가운데 좁게, 학생 받기 카드는 넓게 */
+  #teacherMode .tstage { width: 100%; max-width: 78rem; margin: 0 auto; display: grid; gap: var(--sp-6); }
+  #teacherMode .openCard { width: 100%; max-width: 36rem; justify-self: center; }
+  #teacherMode .tstage > .note { justify-self: center; margin: 0; }
+  #teacherMode .tvHint { margin: 0 0 var(--sp-4); padding: var(--sp-2) var(--sp-3); border-radius: 10px; background: var(--tint); color: var(--navy); font-weight: 700; }
+  /* 운영 안내 — 접힌 카드(기본 닫힘) */
+  #teacherMode .opsCard { width: 100%; max-width: 78rem; margin: var(--sp-6) auto 0; }
+  #teacherMode .opsCard > summary { cursor: pointer; }
+  #teacherMode .opsCard > summary h2 { display: inline; margin: 0; }
+  /* 확인 창 안의 비상 정지 — 창 안에서만 초점이 도는 동안에도 닿게 (§104 B5) */
+  #askDialog .askStop { margin-top: var(--sp-4); width: 100%; }
+  body.asking .tabs .navTool { pointer-events: none; opacity: 0.35; }
+  /* 머리 줄 아래 한 줄 안내(TV 창이 막혔을 때 등) — 비상 정지 결과와 같은 자리 규칙, 왼쪽 */
+  body[data-mode="teacher"] #headNote {
+    position: absolute; top: 100%; left: 0; z-index: 7;
+    padding: var(--sp-1) var(--sp-3); border-radius: 8px; background: var(--tint); color: var(--navy);
+    white-space: nowrap; font-weight: 700;
+  }
 </style>
 </head>
 <body>
@@ -1327,17 +1379,22 @@
 
     <!-- 교사 모드의 화면들. 학습자 모드에서는 숨는다 -->
     <div class="navGroup" id="teacherNav" hidden>
-      <!-- 핏샘 교사 탭 (명세서 3장 · 4장). 아직 기능이 없는 화면(1:N 수업)은 자리만 둔다 -->
-      <button class="navItem" type="button" data-view="setup">1. 수업 준비</button>
-      <button class="navItem" type="button" data-view="demo">2. 글자 시범</button>
-      <button class="navItem" type="button" data-view="plan" title="문제 세트를 만들고 승인합니다">3. 문제 세트</button>
-      <button class="navItem" type="button" data-view="live">4. 수업 진행</button>
-      <button class="navItem" type="button" data-view="confusion" title="로봇손이 보여 준 글자와 학생이 고른 답을 판별 · 단어 따로 격자로 봅니다">5. 결과</button>
-      <button class="navItem" type="button" data-view="rx">개별 처방 (1:1)</button>
-      <button class="navItem" type="button" data-view="guide">운영 안내</button>
+      <!-- 숫자 탭은 없다 — 본문이 수업 단계를 따라 바뀐다 (§104). 머리 줄은 반 상태 · TV · 메뉴 · 비상 정지 -->
+      <p class="classStatus" id="classStatus" role="status">수업 전</p>
+      <button class="navTool" type="button" id="tvBtn" title="교실 TV 에 띄울 창을 엽니다. 정답은 정답 공개 때만 나옵니다">TV 화면</button>
+      <div class="menuWrap">
+        <button class="navTool" type="button" id="menuBtn" aria-haspopup="true" aria-expanded="false" aria-controls="teacherMenu">메뉴 ▾</button>
+        <ul class="teacherMenu" id="teacherMenu" aria-label="메뉴" hidden>
+          <li><button type="button" data-menu="history">지난 기록 (전체 결과)</button></li>
+          <li><button type="button" data-menu="rx" id="menuRx">개별 처방 (1:1)</button><span class="menuNote" id="menuRxNote" hidden>수업을 끝낸 뒤에 할 수 있어요</span></li>
+          <li><button type="button" data-menu="tech">로봇손 상태 · 기술 정보</button></li>
+          <li><button type="button" data-menu="guide">운영 안내</button></li>
+        </ul>
+      </div>
       <!-- 비상 정지. 기존 `/api/device/stop` 그대로 — 손을 안전 자세로, 세션은 살린다 (§45) -->
       <button class="navStop" type="button" id="estopBtn">비상 정지</button>
       <p class="navNote" id="estopNote" role="status"></p>
+      <p class="navNote" id="headNote" role="status"></p>
     </div>
 
     <!-- 탭 줄 오른쪽 끝. 세션 중에는 잠기고 그 까닭이 옆에 적힌다 (§52) -->
@@ -1677,6 +1734,8 @@
           <button class="danger" type="submit" value="ok" id="askOk">확인</button>
           <button type="submit" value="cancel" id="askCancel" autofocus>취소</button>
         </div>
+        <!-- 창이 떠 있는 동안 키보드 초점은 창 안에서만 돈다 — 그래도 비상 정지는 늘 닿아야 한다 (§91 · §104 B5) -->
+        <button class="danger askStop" type="button" id="askStop">비상 정지</button>
       </form>
     </dialog>
     <div id="askShade" hidden></div>
@@ -1692,14 +1751,79 @@
         <!-- MCP 로그를 받는 실시간 연결. 끊기면 스스로 다시 붙는다 -->
         <div class="conn"><span class="dot" id="logDot"></span><span id="conn">실시간 로그 연결 전</span></div>
       </div>
-      <p class="lede" id="teacherLede">로봇손의 연결 상태를 확인하고 학생들을 수업에 초대하세요.</p>
-
+      <p class="lede" id="teacherLede">반 이름을 적고 수업을 열어 학생들을 초대하세요.</p>
+      <!-- 수업 단계 — 보여 주기만 한다. 눌러서 옮기지 않는다(본문이 수업을 따라 바뀐다, §104) -->
+      <ol class="flowSteps" id="flowSteps" aria-label="수업 단계">
+        <li data-step="prep">수업 준비</li>
+        <li data-step="run">수업 진행</li>
+        <li data-step="result">결과</li>
+      </ol>
+      <!-- 패널(글자 시범 · 문제 세트 · 결과 · 메뉴 화면)에서만 보인다. 누르면 지금 수업 단계로 -->
+      <div class="row backRow" id="backRow" hidden>
+        <button type="button" id="panelBackBtn">← 수업으로 돌아가기</button>
+      </div>
     </div>
 
 
-    <!-- 1. 수업 준비 — 로봇손 상태 · 수업 열기 · 들어온 학생 · 운영 안내 (명세서 4장 ①).
-         수업 열기와 들어온 학생은 1:N 수업(2단계) 전까지 자리만 둔다 -->
-    <div class="tgrid" id="teacherSetupView" hidden>
+    <!-- 수업 준비 단계 (§104) — 수업 열기(반 이름) → 학생 받기(QR · 들어온 학생 · [글자 시범] [문제 세트 만들기]).
+         수업이 없으면 수업 열기 카드만, 열리면 학생 받기 카드만. 로봇손 상태는 메뉴 › 로봇손 상태 · 기술 정보 -->
+    <div class="tstage" id="teacherSetupView" hidden>
+      <div class="card openCard" id="classOpenCard" aria-labelledby="classOpenTitle">
+        <h2 id="classOpenTitle">수업 열기</h2>
+        <div class="fields">
+          <div>
+            <label for="className">반 이름</label>
+            <input type="text" id="className" autocomplete="off" placeholder="예: 수어 기초">
+          </div>
+        </div>
+        <!-- 이 서버가 127.0.0.1 에서만 받는 실행이면 학생 기기가 닿지 않는다 — run_class.ps1 이 표시를 넘긴다 (§80) -->
+        <p class="alarm" id="classRunWarn" role="alert" hidden>지금은 학생 기기가 접속할 수 없는 실행입니다 → 서버를 끄고 <b>scripts\run_class.ps1</b> 로 다시 띄우세요.</p>
+        <div class="row">
+          <button class="primary" id="classOpenBtn" type="button">수업 열기</button>
+        </div>
+      </div>
+
+      <div class="card" id="lobbyCard" aria-labelledby="rosterTitle" hidden>
+        <div class="logHead">
+          <h2 id="rosterTitle">학생 받기 · 들어온 학생</h2>
+          <span class="count" id="rosterCount">0명</span>
+        </div>
+        <!-- 교사 화면은 정답이 보이므로 TV 에 띄우지 않는다. TV 에는 정답 공개 때만 정답이 나오는 TV 화면(§77 · §89 · §104) -->
+        <p class="hint tvHint" id="tvHint">TV에는 [TV 화면] 창을 띄우세요. 디스플레이는 확장(Win + P). 이 화면에는 정답이 보입니다.</p>
+        <!-- QR 은 크게, 들어온 학생과 같은 줄에 (§80) -->
+        <div class="joinRow">
+          <div>
+            <div class="qrBox" id="qrBox" role="img" aria-label="학생 접속 QR 코드"><span id="qrEmpty">수업을 열면 QR이 나옵니다</span><canvas id="qrCanvas" hidden></canvas></div>
+            <p class="address" id="joinAddress" hidden></p>
+            <!-- 주소는 하나만 보인다 — 나머지(가상 어댑터 등)는 접어 둔다 -->
+            <details class="explain" id="joinMore" hidden>
+              <summary>다른 주소</summary>
+              <p class="hint" id="joinPickHint">학생 기기와 같은 와이파이의 주소를 고르세요. QR 도 따라 바뀝니다.</p>
+              <div id="joinPick" role="radiogroup" aria-label="학생 접속 주소 고르기"></div>
+            </details>
+          </div>
+          <div>
+            <p class="hint">들어오는 대로 이름이 붙습니다.</p>
+            <ul class="roster" id="roster"></ul>
+            <details class="explain">
+              <summary>“첫 참여” · 같은 이름</summary>
+              <p class="note">처음 온 학번은 “첫 참여” 로 표시하고, 이름이 같은 학생도 학번으로 따로 기록합니다.</p>
+            </details>
+            <p class="empty" id="rosterEmpty">아직 들어온 학생이 없습니다.</p>
+            <p class="note">늦게 온 학생은 다음 문항부터 참여해요.</p>
+          </div>
+        </div>
+        <div class="row">
+          <button type="button" id="lobbyDemoBtn">글자 시범</button>
+          <button class="primary" id="classStartBtn" type="button" disabled>문제 세트 만들기 →</button>
+          <button class="danger" id="classEndBtn" type="button" hidden>수업 끝내기</button>
+        </div>
+      </div>
+      <p class="note" id="classOpenNote">수업을 열면 로봇손을 이 수업이 잡습니다. 끝낼 때 [수업 끝내기] 를 누르세요.</p>
+    </div>
+
+    <!-- 메뉴 › 로봇손 상태 · 기술 정보 (§104) — 로봇손 상태 · 모의 손 창 · 개발자 정보(MCP 호출 로그, 차단 줄은 붉게) -->
+    <div class="tgrid" id="teacherTechView" hidden>
       <section>
       <!-- 로봇손 상태 — 교사가 쓸 문장이 위, 원래 값은 접힌 상세 (§59).
            `/api/device/status` 의 mode · calibration_hash · calibration_hash_state ·
@@ -1711,7 +1835,7 @@
         <details class="internal">
           <summary>기술 정보 — 전기팀·개발자용</summary>
           <dl class="raw" id="stationRaw"></dl>
-          <!-- 통합하지 않는다. 손을 보면서 화면을 조작하려면 창이 따로 있어야 한다. ② 손 그림과 TV 에 이미 손이 나오므로
+          <!-- 통합하지 않는다. 손을 보면서 화면을 조작하려면 창이 따로 있어야 한다. 글자 시범 손 그림과 TV 에 이미 손이 나오므로
                기술 정보 안에 둔다 (§101). 실기가 붙으면 실물을 보므로 발표 폴백일 때만 띄운다 (PRD 6.3) -->
           <button class="wide" type="button" id="mockhandBtn" title="실물 손이 없을 때 화면에 그린 손을 새 창으로 띄웁니다">모의 손 화면 열기 (실물이 없을 때)</button>
           <p class="note" id="mockhandNote"></p>
@@ -1719,84 +1843,98 @@
         <details class="explain">
           <summary>이 상태는 언제 읽나요</summary>
           <p class="note">
-            교사 모드에 들어올 때, 실시간 로그가 붙을 때, [승인] · [거부] · [하던 것 끝내고 손 놓기] 를 누른 뒤에
-            읽은 상태입니다. 그 밖에는 저절로 바뀌지 않습니다 — 학습자가 훈련을 마쳐도 이 줄은 그대로이니,
-            다시 읽으려면 개별 처방 (1:1) 탭의 [학습자 모드로] 로 갔다가 돌아옵니다. 손이 움직이지 않으면 여기부터 봅니다.
+            교사 모드에 들어올 때, 이 화면을 열 때, 실시간 로그가 붙을 때, 수업을 열고 끝낼 때, [승인] · [거부] · [하던 것 끝내고 손 놓기] 를 누른 뒤에
+            읽은 상태입니다. 그 밖에는 저절로 바뀌지 않습니다. 손이 움직이지 않으면 여기부터 봅니다.
           </p>
         </details>
         </section>
-
-        <div class="card" aria-labelledby="classOpenTitle">
-          <h2 id="classOpenTitle">수업 열기</h2>
-          <div class="fields">
-            <div>
-              <label for="className">반 이름</label>
-              <input type="text" id="className" autocomplete="off" placeholder="예: 수어 기초">
-            </div>
-          </div>
-          <!-- 이 서버가 127.0.0.1 에서만 받는 실행이면 학생 기기가 닿지 않는다 — run_class.ps1 이 표시를 넘긴다 (§80) -->
-          <p class="alarm" id="classRunWarn" role="alert" hidden>지금은 학생 기기가 접속할 수 없는 실행입니다 → 서버를 끄고 <b>scripts\run_class.ps1</b> 로 다시 띄우세요.</p>
-          <!-- 교사 화면은 정답이 보이므로 TV 에 띄우지 않는다. TV 에는 정답 공개 때만 정답이 나오는 TV 화면(§77 · §89) -->
-          <p class="hint">TV에는 [TV 화면 열기] 창을 띄우세요. 큰 QR · 주소 · 진행이 나오고, 정답은 정답 공개 때만 나옵니다. 학생이 QR을 찍으면 바로 이름 입력 화면이 열려요.</p>
-          <button type="button" id="tvBtn">TV 화면 열기 (새 창)</button>
-          <div class="row">
-            <button class="primary" id="classOpenBtn" type="button">수업 열기</button>
-            <button class="danger" id="classEndBtn" type="button" hidden>수업 끝내기</button>
-            <span class="note" id="classOpenNote">수업을 열면 로봇손을 이 수업이 잡습니다. 끝낼 때 [수업 끝내기] 를 누르세요.</span>
-          </div>
-        </div>
       </section>
-      <section>
-        <div class="card" aria-labelledby="rosterTitle">
-          <div class="logHead">
-            <h2 id="rosterTitle">들어온 학생</h2>
-            <span class="count" id="rosterCount">0명</span>
-          </div>
-          <!-- QR 은 크게, 들어온 학생과 같은 줄에. 자리 크기는 수업 전후가 같다(화면이 튀지 않게, §80) -->
-          <div class="joinRow">
-            <div>
-              <div class="qrBox" id="qrBox" role="img" aria-label="학생 접속 QR 코드"><span id="qrEmpty">수업을 열면 QR이 나옵니다</span><canvas id="qrCanvas" hidden></canvas></div>
-              <p class="address" id="joinAddress" hidden></p>
-              <!-- 주소는 하나만 보인다 — 나머지(가상 어댑터 등)는 접어 둔다 -->
-              <details class="explain" id="joinMore" hidden>
-                <summary>다른 주소</summary>
-                <p class="hint" id="joinPickHint">학생 기기와 같은 와이파이의 주소를 고르세요. QR 도 따라 바뀝니다.</p>
-                <div id="joinPick" role="radiogroup" aria-label="학생 접속 주소 고르기"></div>
-              </details>
-            </div>
-            <div>
-              <p class="hint">들어오는 대로 이름이 붙습니다.</p>
-              <ul class="roster" id="roster"></ul>
+      <section id="logPanel">
+        <!-- 개발자 정보 — AI 도구 호출 기록(MCP). 교사가 매번 볼 것이 아니라 접어 둔다 (§82) -->
+        <details class="card devInfo" id="devLog">
+          <summary class="logHead">
+            <h2><span aria-hidden="true">▸ </span>개발자 정보 · MCP 호출 로그</h2>
+            <span class="count" id="logCount">0건</span>
+          </summary>
+          <!-- 시연 ⑥ 의 핵심 패널이다 (PRD 14.2, 15.2) -->
+          <p class="note">최신이 위입니다. <strong>차단된 호출은 붉은 줄로</strong> 나옵니다.</p>
           <details class="explain">
-            <summary>“첫 참여” · 같은 이름</summary>
-            <p class="note">처음 온 학번은 “첫 참여” 로 표시하고, 이름이 같은 학생도 학번으로 따로 기록합니다.</p>
+            <summary>이 로그는 무엇인가요</summary>
+            <p class="note">
+              Claude Desktop 과 에이전트가 스테이션의 도구를 부를 때마다 한 줄씩 쌓입니다. 최신이 위입니다.
+              <strong>차단된 호출은 거부 코드와 사유를 붙여 붉은 줄로</strong> 나옵니다.
+              이 패널은 보기만 합니다 — 여기서 실행되는 것은 없습니다.
+              건수는 교사 모드를 연 뒤 지나간 호출 수입니다.
+            </p>
           </details>
-          <p class="empty" id="rosterEmpty">아직 들어온 학생이 없습니다.</p>
-          <p class="note">늦게 온 학생은 다음 문항부터 참여해요.</p>
-            </div>
-          </div>
-          <div class="row">
-            <button class="primary" id="classStartBtn" type="button" disabled>문제 세트 고르기 →</button>
-          </div>
-        </div>
-      </section>
+          <!-- MCP 가 무엇인지. 기본은 접혀 있다 — 교사가 매번 읽을 것이 아니다.
+               도구 목록은 mcp_server/server.py 의 9개, 예시는 README 4장 (라) ② 의
+               실제 실행 발췌다. 붙이는 절차는 README 4장 (다) 에만 둔다.
+               계획 세션의 구동 거부는 DECISIONS §62 -->
+          <details class="mcpAbout">
+            <summary>MCP 란? — 연결 방법과 할 수 있는 일</summary>
 
-      <!-- 운영 안내 — 명세서 11장 문구 그대로 -->
-      <section class="span2" id="ops">
-        <div class="card">
-          <h2>운영 안내 · 수업 전에 확인하세요</h2>
-          <ol class="ops">
-            <li>클라우드나 별도 서버는 필요 없습니다. 이 교사 PC가 수업 서버이고, 기록은 이 PC 안에만 저장됩니다.</li>
-            <li>학생 기기는 이 PC와 같은 와이파이에 연결해야 합니다. 학교 와이파이가 기기끼리의 연결을 막으면 휴대용 공유기를 쓰세요. 공유기는 인터넷에 연결하지 않아도 됩니다.</li>
-            <li>처음 한 번, 이 PC의 Windows 방화벽에서 8000번 포트로 들어오는 연결을 허용해야 학생이 접속할 수 있습니다.</li>
-            <li>인터넷은 AI로 문제 세트를 만들 때만 씁니다. 연결이 없으면 규칙으로 자동으로 만들어지고 수업은 그대로 진행됩니다.</li>
-            <li>기록은 학번 기준입니다. 학번을 잘못 넣으면 다른 학생 기록이 되니 처음 한 번 확인해 주세요.</li>
-            <li>로봇손은 이 교사 PC에서 교사로 들어온 화면에서만 움직입니다. 학생 기기로는 교사로 들어올 수 없습니다. 지금 비밀번호는 정식 인증이 아닌 임시 인증입니다.</li>
-            <li>수업 중에는 서버를 끄지 마세요. 승인을 기다리던 계획이 사라집니다.</li>
-            <li>실물 로봇손이 고장 나면 모의 손 화면으로 이어갑니다(① 로봇손 상태 › 기술 정보 안의 [모의 손 화면 열기]). 수업 전에 미리 열어 두세요.</li>
-            <li>손이 이상하게 움직이면 화면 맨 위 빨간 [비상 정지]를 누르세요.</li>
-          </ol>
-        </div>
+            <h3 class="sub">이게 무엇인가</h3>
+            <p class="note">
+              Claude 같은 AI 가 이 로봇손을 도구로 쓸 수 있게 연결하는 통로입니다. AI 가 대화로 지시를 받고,
+              그 지시를 이 스테이션의 도구 호출로 바꿉니다. 무엇을 호출했는지는 아래 로그에 그대로 남습니다.
+            </p>
+
+            <h3 class="sub">어떻게 붙이는가</h3>
+            <ul class="terms">
+              <li>Claude Desktop 설정 파일에 이 프로젝트의 MCP 서버를 등록합니다</li>
+              <li>프로젝트의 절대 경로와 <code>PYTHONPATH</code> 가 필요합니다</li>
+              <li>Claude Desktop 을 완전히 종료한 뒤 다시 열면 커넥터 목록에 나타납니다</li>
+            </ul>
+            <p class="note">자세한 절차와 설정 예시는 README 4장 (다) 에 있습니다.</p>
+
+            <h3 class="sub">무엇을 할 수 있는가 — 도구 9개</h3>
+            <dl class="tools">
+              <dt>조회 <span class="note">— 아무것도 바꾸지 않습니다</span></dt>
+              <dd><code>get_capabilities</code> 이 손이 만들 수 있는 글자와 트랙</dd>
+              <dd><code>get_station_status</code> 스테이션이 쉬는 중인지, 누가 손을 쥐고 있는지</dd>
+              <dd><code>get_learner_stats</code> 학습자 성적, 트랙별로만</dd>
+              <dd><code>get_item_bank</code> 조건에 맞는 문항 후보</dd>
+              <dt>세션 <span class="note">— 세션을 열고 닫습니다</span></dt>
+              <dd><code>start_session</code> 세션을 열고 로봇손 사용 권한(락)을 잡습니다</dd>
+              <dd><code>submit_answer</code> 직전 문항의 답을 채점합니다</dd>
+              <dd><code>end_session</code> 세션을 끝내고 손을 안전 자세로 놓습니다</dd>
+              <dt>구동 <span class="note">— 손이 움직입니다</span></dt>
+              <dd><code>present_sequence</code> 글자열을 손으로 보여 줍니다 (채점 문항)</dd>
+              <dd><code>demo_letter</code> 글자 하나를 시범으로 보여 줍니다 (기록 없음)</dd>
+            </dl>
+
+            <h3 class="sub">예시</h3>
+            <pre class="example">get_capabilities(learner_name="민지")
+  → 만들 수 있는 글자 목록
+start_session(learner_name="민지", …)
+  → 세션 1
+present_sequence(… letters="CAT")
+  → 차단: unsupported_letters
+present_sequence(… letters="VWB", hold_ms=5000)
+  → 표현 완료, 유지 3000ms 로 잘림
+end_session(session_id=1)
+  → 트랙별 요약</pre>
+
+            <h3 class="sub">할 수 없는 것</h3>
+            <ul class="terms">
+              <li>AI 는 <strong>글자 이름까지만</strong> 다룹니다. 각도나 손가락 값은 도구에 아예 없습니다</li>
+              <li>설정 파일(<code>poses.json</code>)에 없는 글자는 거부됩니다</li>
+              <li>아직 해금되지 않은 깊이쌍은 거부됩니다</li>
+              <li><strong>승인한 계획으로 만든 세션은 계획대로만 움직입니다.</strong> AI 가 계획 밖의 글자를 내려 해도
+                거부됩니다</li>
+              <li>속도 제한, 세션당 구동 횟수 상한, 동시 구동 차단이 걸려 있습니다</li>
+            </ul>
+          </details>
+          <ul class="legend" aria-label="줄 종류">
+            <li>도구 호출</li>
+            <li class="l-result">호출 결과</li>
+            <li class="l-plan">계획 · 승인</li>
+            <li class="l-blocked">차단</li>
+          </ul>
+          <ul class="log" id="log"></ul>
+          <p class="empty" id="logEmpty">아직 호출이 없습니다.</p>
+        </details>
       </section>
     </div>
 
@@ -1837,9 +1975,9 @@
         </div>
       </section>
     </div>
-    <!-- 3. 문제 세트 — 계획 · 로그를 한 화면에 둔다. "멈췄다 → 사람이 승인했다 → 그래서
+    <!-- 문제 세트 패널 — 계획 · 검증 · 승인 (MCP 로그는 §104 로 기술 정보 패널에). "멈췄다 → 사람이 승인했다 → 그래서
          움직인다" 가 한 화면에서 이어져야 시연 ⑥ 이 성립한다 (DECISIONS §48) -->
-    <div class="tgrid" id="teacherPlanView" hidden>
+    <div class="tsingle" id="teacherPlanView" hidden>
       <section>
         <div class="card">
           <h2>계획 만들기 · 승인</h2>
@@ -1955,93 +2093,6 @@
 
       </section>
 
-      <section id="logPanel">
-        <!-- 개발자 정보 — AI 도구 호출 기록(MCP). 교사가 매번 볼 것이 아니라 접어 둔다 (§82) -->
-        <details class="card devInfo" id="devLog">
-          <summary class="logHead">
-            <h2><span aria-hidden="true">▸ </span>개발자 정보 · MCP 호출 로그</h2>
-            <span class="count" id="logCount">0건</span>
-          </summary>
-          <!-- 시연 ⑥ 의 핵심 패널이다 (PRD 14.2, 15.2) -->
-          <p class="note">최신이 위입니다. <strong>차단된 호출은 붉은 줄로</strong> 나옵니다.</p>
-          <details class="explain">
-            <summary>이 로그는 무엇인가요</summary>
-            <p class="note">
-              Claude Desktop 과 에이전트가 스테이션의 도구를 부를 때마다 한 줄씩 쌓입니다. 최신이 위입니다.
-              <strong>차단된 호출은 거부 코드와 사유를 붙여 붉은 줄로</strong> 나옵니다.
-              이 패널은 보기만 합니다 — 여기서 실행되는 것은 없습니다.
-              건수는 교사 모드를 연 뒤 지나간 호출 수입니다.
-            </p>
-          </details>
-          <!-- MCP 가 무엇인지. 기본은 접혀 있다 — 교사가 매번 읽을 것이 아니다.
-               도구 목록은 mcp_server/server.py 의 9개, 예시는 README 4장 (라) ② 의
-               실제 실행 발췌다. 붙이는 절차는 README 4장 (다) 에만 둔다.
-               계획 세션의 구동 거부는 DECISIONS §62 -->
-          <details class="mcpAbout">
-            <summary>MCP 란? — 연결 방법과 할 수 있는 일</summary>
-
-            <h3 class="sub">이게 무엇인가</h3>
-            <p class="note">
-              Claude 같은 AI 가 이 로봇손을 도구로 쓸 수 있게 연결하는 통로입니다. AI 가 대화로 지시를 받고,
-              그 지시를 이 스테이션의 도구 호출로 바꿉니다. 무엇을 호출했는지는 아래 로그에 그대로 남습니다.
-            </p>
-
-            <h3 class="sub">어떻게 붙이는가</h3>
-            <ul class="terms">
-              <li>Claude Desktop 설정 파일에 이 프로젝트의 MCP 서버를 등록합니다</li>
-              <li>프로젝트의 절대 경로와 <code>PYTHONPATH</code> 가 필요합니다</li>
-              <li>Claude Desktop 을 완전히 종료한 뒤 다시 열면 커넥터 목록에 나타납니다</li>
-            </ul>
-            <p class="note">자세한 절차와 설정 예시는 README 4장 (다) 에 있습니다.</p>
-
-            <h3 class="sub">무엇을 할 수 있는가 — 도구 9개</h3>
-            <dl class="tools">
-              <dt>조회 <span class="note">— 아무것도 바꾸지 않습니다</span></dt>
-              <dd><code>get_capabilities</code> 이 손이 만들 수 있는 글자와 트랙</dd>
-              <dd><code>get_station_status</code> 스테이션이 쉬는 중인지, 누가 손을 쥐고 있는지</dd>
-              <dd><code>get_learner_stats</code> 학습자 성적, 트랙별로만</dd>
-              <dd><code>get_item_bank</code> 조건에 맞는 문항 후보</dd>
-              <dt>세션 <span class="note">— 세션을 열고 닫습니다</span></dt>
-              <dd><code>start_session</code> 세션을 열고 로봇손 사용 권한(락)을 잡습니다</dd>
-              <dd><code>submit_answer</code> 직전 문항의 답을 채점합니다</dd>
-              <dd><code>end_session</code> 세션을 끝내고 손을 안전 자세로 놓습니다</dd>
-              <dt>구동 <span class="note">— 손이 움직입니다</span></dt>
-              <dd><code>present_sequence</code> 글자열을 손으로 보여 줍니다 (채점 문항)</dd>
-              <dd><code>demo_letter</code> 글자 하나를 시범으로 보여 줍니다 (기록 없음)</dd>
-            </dl>
-
-            <h3 class="sub">예시</h3>
-            <pre class="example">get_capabilities(learner_name="민지")
-  → 만들 수 있는 글자 목록
-start_session(learner_name="민지", …)
-  → 세션 1
-present_sequence(… letters="CAT")
-  → 차단: unsupported_letters
-present_sequence(… letters="VWB", hold_ms=5000)
-  → 표현 완료, 유지 3000ms 로 잘림
-end_session(session_id=1)
-  → 트랙별 요약</pre>
-
-            <h3 class="sub">할 수 없는 것</h3>
-            <ul class="terms">
-              <li>AI 는 <strong>글자 이름까지만</strong> 다룹니다. 각도나 손가락 값은 도구에 아예 없습니다</li>
-              <li>설정 파일(<code>poses.json</code>)에 없는 글자는 거부됩니다</li>
-              <li>아직 해금되지 않은 깊이쌍은 거부됩니다</li>
-              <li><strong>승인한 계획으로 만든 세션은 계획대로만 움직입니다.</strong> AI 가 계획 밖의 글자를 내려 해도
-                거부됩니다</li>
-              <li>속도 제한, 세션당 구동 횟수 상한, 동시 구동 차단이 걸려 있습니다</li>
-            </ul>
-          </details>
-          <ul class="legend" aria-label="줄 종류">
-            <li>도구 호출</li>
-            <li class="l-result">호출 결과</li>
-            <li class="l-plan">계획 · 승인</li>
-            <li class="l-blocked">차단</li>
-          </ul>
-          <ul class="log" id="log"></ul>
-          <p class="empty" id="logEmpty">아직 호출이 없습니다.</p>
-        </details>
-      </section>
     </div>
 
 
@@ -2065,10 +2116,16 @@ end_session(session_id=1)
             <p class="bigNote" id="setDoneSummary"></p>
             <p class="note" id="setDoneNote">수업은 열려 있습니다. 학생들은 대기실에서 다음 세트를 기다립니다.</p>
             <div class="row">
+              <button type="button" id="setDemoBtn">글자 시범</button>
               <button class="primary" type="button" id="setNextBtn">다음 세트 만들기 →</button>
               <button type="button" id="setResultBtn">결과 보기</button>
               <button class="danger" type="button" id="setEndBtn">수업 끝내기</button>
               <button class="primary" type="button" id="newClassBtn" hidden>새 수업 열기</button>
+            </div>
+            <!-- 부스용 — 지금 수업을 끝내고 같은 반 이름으로 새 수업. 학생 목록이 비고 QR 주소는 그대로 (§104 AA6) -->
+            <div class="row">
+              <button type="button" id="nextGroupBtn">다음 무리 받기</button>
+              <span class="note">부스에서 — 같은 반 이름으로 새 수업을 열고 들어온 학생을 비웁니다. QR 은 그대로예요.</span>
             </div>
           </div>
         </div>
@@ -2096,6 +2153,10 @@ end_session(session_id=1)
           <p class="hint" id="liveKeys">단축키: Space 다음 단계(답 받는 중이면 정답 공개, 정답 공개면 다음 문항) · R 천천히 한 번 더 · Esc 잠깐 멈추기</p>
           <p class="note" id="liveAutoNote" role="status" hidden>자동 진행을 멈췄어요. 다시 켜려면 위 [자동 다시 켜기].</p>
           <p class="error" id="liveError" hidden></p>
+          <!-- 세트 도중에 끝내는 길 — 숫자 탭(①)이 없어져서 여기 둔다. 세트 끝 · 수업 끝에는 남색 카드의 버튼을 쓴다 (§104) -->
+          <div class="row" id="liveEndRow" hidden>
+            <button class="danger" type="button" id="liveEndBtn">수업 끝내기</button>
+          </div>
         </div>
       </section>
       <section>
@@ -2121,18 +2182,36 @@ end_session(session_id=1)
       </section>
     </div>
 
+    <!-- 메뉴 › 운영 안내 — 수업 준비 단계(수업 열기 · 학생 받기) 아래에 접혀 있다(기본 닫힘). 메뉴에서 누르면 펼쳐진 채 그 자리로.
+         수업 중이면 이 카드만 보이는 안내 화면(teacherGuideView)으로 연다 (§104). 문구는 명세서 11장 -->
+    <div class="tsingle" id="teacherGuideView" hidden></div>
+    <details class="card opsCard" id="ops" hidden>
+      <summary><h2>운영 안내 · 수업 전에 확인하세요</h2></summary>
+      <ol class="ops">
+            <li>클라우드나 별도 서버는 필요 없습니다. 이 교사 PC가 수업 서버이고, 기록은 이 PC 안에만 저장됩니다.</li>
+            <li>학생 기기는 이 PC와 같은 와이파이에 연결해야 합니다. 학교 와이파이가 기기끼리의 연결을 막으면 휴대용 공유기를 쓰세요. 공유기는 인터넷에 연결하지 않아도 됩니다.</li>
+            <li>처음 한 번, 이 PC의 Windows 방화벽에서 8000번 포트로 들어오는 연결을 허용해야 학생이 접속할 수 있습니다.</li>
+            <li>인터넷은 AI로 문제 세트를 만들 때만 씁니다. 연결이 없으면 규칙으로 자동으로 만들어지고 수업은 그대로 진행됩니다.</li>
+            <li>기록은 학번 기준입니다. 학번을 잘못 넣으면 다른 학생 기록이 되니 처음 한 번 확인해 주세요.</li>
+            <li>로봇손은 이 교사 PC에서 교사로 들어온 화면에서만 움직입니다. 학생 기기로는 교사로 들어올 수 없습니다. 지금 비밀번호는 정식 인증이 아닌 임시 인증입니다.</li>
+            <li>수업 중에는 서버를 끄지 마세요. 승인을 기다리던 계획이 사라집니다.</li>
+            <li>실물 로봇손이 고장 나면 모의 손 화면으로 이어갑니다(메뉴 › 로봇손 상태 · 기술 정보 › 기술 정보 안의 [모의 손 화면 열기]). 수업 전에 미리 열어 두세요.</li>
+            <li>손이 이상하게 움직이면 화면 맨 위 빨간 [비상 정지]를 누르세요.</li>
+          </ol>
+    </details>
+
     <!-- 개별 처방 (1:1) — 기존 1:1 훈련(계획 → 승인 → 학생 참여) 그대로 (명세서 4장, REVIEW_QUEUE Q6) -->
     <div class="tsingle" id="teacherRxView" hidden>
       <div class="card">
         <h2>개별 처방 (1:1)</h2>
         <p class="note">학생 한 명에게 맞춘 세트로 이 PC에서 1:1 훈련을 합니다.</p>
         <ol class="ops">
-          <li>[3. 문제 세트] 에서 학습자 이름을 적고 계획을 만듭니다.</li>
+          <li>아래 [문제 세트 만들기] 에서 학습자 이름을 적고 계획을 만듭니다.</li>
           <li>검증 결과를 보고 [승인] 합니다. 학생이 이 PC 앞에 있을 때 누르세요.</li>
           <li>[학습자 모드로] 를 눌러 학생이 훈련에 참여합니다.</li>
         </ol>
         <div class="row">
-          <button class="primary" id="rxPlanBtn" type="button">문제 세트로 가기</button>
+          <button class="primary" id="rxPlanBtn" type="button">문제 세트 만들기</button>
           <button id="rxLearnerBtn" type="button">학습자 모드로</button>
         </div>
       </div>
@@ -2215,7 +2294,7 @@ end_session(session_id=1)
         <div class="row">
           <button id="detailRxBtn">1:1 처방 계획 만들기</button>
           <button id="detailAllBtn">반 전체 보기</button>
-          <p class="note full">[1:1 처방 계획 만들기] 는 3. 문제 세트 화면에 이 학생 이름을 넣어 엽니다.</p>
+          <p class="note full">[1:1 처방 계획 만들기] 는 문제 세트 화면에 이 학생 이름을 넣어 엽니다. 수업이 열려 있으면 수업을 끝낸 뒤에 만듭니다.</p>
         </div>
       </div>
     </div>
@@ -4062,7 +4141,7 @@ async function loadLearners() {
 const LEARNER_LABEL = "학습자 이름";
 const LEARNER_HINT = "학습자 화면에서 쓴 이름과 같아야 그 기록으로 계획합니다. 기록이 있는 이름은 입력하면 목록에 나옵니다.";
 const CLASS_TARGET_HINT = "수업이 열려 있어 반 전체 문제 세트로 만듭니다. 한 학생만 따로 보려면 수업을 끝낸 뒤 1:1 로 만듭니다.";
-// [문제 세트 고르기 →] 로 왔을 때 채우는 기본값 (교사가 바꿀 수 있다)
+// [문제 세트 만들기 →] 로 왔을 때 채우는 기본값 (교사가 바꿀 수 있다)
 const CLASS_SET_DEFAULT = { discrimination: 8, word: 4 };
 // 반 전체 세트의 기본 유지 시간(보통 1.6초, 시안). 화면의 기본값일 뿐 — 서버가 설정 범위로 자른다 (§79)
 const CLASS_HOLD_DEFAULT_MS = 1600;
@@ -4095,7 +4174,7 @@ function renderPlanTarget() {
   }
 }
 
-/** ① [문제 세트 고르기 →] — ③ 으로 가서 판별 8 · 단어 4 와 요청 예시를 채운다(요청이 비어 있을 때만). */
+/** 학생 받기 [문제 세트 만들기 →] — 문제 세트 패널로 가서 판별 8 · 단어 4 와 요청 예시를 채운다(요청이 비어 있을 때만). */
 function prepareClassPlan() {
   showView("plan");
   renderPlanTarget();
@@ -4248,7 +4327,7 @@ function renderFindings(entries) {
   clear(findings);
 
   if (entries.length === 0) {
-    add(findings, "p", "note", "검증 결과 — 확인할 것 없음");
+    add(findings, "p", "note", `검증 결과 — 확인할 것 없음 (${checkSummary(entries)})`);
     renderInternal(findings, []);
     return;
   }
@@ -4258,8 +4337,8 @@ function renderFindings(entries) {
 
   add(findings, "p", "note",
       actionable.length
-        ? `검증 결과 — 확인할 것 ${actionable.length}건`
-        : "검증 결과 — 확인할 것 없음");
+        ? `검증 결과 — 확인할 것 ${actionable.length}건 (${checkSummary(entries)})`
+        : `검증 결과 — 확인할 것 없음 (${checkSummary(entries)})`);
 
   const grouped = new Set();
   for (const [action, title] of ACTION_GROUP) {
@@ -4514,17 +4593,24 @@ const MODE_VIEWS = {
   teacher: {
     setup: "teacherSetupView", demo: "teacherDemoView", plan: "teacherPlanView",
     live: "teacherLiveView", confusion: "teacherConfusionView", rx: "teacherRxView",
+    tech: "teacherTechView", guide: "teacherGuideView",
   },
 };
 
+// 교사 화면은 수업 한 흐름이다 (§104). 단계 화면 둘 — 수업 준비(setup: 수업 열기 · 학생 받기)와 수업 진행(live: 세트 진행 ·
+// 세트 끝 · 수업 끝) — 은 수업 상태가 고른다. 나머지는 단계 위에 여는 패널이고, 닫으면 지금 단계로 돌아간다.
+const STAGE_VIEWS = ["setup", "live"];
+
 // 교사 화면마다 머리 제목과 한 줄 설명 (시안 Teacher*).
 const TEACHER_HEAD = {
-  setup: ["수업 준비", "로봇손의 연결 상태를 확인하고 학생들을 수업에 초대하세요."],
+  setup: ["수업 준비", "반 이름을 적고 수업을 열어 학생들을 초대하세요."],
   demo: ["글자 시범", "학생에게 로봇손 자세를 보여주고, 헷갈리는 글자를 비교해 보세요."],
-  plan: ["문제 세트", "문제 세트를 만들어 검증 결과를 보고 승인합니다. AI 가 부른 도구는 아래 개발자 정보에 남습니다."],
+  plan: ["문제 세트", "문제 세트를 만들어 검증 결과를 보고 승인합니다. AI 가 부른 도구는 메뉴 › 로봇손 상태 · 기술 정보에 남습니다."],
   live: ["수업 진행", "로봇손 구동과 학생들의 응답을 실시간으로 확인하세요."],
   confusion: ["결과", "로봇손이 보여 준 글자를 학생이 무엇으로 읽었는지 판별과 단어를 따로 봅니다."],
   rx: ["개별 처방 (1:1)", "학생 한 명에게 맞춘 세트로 이 PC에서 1:1 훈련을 합니다."],
+  tech: ["로봇손 상태 · 기술 정보", "로봇손 연결, 모의 손 창, AI 도구 호출 기록(차단된 호출은 붉은 줄)을 봅니다."],
+  guide: ["운영 안내", "수업 전에 확인할 것들입니다."],
 };
 // 처음 여는 화면은 안내다. 무엇을 하는 도구인지 모르는 채로 세션 화면에
 // 떨어뜨리지 않는다 (§57).
@@ -4535,6 +4621,8 @@ const ui = {
   view: { learner: "home", teacher: "setup" },
   // 교사 모드를 한 번이라도 열었는가. 로그 소켓은 그때 처음 붙는다.
   teacherStarted: false,
+  // 문제 세트 패널을 어디서 열었나 — "rx"(개별 처방)면 닫을 때 그리로 (§104)
+  planFrom: "",
 };
 
 /**
@@ -4586,12 +4674,6 @@ function renderNav() {
 }
 
 function showView(view) {
-  // [운영 안내] 는 수업 준비 화면 맨 아래 카드다.
-  if (ui.mode === "teacher" && view === "guide") {
-    showView("setup");
-    el("ops").scrollIntoView();
-    return;
-  }
   const views = MODE_VIEWS[ui.mode];
   if (!(view in views)) return;
   if (ui.mode === "learner" && view === "study" && trainingHeld()) { renderNav(); return; }
@@ -4606,13 +4688,108 @@ function showView(view) {
   if (ui.mode === "teacher") {
     el("teacherTitle").textContent = TEACHER_HEAD[view][0];
     el("teacherLede").textContent = TEACHER_HEAD[view][1];
+    // 패널이면 [수업으로 돌아가기], 단계 화면이면 없다. 운영 안내는 수업 준비 단계 아래(접힘)와 안내 화면에만 (§104)
+    show("backRow", !STAGE_VIEWS.includes(view));
+    show("ops", view === "setup" || view === "guide");
+    closeMenu();
+    renderFlow();
   }
   renderNav();
   if (ui.mode === "learner" && view === "progress") { enterProgress(); }
   if (ui.mode === "learner" && view === "study") { enterStudy(); }
   if (ui.mode === "teacher" && view === "confusion") { loadStats(); }
   if (ui.mode === "teacher" && view === "demo") showDemoHand();
+  if (ui.mode === "teacher" && view === "tech") loadStation();
   renderPlanBar();
+}
+
+/** 지금 수업 상태가 고르는 단계 화면 — 세트가 시작된 뒤(세트 끝 · 수업 끝 포함)는 수업 진행, 그 전은 수업 준비 (§104). */
+function stageView() {
+  const phase = room.live ? room.live.phase : "";
+  return [...SET_RUNNING, "set_done", "finished"].includes(phase) ? "live" : "setup";
+}
+
+/** 패널을 닫는다 — 1:1 에서 연 문제 세트는 1:1 로, 그 밖에는 지금 수업 단계로. */
+function goBack() {
+  const back = ui.view.teacher === "plan" && ui.planFrom === "rx" && !room.id ? "rx" : stageView();
+  ui.planFrom = "";
+  showView(back);
+}
+
+/** 머리 아래 단계 표시 — 수업 준비 · 수업 진행 · 결과. 보여 주기만 한다. */
+function renderFlow() {
+  const phase = room.live ? room.live.phase : "";
+  const step = ui.view.teacher === "confusion" || phase === "finished" ? "result"
+    : stageView() === "live" ? "run" : "prep";
+  for (const item of el("flowSteps").querySelectorAll("li")) {
+    if (item.dataset.step === step) item.setAttribute("aria-current", "step");
+    else item.removeAttribute("aria-current");
+  }
+}
+
+// 머리 줄 반 상태의 단계 말 — 짧게
+const STATUS_TEXT = {
+  lobby: "학생 받는 중", ready: "보여줄 준비", moving: "손이 보여주는 중", answering: "답 받는 중",
+  reveal: "정답 공개", paused: "멈춤", set_done: "세트 끝", finished: "수업 끝",
+};
+
+/** 머리 줄 반 상태 — 반 이름 · 학생 n명 · 지금 단계. 보여 주기만 한다. */
+function renderClassStatus() {
+  const live = room.live;
+  const node = el("classStatus");
+  clear(node);
+  if (!live) {
+    node.textContent = "수업 전";
+    return;
+  }
+  add(node, "b", null, live.class_name || "수업");
+  const parts = [`학생 ${(live.students || []).length}명`];
+  const running = SET_RUNNING.includes(live.phase) && live.total;
+  parts.push(running ? `${live.seq} / ${live.total} · ${STATUS_TEXT[live.phase]}` : STATUS_TEXT[live.phase] || live.phase);
+  node.append(` · ${parts.join(" · ")}`);
+}
+
+// --------------------------------------------------------------------- //
+// 메뉴 ▾ — 지난 기록 · 개별 처방 · 로봇손 상태 · 운영 안내 (§104)
+// --------------------------------------------------------------------- //
+
+function openMenu() {
+  el("teacherMenu").hidden = false;
+  el("menuBtn").setAttribute("aria-expanded", "true");
+  const first = el("teacherMenu").querySelector("button:not(:disabled)");
+  if (first) first.focus();
+}
+
+function closeMenu() {
+  if (el("teacherMenu").hidden) return;
+  el("teacherMenu").hidden = true;
+  el("menuBtn").setAttribute("aria-expanded", "false");
+}
+
+/** 운영 안내 — 수업 준비 단계를 보고 있으면 그 아래 접힌 카드를 펼쳐 그 자리로, 아니면 안내 화면으로. */
+function openGuide() {
+  el("ops").open = true;
+  showView(ui.view.teacher === "setup" ? "setup" : "guide");
+  el("ops").scrollIntoView();
+}
+
+function menuAction(action) {
+  closeMenu();
+  if (action === "history") {
+    // 지난 기록 — 전체 기록 범위로 연다. 오늘 수업은 세트 끝 · 수업 끝의 [결과 보기]
+    teacher.scope = "all";
+    el("scopeToday").setAttribute("aria-pressed", "false");
+    el("scopeAll").setAttribute("aria-pressed", "true");
+    teacher.learner = null;
+    showView("confusion");
+  } else if (action === "rx") {
+    if (room.id) return;  // 수업 중에는 1:1 을 열지 않는다 — 로봇손은 수업이 쥐고 있다
+    showView("rx");
+  } else if (action === "tech") {
+    showView("tech");
+  } else if (action === "guide") {
+    openGuide();
+  }
 }
 
 /**
@@ -4756,7 +4933,16 @@ function ask(text, okLabel) {
   el("askText").textContent = text;
   el("askOk").textContent = okLabel;
   return new Promise((resolve) => {
-    const onKey = (event) => { if (event.key === "Escape") dialog.close("cancel"); };
+    const onKey = (event) => {
+      if (event.key === "Escape") { event.preventDefault(); dialog.close("cancel"); return; }
+      // 초점은 창 안에서만 돈다 — Tab 으로 배경 뒤 버튼에 닿지 않게 (§104 B5). 비상 정지는 창 안에도 있다
+      if (event.key !== "Tab") return;
+      const stops = [el("askOk"), el("askCancel"), el("askStop")];
+      const at = stops.indexOf(document.activeElement);
+      event.preventDefault();
+      const next = at < 0 ? 0 : (at + (event.shiftKey ? stops.length - 1 : 1)) % stops.length;
+      stops[next].focus();
+    };
     dialog.addEventListener("close", () => {
       document.removeEventListener("keydown", onKey);
       el("askShade").hidden = true;
@@ -4778,12 +4964,12 @@ function ask(text, okLabel) {
   });
 }
 
-async function endClass() {
+async function endClass(options) {
   if (!room.id) return;
-  // 되돌릴 수 없다 — 한 번 묻는다. 세트 진행 중이면 그렇다고 말한다 (§91)
+  // 되돌릴 수 없다 — 한 번 묻는다. 세트 진행 중이면 그렇다고 말한다 (§91). [다음 무리 받기] 는 자기 창에서 이미 물었다 (§104)
   const running = Boolean(room.live && SET_RUNNING.includes(room.live.phase));
   const id = room.id;
-  const sure = await ask(
+  const sure = (options && options.asked) || await ask(
     running ? "진행 중인 세트를 멈추고 수업을 끝낼까요?" : "수업을 끝낼까요? 학생 휴대폰에는 오늘 요약이 나오고 로봇손을 놓습니다.",
     "수업 끝내기",
   );
@@ -4808,10 +4994,30 @@ async function endClass() {
     renderClass();
   }
   loadStation();
+  return Boolean(ended);
+}
+
+/**
+ * 부스용 [다음 무리 받기] (§104 AA6) — 한 번 묻고, 지금 수업을 끝내고(끝났으면 그대로) 같은 반 이름으로 새 수업을 연다.
+ * 학생 목록은 새 수업이라 비고, QR 은 `/join` 주소라 그대로다.
+ */
+async function nextGroup() {
+  const name = (room.live && room.live.class_name) || el("className").value.trim();
+  const sure = await ask(
+    `지금 수업을 끝내고 같은 반 이름(${name || "이름 없음"})으로 새 수업을 열까요? 들어온 학생 목록이 비워집니다. QR 주소는 그대로예요.`,
+    "다음 무리 받기",
+  );
+  if (!sure) return;
+  if (room.id && !(await endClass({ asked: true }))) return;
+  room.live = null;
+  el("className").value = name;
+  renderClass();
+  await openClass();
 }
 
 function attachClass(id) {
   room.id = id;
+  el("classOpenNote").textContent = "";  // "수업을 열면 …" 은 열기 전 안내다 — 학생 받기 단계에는 남기지 않는다
   const scheme = location.protocol === "https:" ? "wss" : "ws";
   if (room.socket) room.socket.close();
   room.socket = new WebSocket(`${scheme}://${location.host}/ws/class/${id}`);
@@ -4846,11 +5052,14 @@ function detachClass() {
 
 async function classHeartbeat() {
   if (!room.id) return;
+  const id = room.id;
   try {
-    await teacherCall("POST", `/api/class/${room.id}/heartbeat`);
+    await teacherCall("POST", `/api/class/${id}/heartbeat`);
   } catch (error) {
+    // 그사이 교사가 수업을 끝냈다 — 끝난 수업의 heartbeat 실패는 알릴 것이 없다 (§104 직접 확인에서 원문이 남았다)
+    if (room.id !== id) return;
     // 락이 이미 풀렸다 — 수업은 끝난 것이다. 화면을 그에 맞춘다.
-    el("classOpenNote").textContent = error.message;
+    el("classOpenNote").textContent = `수업이 끝나 로봇손 사용 권한이 풀렸습니다. (${error.code || "오류"})`;
     refreshClass();
   }
 }
@@ -4882,6 +5091,9 @@ async function refreshClass() {
 function renderClass() {
   const live = room.live;
   const open = Boolean(room.id);
+  // 수업 준비 단계 — 수업이 없으면 수업 열기 카드, 열리면 학생 받기 카드 (§104)
+  el("classOpenCard").hidden = open;
+  el("lobbyCard").hidden = !open;
   el("classOpenBtn").hidden = open;
   el("classOpenBtn").disabled = open;
   el("classEndBtn").hidden = !open;
@@ -4899,6 +5111,10 @@ function renderClass() {
   el("classStartBtn").disabled = !(open && live && live.phase === "lobby");
   renderClassControls();
   renderLive(live);
+  renderClassStatus();
+  // 단계 화면을 보고 있으면 수업 상태를 따라간다(세트 시작 → 수업 진행, 새 수업 → 수업 준비). 패널은 그대로 둔다 (§104)
+  if (ui.mode === "teacher" && STAGE_VIEWS.includes(ui.view.teacher) && ui.view.teacher !== stageView()) showView(stageView());
+  else if (ui.mode === "teacher") renderFlow();
 }
 
 function renderJoinPick(urls, chosen) {
@@ -4992,6 +5208,9 @@ function renderClassControls() {
   el("classApproveNote").hidden = !(open && live && SET_RUNNING.includes(live.phase) && teacher.plan && teacher.plan.status === "pending");
   el("approveBtn").hidden = open;
   el("classSpeed").hidden = !open;
+  // 수업이 열려 있으면 개별 처방(1:1)은 흐리게 — 로봇손은 수업이 쥐고 있다 (§104)
+  el("menuRx").disabled = open;
+  el("menuRxNote").hidden = !open;
   renderPlanTarget();
   renderPlanBar();
 }
@@ -5002,6 +5221,19 @@ const PLAN_TEN_CHECKS = [
   "depth_pair_locked", "heavy_letter_ratio", "weak_pairs_covered", "recent_duplicate", "estimated_seconds",
 ];
 
+/**
+ * "검증 10/10 · 경고 1" — 고정 바와 아래 검증 칸이 같은 기준으로 센다 (§104 B4).
+ * 경고는 아래 "확인할 것" 의 경고 줄 수, 검증은 10항목 중 경고 말고 다른 지적(제거 · 고침 · 다시 만듦)이 없는 항목 수.
+ * 접힌 내부 정보(예상 시간)는 아래 칸이 "확인할 것 없음" 으로 보이므로 어느 쪽에도 세지 않는다.
+ */
+function checkSummary(findings) {
+  const shown = findings.filter((f) => !INTERNAL_CHECKS.has(f.check));
+  const warnings = shown.filter((f) => f.action === "warning").length;
+  const failed = new Set(shown.filter((f) => f.action !== "warning").map((f) => f.check).filter((c) => PLAN_TEN_CHECKS.includes(c)));
+  const passed = PLAN_TEN_CHECKS.length - failed.size;
+  return `검증 ${passed}/${PLAN_TEN_CHECKS.length}${warnings ? ` · 경고 ${warnings}` : ""}`;
+}
+
 /** ③ 승인 고정 바 — 계획이 승인 대기이고 ③ 을 보고 있을 때만. 버튼은 아래 진짜 버튼을 누른다 (§99). */
 function renderPlanBar() {
   const plan = teacher.plan;
@@ -5009,9 +5241,7 @@ function renderPlanBar() {
   el("planBar").hidden = !on;
   document.body.classList.toggle("planBarOn", on);
   if (!on) return;
-  const flagged = new Set((plan.findings || []).map((f) => f.check).filter((c) => PLAN_TEN_CHECKS.includes(c)));
-  const passed = PLAN_TEN_CHECKS.length - flagged.size;
-  el("planBarText").textContent = `문항 ${(plan.items || []).length}개 · 검증 통과 ${passed}/${PLAN_TEN_CHECKS.length}`;
+  el("planBarText").textContent = `문항 ${(plan.items || []).length}개 · ${checkSummary(plan.findings || [])}`;
   // 수업이 열려 있으면 [승인 · 이 세트로 수업하기], 없으면 1:1 [승인] — 아래 줄과 같은 규칙 (§73)
   const target = room.id ? el("classApproveBtn") : el("approveBtn");
   el("planBarApprove").textContent = target.textContent;
@@ -5124,10 +5354,30 @@ async function classAction(name, body) {
     if (name === "auto") el("liveAutoNote").hidden = true;
     if (result && result.phase) room.live = result;
   } catch (error) {
-    el("liveError").textContent = error.message;
+    el("liveError").textContent = classActionFailure(name, error);
     el("liveError").hidden = false;
   }
   refreshClass();
+}
+
+// ④ 직접 조작 이름 — 실패 안내에 쓴다
+const CLASS_ACTION_LABEL = {
+  present: "보여주기", replay: "천천히 한 번 더", "demo-pair": "두 글자 비교 시범", reveal: "정답 공개",
+  stop: "잠깐 멈추기", next: "다음 문항", auto: "자동 진행",
+};
+
+/** 직접 조작이 거부됐을 때 교사 말로 (§104 B1). 서버 원문 대신 무엇을 하면 되는지, 코드는 괄호에 남긴다(옮겨 적을 수 있게). */
+function classActionFailure(name, error) {
+  const label = CLASS_ACTION_LABEL[name] || name;
+  const code = error.code || "오류";
+  if (error.code === "CLASS_STATE") {
+    if (name === "present" && room.live && room.live.result) {
+      return `이 문항은 정답을 이미 공개했어요. [다음 문항 →] 으로 넘어가세요. (${code})`;
+    }
+    return `지금 단계에서는 [${label}] 를 할 수 없어요. 화면을 다시 읽었으니 켜진 버튼을 눌러 주세요. (${code})`;
+  }
+  if (error.code === "CLASS_NOT_FOUND") return `수업이 이미 끝났어요. (${code})`;
+  return `[${label}] 를 하지 못했어요. 잠시 뒤 다시 눌러 주세요. 계속 안 되면 메뉴 › 로봇손 상태를 보세요. (${code})`;
 }
 
 // 문항 진행 막대에서 이보다 낮은 정답률 칸은 분홍으로 — 다시 볼 문항이라는 표시. 표시 문턱이다.
@@ -5144,14 +5394,17 @@ function renderSetDone(live) {
   if (!done) return;
   el("setNextBtn").hidden = !setDone;
   el("setEndBtn").hidden = !setDone;
+  el("setDemoBtn").hidden = !setDone;
   el("newClassBtn").hidden = !ended;
+  // 세트 끝은 [결과 보기](오늘 수업), 수업 끝은 [결과 자세히] — 같은 결과 화면 (§104)
+  el("setResultBtn").textContent = ended ? "결과 자세히" : "결과 보기";
   if (ended) {
     el("setDoneTitle").textContent = "수업이 끝났습니다";
     // 도중에 끝낸 세트도 센다 (§96)
     const sets = (live.sets_done || 0) + (live.cut_set ? 1 : 0);
     const cut = live.cut_set ? "(마지막 세트는 중간에 끝냄)" : "";
     el("setDoneSummary").textContent = `${sets}세트${cut} · 학생 ${(live.students || []).length}명`;
-    el("setDoneNote").textContent = "로봇손을 놓았습니다. 결과는 5. 결과의 [오늘 수업] 에서 봅니다.";
+    el("setDoneNote").textContent = "로봇손을 놓았습니다. [결과 자세히] 에서 오늘 수업 결과를 봅니다.";
     return;
   }
   // 이번 세트 정답률 · 제출 수 — 판별과 단어는 따로 (합친 숫자는 없다)
@@ -5204,7 +5457,10 @@ function renderLive(live) {
   el("liveAutoBtn").textContent = live && !live.auto ? "자동 다시 켜기" : "자동 멈추기";
   // [보여주기] 는 자동이 꺼진 채 문항을 처음 보여 줄 때(준비)와 [잠깐 멈추기] 뒤 이어서 할 때(멈춤)만 보인다.
   // 답 받는 중에 한 번 더는 [천천히 한 번 더] 하나로 (§101 — §90 의 [다시 보여주기] 를 없앴다)
-  const presentable = open && live && ((phase === "ready" && !live.auto) || phase === "paused");
+  // 정답 공개까지 끝난 문항에서 멈췄으면(공개 뒤 비상 정지 등) 다시 보여 줄 수 없다 — [다음 문항 →] 으로 간다 (§104 B1).
+  // 공개하면 이 시도의 결과(`result`)가 생긴다. 답 받던 중에 멈췄으면 아직 없다
+  const revealedPause = Boolean(open && live && phase === "paused" && live.result);
+  const presentable = open && live && ((phase === "ready" && !live.auto) || (phase === "paused" && !revealedPause));
   el("livePresent").hidden = !presentable;
   el("livePresent").disabled = !presentable;
   el("livePresent").textContent = "보여주기";
@@ -5220,6 +5476,9 @@ function renderLive(live) {
   // 답 받는 중에는 [다음] 을 끈다 — 정답 공개 없이 넘어가면 학생이 정답을 못 본다 (서버도 공개부터 한다)
   el("liveNext").disabled = !open || !["reveal", "ready", "paused"].includes(phase);
   if (!open) el("liveAutoNote").hidden = true;
+  if (revealedPause) el("liveItem").textContent = `멈춤 — 정답 공개까지 끝난 문항입니다. [다음 문항 →] 으로 넘어갑니다${live.item ? ` · ${live.item.track === "word" ? "단어" : "판별"}` : ""}`;
+  // 세트 도중에 수업을 끝내는 길 (세트 끝 · 수업 끝에는 남색 카드의 버튼)
+  el("liveEndRow").hidden = !(open && SET_RUNNING.includes(phase));
 
   renderSteps(live);
   renderSetDone(live);
@@ -5754,7 +6013,29 @@ el("mockhandBtn").addEventListener("click", openMockhand);
 el("tvBtn").addEventListener("click", () => {
   // 교실 TV — 새 창으로 띄워 TV 로 옮긴다. 정답은 정답 공개 때만 나온다 (§77 · §89)
   const tv = window.open("/tv.html", "fitsamTv", "popup,width=1280,height=720");
-  if (!tv) el("classOpenNote").textContent = "창이 막혔습니다. 주소창에 /tv 를 여세요.";
+  el("headNote").textContent = tv ? "" : "창이 막혔습니다. 주소창에 /tv 를 여세요.";
+});
+el("menuBtn").addEventListener("click", (event) => {
+  event.stopPropagation();
+  if (el("teacherMenu").hidden) openMenu(); else closeMenu();
+});
+for (const item of el("teacherMenu").querySelectorAll("button[data-menu]")) {
+  item.addEventListener("click", () => menuAction(item.dataset.menu));
+}
+// 메뉴 밖을 누르거나 Esc 면 닫는다
+document.addEventListener("click", (event) => { if (!event.target.closest(".menuWrap")) closeMenu(); });
+el("teacherMenu").addEventListener("keydown", (event) => {
+  if (event.key === "Escape") { event.stopPropagation(); closeMenu(); el("menuBtn").focus(); }
+});
+el("panelBackBtn").addEventListener("click", goBack);
+el("lobbyDemoBtn").addEventListener("click", () => showView("demo"));
+el("setDemoBtn").addEventListener("click", () => showView("demo"));
+el("nextGroupBtn").addEventListener("click", nextGroup);
+el("liveEndBtn").addEventListener("click", () => endClass());
+el("askStop").addEventListener("click", () => {
+  // 창 안의 비상 정지 — 손을 멈추고, 묻던 것은 취소한다(상황이 바뀌었다)
+  el("askDialog").close("cancel");
+  emergencyStop();
 });
 el("setNextBtn").addEventListener("click", () => {
   // 다음 세트 — 앞 세트 계획은 이미 승인됐으니 내려놓고 ③ 을 이 수업의 마지막 값으로 (§76 · §78 · §95)
@@ -5762,11 +6043,19 @@ el("setNextBtn").addEventListener("click", () => {
   el("planView").hidden = true;
   prepareClassPlan();
 });
-el("setResultBtn").addEventListener("click", () => showView("confusion"));
+el("setResultBtn").addEventListener("click", () => {
+  // 세트 끝 · 수업 끝의 결과는 오늘 수업 범위로 (지난 기록은 메뉴)
+  teacher.scope = "today";
+  el("scopeToday").setAttribute("aria-pressed", "true");
+  el("scopeAll").setAttribute("aria-pressed", "false");
+  teacher.learner = null;
+  showView("confusion");
+});
 el("setEndBtn").addEventListener("click", endClass);
 el("newClassBtn").addEventListener("click", () => {
   // 끝난 수업의 요약을 내려놓고 ① 로 — 반 이름부터 다시 (§85)
   room.live = null;
+  el("classOpenNote").textContent = "";  // 끝난 수업의 안내 · 오류는 새 수업 열기 단계에 남기지 않는다
   renderClass();
   showView("setup");
   el("className").focus();
@@ -5778,7 +6067,10 @@ el("liveHideBtn").addEventListener("click", () => {
   renderLive(room.live);
 });
 el("estopBtn").addEventListener("click", emergencyStop);
-el("rxPlanBtn").addEventListener("click", () => showView("plan"));
+el("rxPlanBtn").addEventListener("click", () => {
+  ui.planFrom = "rx";  // 닫으면 개별 처방으로 돌아온다
+  showView("plan");
+});
 el("rxLearnerBtn").addEventListener("click", () => setMode("learner"));
 el("progressBtn").addEventListener("click", loadProgress);
 el("progressName").addEventListener("keydown", (e) => { if (e.key === "Enter") loadProgress(); });
@@ -5813,6 +6105,8 @@ document.addEventListener("keydown", liveShortcut);
 setMode(new URLSearchParams(location.search).get("mode") === "teacher"
   ? "teacher" : "learner");
 renderLetterSet();
+// 첫 화면의 [운영 안내] 링크(#ops) — 펼친 채로 그 자리로 (§104 AA4)
+if (ui.mode === "teacher" && location.hash === "#ops") openGuide();
 
 // 교사 PC 의 브라우저도 교사 쿠키가 있어야 한다 (DECISIONS §68). 로그인 없이 이 화면을
 // 바로 열었으면 첫 화면의 교사 로그인으로 보낸다.

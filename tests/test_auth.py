@@ -141,6 +141,18 @@ def test_student_routes_stay_open_to_student_devices(app):
         assert student.get("/index.html").status_code == 200
 
 
+def test_the_first_address_sends_other_devices_to_join(app):
+    """첫 화면 `/` (§104 AA1) — 교사 PC 는 교사 로그인(`index.html`), 교사 PC 가 아닌 기기는 학생 참여 화면(`/join`).
+    안내일 뿐이다 — 학생 기기가 `index.html` 을 직접 열어도 받기는 하지만(위 테스트) 교사가 되지는 못한다."""
+    with TestClient(app, client=STUDENT_DEVICE) as student:
+        response = student.get("/", follow_redirects=False)
+        assert response.status_code in (302, 307) and response.headers["location"] == "/join"
+        assert student.get("/").url.path == "/join.html"
+    with TestClient(app, client=TEACHER_PC) as pc:
+        response = pc.get("/", follow_redirects=False)
+        assert response.headers["location"] == "/index.html"
+
+
 def test_the_password_comes_from_the_environment(monkeypatch):
     monkeypatch.setenv(auth.PASSWORD_ENV, "s3cret")
     assert TeacherAuth.from_env().check_password("s3cret")

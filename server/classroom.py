@@ -530,7 +530,8 @@ class Classroom:
         def next_letter(index: int) -> None:
             # `drive_item` 은 글자 하나를 다 보여 준 뒤 부른다 — 다음 글자로 번호를 올린다
             with self._guard:
-                if self.phase != Phase.MOVING or self._tick != shown_tick:
+                # 구동 번호로 본다 — `_tick` 은 손이 움직이는 중 자동 켜기 · 끄기에도 올라 진행 번호가 멈췄다 (§104)
+                if self.phase != Phase.MOVING or self._drive_tick != shown_tick:
                     return
                 if index + 1 >= self._letter_total:
                     return
@@ -1112,7 +1113,7 @@ class Classroom:
     def _emit_letter(self, shown_tick: int) -> None:
         """"글자 2 / 3" — 번호만 나간다. 글자 이름 · 자세는 없다 (R7, §79)."""
         with self._guard:
-            if self.phase != Phase.MOVING or self._tick != shown_tick:
+            if self.phase != Phase.MOVING or self._drive_tick != shown_tick:  # 이 구동의 번호만 (§104)
                 return
             event = {"type": "progress", "seq": self._seq, "letter": self._letter, "letter_total": self._letter_total}
         self._publish("students", event)

@@ -640,10 +640,12 @@ def create_app(station: Optional[Station] = None, **kwargs: object) -> FastAPI:
 
     app.include_router(api_router)
 
-    # 핏샘 첫 화면 · 역할 선택 (v2 명세서 4.0). CURI 때는 바로 스테이션이었다.
+    # 핏샘 첫 화면 (v2 명세서 4.0). CURI 때는 바로 스테이션이었다.
+    # 교사 PC 가 아닌 기기(학생 휴대폰 등)는 학생 참여 화면으로 바로 보낸다 — 첫 화면은 교사 로그인만 남았다 (§104 AA1).
+    # 안내일 뿐 방어선이 아니다 — 교사 판정은 그대로 `auth` 가 한다.
     @app.get("/")
-    def _index() -> RedirectResponse:
-        return RedirectResponse(url="/index.html")
+    def _index(request: Request) -> RedirectResponse:
+        return RedirectResponse(url="/index.html" if station.auth.is_teacher_pc(request) else "/join")
 
     # 학생 접속 주소 · QR 이 가리키는 곳 (v2 명세서 1장 · 4장)
     @app.get("/join")

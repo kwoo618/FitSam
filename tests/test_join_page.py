@@ -116,13 +116,17 @@ def test_the_new_pages_use_local_fonts_and_no_external_address(client):
             assert effect not in style, (path, effect)
 
 
-def test_the_role_screen_has_both_cards(client):
+def test_the_first_screen_is_the_teacher_login_and_students_go_to_join(client):
+    """첫 화면 (§104 AA1 — 예전 "두 카드" 검사를 옮김). 교사 PC 에서는 교사 로그인 카드만 남고, 학습자 카드(학번 · 이름)는 없다 —
+    학생은 QR · /join, 1:1 학습자는 교사 메뉴 › 개별 처방에서만. 교사 PC 가 아닌 기기가 첫 화면을 열면 /join 으로 보낸다."""
     body = _page(client, "/index.html")
     text = _visible(body)
-    for said in ("수업에 참여하기", "수업 운영하기", "학번", "이름", "교사 비밀번호",
+    for said in ("수업 운영하기", "교사 비밀번호",
                  "교사는 설계하고, 학생은 보고 익히는 맞춤형 지문자 로봇손", "운영 안내"):
         assert said in text, said
-    assert 'id="studentNo"' in body and 'id="teacherPassword"' in body
+    assert 'id="teacherPassword"' in body
+    assert 'id="studentNo"' not in body and "수업에 참여하기" not in text
+    assert 'location.replace("/join");' in body[body.index("if (!me.teacher_pc) {"):]
 
 
 # --------------------------------------------------------------------------- #
@@ -205,7 +209,7 @@ def test_the_tv_page_has_no_answer_slot_and_reuses_the_mock_hand(client):
     assert 'fetch("/api/class/tv"' in tv
     assert client.get("/tv", follow_redirects=False).headers["location"] == "/tv.html"
     station = _page(client, "/station.html")
-    assert "TV에는 [TV 화면 열기] 창을 띄우세요" in station
+    assert "TV에는 [TV 화면] 창을 띄우세요. 디스플레이는 확장(Win + P). 이 화면에는 정답이 보입니다." in station  # §104 AA5
     assert 'id="liveHideBtn"' in station and 'room.hideAnswer ? "● ● ●" : live.item.letters' in station
 
 
@@ -456,16 +460,22 @@ def test_the_confirm_shades_the_page_and_a_tab_change_cancels_it(client):
 
 
 def test_a_pending_plan_gets_a_bar_at_the_bottom_with_its_decision(client):
-    """③ 승인 고정 바 (§99) — 계획이 승인 대기일 때만, "문항 n개 · 검증 통과 m/10" 과 [승인](수업이면 수업하기) · [거부].
+    """③ 승인 고정 바 (§99) — 계획이 승인 대기일 때만, "문항 n개 · 검증 m/10 · 경고 k" 과 [승인](수업이면 수업하기) · [거부].
+    셈은 아래 검증 칸과 같은 함수(`checkSummary`)로 한다 (§104 B4 — 예전 "검증 통과 m/10" 은 아래 칸과 기준이 달랐다).
     잘못된 순서 — 승인 · 거부 뒤 · 다른 탭에서는 바가 없다."""
     station = _page(client, "/station.html")
     assert 'id="planBar" role="region"' in station and 'id="planBarApprove"' in station and 'id="planBarReject"' in station
     bar = station[station.index("function renderPlanBar() {"):]
     bar = bar[:bar.index("\n}\n")]
     assert 'ui.view.teacher === "plan" && Boolean(plan) && plan.status === "pending"' in bar
-    assert "검증 통과 ${passed}/${PLAN_TEN_CHECKS.length}" in bar
+    assert "checkSummary(plan.findings || [])" in bar
     assert 'const target = room.id ? el("classApproveBtn") : el("approveBtn");' in bar
-    assert "PLAN_TEN_CHECKS.length" in bar and station.count('"recent_duplicate", "estimated_seconds",\n];') == 1
+    summary = station[station.index("function checkSummary(findings) {"):]
+    summary = summary[:summary.index("\n}\n")]
+    assert "PLAN_TEN_CHECKS.length" in summary and station.count('"recent_duplicate", "estimated_seconds",\n];') == 1
+    findings = station[station.index("function renderFindings(entries) {"):]
+    findings = findings[:findings.index("\n}\n")]
+    assert findings.count("checkSummary(entries)") == 3  # 아래 검증 칸의 세 문장 모두 같은 셈
     verdict = station[station.index("function renderVerdict(plan) {"):]
     assert "renderPlanBar();" in verdict[:verdict.index("\n}\n")]
 
@@ -515,7 +525,9 @@ def test_overlapping_buttons_are_trimmed(client):
     assert 'id="estopBtn">비상 정지</button>' in station
     render = station[station.index("function renderLive("):]
     render = render[:render.index("\n}\n")]
-    assert 'const presentable = open && live && ((phase === "ready" && !live.auto) || phase === "paused");' in render
+    # 정답 공개까지 끝난 문항에서 멈췄으면 [보여주기] 대신 [다음 문항 →] (§104 B1 — 멈춤 조건을 좁힘)
+    assert 'const presentable = open && live && ((phase === "ready" && !live.auto) || (phase === "paused" && !revealedPause));' in render
+    assert 'const revealedPause = Boolean(open && live && phase === "paused" && live.result);' in render
     assert 'body[data-mode="teacher"] .modeSwitch { display: none; }' in station
     assert 'id="rxLearnerBtn" type="button">학습자 모드로</button>' in station
     raw = station[station.index("<summary>기술 정보 — 전기팀·개발자용</summary>"):]
@@ -600,3 +612,182 @@ def test_a_refused_drive_is_shown_on_the_live_screen(client):
     assert 'if (event && event.type === "error") {' in attach
     assert "손을 보여 주지 못했습니다 (${event.code}). 잠시 뒤 [보여주기] 를 다시 누르세요." in attach
 
+
+# --------------------------------------------------------------------------- #
+# 교사 화면 한 흐름 — 숫자 탭 대신 단계 · 메뉴 (DECISIONS §104, AA1~AA6 · B1~B5)
+# --------------------------------------------------------------------------- #
+
+def _station_fn(station, name):
+    start = station.index(f"function {name}(")
+    return station[start:station.index("\n}\n", start) + 2]
+
+
+def test_the_teacher_header_has_no_numbered_tabs_only_status_tv_menu_and_stop(client):
+    """머리 줄 (AA2 · AA3) — 로고 · 반 상태 · [TV 화면] · [메뉴 ▾] · [비상 정지]. 숫자 탭(1. ~ 5.)은 없고, 단계 표시는 버튼이 아니다."""
+    station = _page(client, "/station.html")
+    nav = station[station.index('<div class="navGroup" id="teacherNav"'):station.index('<div class="modeSwitch">')]
+    for gone in ("1. 수업 준비", "2. 글자 시범", "3. 문제 세트", "4. 수업 진행", "5. 결과", 'class="navItem"', "data-view="):
+        assert gone not in nav, gone
+    for kept in ('id="classStatus"', 'id="tvBtn"', 'id="menuBtn"', 'id="estopBtn">비상 정지</button>'):
+        assert kept in nav, kept
+    assert nav.index('id="classStatus"') < nav.index('id="tvBtn"') < nav.index('id="menuBtn"') < nav.index('id="estopBtn"')
+    menu = nav[nav.index('id="teacherMenu"'):nav.index("</ul>")]
+    assert [m for m in ("history", "rx", "tech", "guide") if f'data-menu="{m}"' in menu] == ["history", "rx", "tech", "guide"]
+    for said in ("지난 기록 (전체 결과)", "개별 처방 (1:1)", "로봇손 상태 · 기술 정보", "운영 안내", "수업을 끝낸 뒤에 할 수 있어요"):
+        assert said in menu, said
+    steps = station[station.index('<ol class="flowSteps" id="flowSteps"'):]
+    steps = steps[:steps.index("</ol>")]
+    assert "<button" not in steps and [s for s in ("수업 준비", "수업 진행", "결과") if s in steps] == ["수업 준비", "수업 진행", "결과"]
+    # 수업이 열려 있으면 개별 처방은 흐리게 + 까닭
+    controls = _station_fn(station, "renderClassControls")
+    assert 'el("menuRx").disabled = open;' in controls and 'el("menuRxNote").hidden = !open;' in controls
+    assert "if (room.id) return;" in _station_fn(station, "menuAction")
+
+
+def test_the_body_follows_the_class_and_panels_return_to_it(client):
+    """본문은 수업 상태가 고른다 (AA2) — 수업 준비(수업 열기 · 학생 받기)와 수업 진행(세트 · 세트 끝 · 수업 끝). 글자 시범 · 문제 세트 ·
+    결과 · 메뉴 화면은 패널이고 [수업으로 돌아가기] 로 닫는다. 잘못된 순서 — 패널을 보는 중에는 수업이 바뀌어도 끌려가지 않는다."""
+    import json
+    import shutil
+    import subprocess
+
+    node = shutil.which("node")
+    assert node, "node 가 없어 단계 함수를 돌릴 수 없다 (verify 에는 node 가 필요하다)"
+    station = _page(client, "/station.html")
+    assert 'const STAGE_VIEWS = ["setup", "live"];' in station
+    render = _station_fn(station, "renderClass")
+    assert ('if (ui.mode === "teacher" && STAGE_VIEWS.includes(ui.view.teacher) && ui.view.teacher !== stageView()) '
+            "showView(stageView());") in render
+    assert 'el("classOpenCard").hidden = open;' in render and 'el("lobbyCard").hidden = !open;' in render
+    view = _station_fn(station, "showView")
+    assert 'show("backRow", !STAGE_VIEWS.includes(view));' in view
+    assert 'show("ops", view === "setup" || view === "guide");' in view
+    # 운영 안내는 접힌 채(기본 닫힘) 수업 준비 아래, 메뉴에서 열면 펼친 채 그 자리로 (AA4)
+    assert '<details class="card opsCard" id="ops" hidden>' in station
+    assert 'el("ops").open = true;' in _station_fn(station, "openGuide")
+    harness = (
+        "const SET_RUNNING = " + json.dumps(["ready", "moving", "answering", "reveal", "paused"]) + ";\n"
+        + _station_fn(station, "stageView")
+        + """
+const room = { live: null };
+const out = {};
+for (const phase of [null, "lobby", "ready", "moving", "answering", "reveal", "paused", "set_done", "finished"]) {
+  room.live = phase ? { phase } : null;
+  out[String(phase)] = stageView();
+}
+console.log(JSON.stringify(out));
+""")
+    result = subprocess.run([node, "-e", harness], capture_output=True, text=True, encoding="utf-8")
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout) == {
+        "null": "setup", "lobby": "setup", "ready": "live", "moving": "live", "answering": "live",
+        "reveal": "live", "paused": "live", "set_done": "live", "finished": "live",
+    }
+
+
+def test_the_lobby_and_end_cards_carry_the_next_steps(client):
+    """학생 받기 · 세트 끝 · 수업 끝의 버튼 (AA2 · AA5 · AA6) — 학생 받기 [글자 시범] [문제 세트 만들기], 수업을 열면 TV 안내 한 줄,
+    세트 끝 [글자 시범] [다음 세트 만들기] [결과 보기] [수업 끝내기], 수업 끝 [결과 자세히] [새 수업 열기], 둘 다 [다음 무리 받기]."""
+    station = _page(client, "/station.html")
+    lobby = station[station.index('id="lobbyCard"'):]
+    lobby = lobby[:lobby.index('id="classOpenNote"')]
+    for said in ('id="lobbyDemoBtn">글자 시범<', 'id="classStartBtn" type="button" disabled>문제 세트 만들기 →<',
+                 "TV에는 [TV 화면] 창을 띄우세요. 디스플레이는 확장(Win + P). 이 화면에는 정답이 보입니다."):
+        assert said in lobby, said
+    navy = station[station.index('<div id="setDone" hidden>'):]
+    navy = navy[:navy.index('<div class="card" aria-labelledby="liveAutoTitle">')]
+    for button in ("setDemoBtn", "setNextBtn", "setResultBtn", "setEndBtn", "newClassBtn", "nextGroupBtn"):
+        assert f'id="{button}"' in navy, button
+    done = _station_fn(station, "renderSetDone")
+    assert 'el("setDemoBtn").hidden = !setDone;' in done
+    assert 'el("setResultBtn").textContent = ended ? "결과 자세히" : "결과 보기";' in done
+    assert 'el("nextGroupBtn")' not in done  # 세트 끝 · 수업 끝 둘 다 — 카드가 보일 때 늘 있다
+    # [다음 무리 받기] — 먼저 묻고, 수업이 열려 있으면 (다시 묻지 않고) 끝낸 뒤, 같은 반 이름으로 연다
+    group = _station_fn(station, "nextGroup")
+    assert group.index("await ask(") < group.index("endClass({ asked: true })") < group.index("await openClass();")
+    assert 'el("className").value = name;' in group
+    assert "(options && options.asked) || await ask(" in _station_fn(station, "endClass")
+    # 세트 도중에 끝내는 길은 ④ 직접 조작 아래 (숫자 탭 ① 이 없어져서)
+    assert 'el("liveEndRow").hidden = !(open && SET_RUNNING.includes(phase));' in _station_fn(station, "renderLive")
+
+
+def test_a_revealed_item_stopped_by_estop_offers_next_and_teacher_words(client):
+    """B1 — 정답 공개 뒤 [비상 정지] 로 멈추면 [보여주기] 는 숨고 [다음 문항 →] 이 켜진다. 거부되면 서버 원문 대신 교사 말(코드는 괄호)."""
+    station = _page(client, "/station.html")
+    render = _station_fn(station, "renderLive")
+    assert 'el("liveNext").disabled = !open || !["reveal", "ready", "paused"].includes(phase);' in render
+    action = _station_fn(station, "classAction")
+    assert "el(\"liveError\").textContent = classActionFailure(name, error);" in action
+    assert "error.message" not in action
+    failure = _station_fn(station, "classActionFailure")
+    assert "error.message" not in failure and "error.detail" not in failure
+    assert "이 문항은 정답을 이미 공개했어요. [다음 문항 →] 으로 넘어가세요." in failure
+
+
+def test_the_confirm_keeps_focus_inside_and_carries_an_estop(client):
+    """B5 — 확인 창이 떠 있으면 Tab 은 창 안([확인] [취소] [비상 정지])에서만 돌고, Esc 는 취소. 창 안의 [비상 정지] 는 손을 멈추고 묻던 것을 취소한다.
+    머리 줄 [비상 정지] 는 그대로 마우스로 눌린다(§91 — 모달이 아니다)."""
+    station = _page(client, "/station.html")
+    dialog = station[station.index('<dialog id="askDialog"'):station.index("</dialog>")]
+    assert 'id="askStop">비상 정지</button>' in dialog
+    ask = _station_fn(station, "ask")
+    assert 'if (event.key !== "Tab") return;' in ask
+    assert 'const stops = [el("askOk"), el("askCancel"), el("askStop")];' in ask
+    assert 'if (event.key === "Escape") { event.preventDefault(); dialog.close("cancel"); return; }' in ask
+    assert "showModal" not in station
+    stop = station[station.index('el("askStop").addEventListener("click"'):]
+    stop = stop[:stop.index("\n});\n")]
+    assert 'el("askDialog").close("cancel");' in stop and "emergencyStop();" in stop
+
+
+def test_the_plan_bar_and_the_findings_count_the_same_way(client):
+    """B4 — 고정 바 "검증 m/10 · 경고 k" 와 아래 검증 칸이 같은 셈이다. 접힌 예상 시간 경고만 있으면 둘 다 10/10(경고 없음) —
+    예전에는 바만 9/10 이었다. 함수를 node 로 돌린다."""
+    import json
+    import shutil
+    import subprocess
+
+    node = shutil.which("node")
+    assert node, "node 가 없어 검증 셈 함수를 돌릴 수 없다 (verify 에는 node 가 필요하다)"
+    station = _page(client, "/station.html")
+    internal = station[station.index("const INTERNAL_CHECKS = "):]
+    internal = internal[:internal.index(";\n") + 2]
+    ten = station[station.index("const PLAN_TEN_CHECKS = ["):]
+    ten = ten[:ten.index("];\n") + 3]
+    cases = [
+        [],
+        [{"check": "estimated_seconds", "action": "warning"}],
+        [{"check": "weak_pairs_covered", "action": "warning"}],
+        [{"check": "hold_ms_range", "action": "clamped"}, {"check": "hold_ms_range", "action": "clamped"},
+         {"check": "recent_duplicate", "action": "warning"}],
+        [{"check": "letters_in_poses", "action": "removed"}],
+    ]
+    script = internal + ten + _station_fn(station, "checkSummary") + \
+        f"\nconsole.log(JSON.stringify({json.dumps(cases)}.map(checkSummary)));"
+    result = subprocess.run([node, "-e", script], capture_output=True, text=True, encoding="utf-8")
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout) == [
+        "검증 10/10", "검증 10/10", "검증 10/10 · 경고 1", "검증 9/10 · 경고 1", "검증 9/10",
+    ]
+
+
+def test_the_tv_takes_class_events_at_once_but_draws_only_the_tv_payload(client):
+    """B2 — TV 는 수업 소켓 이벤트를 받자마자 `/api/class/tv` 를 다시 읽는다(1초 읽기는 그대로 남는다). 이벤트 내용으로는 그리지 않는다 —
+    화면에 나오는 칸은 늘 서버가 TV 용으로 고른 것이다(정답은 공개 단계에만, §89)."""
+    tv = _page(client, "/tv.html")
+    follow = tv[tv.index("async function follow(open) {"):]
+    follow = follow[:follow.index("\n}\n")]
+    assert 'fetch("/api/class/current"' in follow and "/ws/class/${id}" in follow
+    handler = follow[follow.index("socket.onmessage = (message) => {"):]
+    handler = handler[:handler.index("\n    };")]
+    assert "poll();" in handler and "render(" not in handler and "textContent" not in handler
+    assert "follow(Boolean(payload.open));" in tv and "setInterval(poll, POLL_MS);" in tv
+
+
+def test_every_id_on_the_station_page_is_unique(client):
+    """한 화면에 두 모드가 있다 — 같은 id 가 둘이면 `el()` 이 앞의 것을 잡아 버튼이 말없이 먹통이 된다
+    (§104 직접 확인에서 [수업으로 돌아가기] 가 학습자 [한 글자 지우기] 와 id 가 겹쳐 눌리지 않았다)."""
+    station = _page(client, "/station.html")
+    markup = station[:station.index("<script>")]
+    ids = re.findall(r'\sid="([^"]+)"', markup)
+    assert len(ids) == len(set(ids)), sorted({i for i in ids if ids.count(i) > 1})

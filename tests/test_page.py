@@ -450,7 +450,8 @@ def test_the_station_card_speaks_to_the_teacher(client):
     for field in ("status.mode", "status.calibration_hash", "state", "status.lock_holder"):
         assert f"rawRow(" in station and field in station, field
     markup = _teacher_markup(body)
-    details = markup[markup.index('<details class="internal">'):markup.index("</details>")]
+    internal = markup.index('<details class="internal">')
+    details = markup[internal:markup.index("</details>", internal)]
     assert 'id="stationRaw"' in details
     # 불일치일 때만 크게, 교사가 할 일을 말한다. `null` 은 불일치가 아니다 (§48.3).
     assert ("로봇손 펌웨어가 지금 설정과 다릅니다. 전기팀에 펌웨어 재업로드를 요청하세요."
