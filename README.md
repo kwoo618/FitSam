@@ -120,7 +120,7 @@ DEVICE_MODE=mock
 | `STATION_URL` | MCP 서버가 부를 서버 주소 | `http://127.0.0.1:8000` |
 | `FITSAM_TEACHER_PASSWORD` | 교사 로그인 비밀번호 | 기본 `0000`, 바꾸려면 이 값을 정한다 |
 | `FITSAM_JOIN_HOST` | QR 에 넣을 이 PC 의 IP | 없음 → 자동 |
-| `FITSAM_DB_PATH` | 기록 파일 (리허설·부스 분리용) | 저장소 루트 `station.db` |
+| `FITSAM_DB_PATH` | 기록 파일 (리허설 기록 분리용) | 저장소 루트 `station.db` |
 
 PowerShell 에서 `$env:이름 = "값"` 으로 준 값이 `.env` 보다 우선한다. **`$env:` 값은 그 터미널 창을
 닫을 때까지 남는다** — 리허설용으로 바꾼 값이 실제 수업까지 따라가지 않게 2-5 를 본다.
@@ -132,14 +132,21 @@ PowerShell 에서 `$env:이름 = "값"` 으로 준 값이 `.env` 보다 우선�
 모든 명령은 **저장소 루트**(`PS D:\projects\fitsam>`)에서 친다. 서버는 켜 두는 동안 그 터미널을
 차지하므로, 다른 명령은 터미널을 하나 더 열어서(`+`) 친다. 서버는 `Ctrl + C` 로 끈다.
 
+> **가장 짧은 길 — 수업 한 번 돌려 보기**
+> 1. `powershell -ExecutionPolicy Bypass -File scripts\run_class.ps1`
+> 2. 교사 PC 브라우저 <http://127.0.0.1:8000/> → 비밀번호 `0000` → [교사로 들어가기]
+> 3. 반 이름 → [수업 열기] → 학생은 화면의 QR 로 참여 → [문제 세트 만들기 →] → [랜덤 3문항] → 아래 바 [승인 · 이 세트로 수업하기]
+> 4. 끝나면 [결과 보기] → [수업 끝내기]. 서버는 터미널에서 `Ctrl + C`
+>
+> 연습이면 1번 앞에 `$env:FITSAM_DB_PATH = "rehearsal.db"` 를 쳐서 실제 기록과 나눈다(2-3).
+
 ### 한눈에 보기
 
 | 하려는 것 | 실행하는 파일 | 명령 |
 |---|---|---|
 | 혼자 화면 확인 (이 PC 에서만) | `server/routes` (uvicorn) | `.\.venv\Scripts\python.exe -m uvicorn server.routes:app --port 8000` |
 | **수업** (학생 휴대폰 접속) | `scripts/run_class.ps1` | `powershell -ExecutionPolicy Bypass -File scripts\run_class.ps1` |
-| 리허설 (기록 분리) | 위와 같음 + DB 지정 | `$env:FITSAM_DB_PATH = "rehearsal.db"` 다음 줄에 수업 명령 |
-| 부스 체험 (기록 분리) | 위와 같음 + DB 지정 | `$env:FITSAM_DB_PATH = "booth.db"` 다음 줄에 수업 명령 |
+| 리허설 · 연습 (기록 분리) | 위와 같음 + DB 지정 | `$env:FITSAM_DB_PATH = "rehearsal.db"` 다음 줄에 수업 명령 |
 | 완료 검사 (테스트 전체) | `scripts/verify.ps1` | `powershell -ExecutionPolicy Bypass -File scripts\verify.ps1` |
 | 테스트만 | `tests/` (pytest) | `.\.venv\Scripts\python.exe -m pytest -q` |
 | MCP 도구 목록 확인 | `mcp_server/server.py` | `.\.venv\Scripts\python.exe -m mcp_server.server --list-tools` |
@@ -187,16 +194,24 @@ powershell -ExecutionPolicy Bypass -File scripts\run_class.ps1
    정답 글자는 **정답 공개 단계에만** 크게 나온다(학생 휴대폰에 이미 공개된 뒤). 실물 손이 없으면(모의)
    수업 중 TV 에 모의 손 그림이 같이 나온다. 교사 화면에는 정답이 보이므로 TV 에 띄우지 않는다(띄워야 하면 [정답 가리기]).
 5. 학생은 QR 을 찍고 학번·이름을 넣는다. 학생 휴대폰이 첫 주소(`/`)를 열어도 참여 화면(`/join`)으로 간다.
-6. 학생 받기 카드의 **[글자 시범]**(패널 — [← 수업으로 돌아가기] 로 닫는다) · **[문제 세트 만들기 →]** → 계획 · 검증 →
-   아래 고정 바 [승인 · 이 세트로 수업하기] → **세트 진행**(자동). 세트 도중에 끝내려면 직접 조작 아래 [수업 끝내기].
+6. 학생 받기 카드의 **[글자 시범]**(패널 — [← 수업으로 돌아가기] 로 닫는다) · **[문제 세트 만들기 →]**.
+   문제 세트 화면에서 **"빠르게 시작" [랜덤 3문항]**(AI 를 부르지 않는 판별 2 · 단어 1, 누를 때마다 다른 조합) 또는
+   **"직접 정해서 만들기"** 에 연습할 것 · 판별 · 단어 수 · 손 속도를 정하고 [계획 생성] → 만든 계획 · 검증 →
+   아래 고정 바 [승인 · 이 세트로 수업하기] → **세트 진행**(자동). 승인하기 전에는 로봇손이 움직이지 않는다.
+   - 수업 진행 화면 오른쪽 **"진행" 카드**에 **[자동 진행] 스위치(ON/OFF)** 가 있다. ON 이면 모두 내거나 15초 → 정답 공개 →
+     3초 뒤 다음 문항. OFF 면 **"지금 누를 것"** 노랑 버튼 하나만 누르면 된다(정답 공개 → 다음 문항).
+   - 작은 버튼: [천천히 한 번 더] · [잠깐 멈추기] · [두 글자 비교 시범](틀린 답이 나온 정답 공개 뒤에만). 버튼 뜻은 [?] 를 펼친다.
+   - 단축키는 버튼 안 글쇠 그대로: `Space` 다음 단계, `R` 천천히 한 번 더, `Esc` 잠깐 멈추기.
+   - 세트 도중에 끝내려면 "진행" 카드 맨 아래 [수업 끝내기].
 7. **세트 끝 → 다음 세트.** 세트의 마지막 문항이 끝나도 수업은 닫히지 않는다. 남색 카드에 이번 세트 판별 · 단어
    정답률과 제출 수, 그리고 **[글자 시범] [다음 세트 만들기] [결과 보기] [수업 끝내기]** 가 나온다. 학생은 세트 요약 → [대기실로] 에서 기다린다.
    [다음 세트 만들기] → 새 세트 승인 → 같은 학생들로 바로 시작. 세트마다 학생 기록 세션이 새로 열린다.
 8. **[수업 끝내기]** 를 눌러야 수업이 닫힌다. 남색 카드에 "수업이 끝났습니다" + [결과 자세히] [새 수업 열기], 학생 휴대폰에는
    오늘 수업 전체(모든 세트) 합계가 나온다. [결과 보기] · [결과 자세히] 는 "오늘 수업" 범위로 연다.
 9. **[메뉴 ▾]** — 지난 기록(전체 결과) · 개별 처방(1:1, 수업 중에는 흐림 — "수업을 끝낸 뒤에 할 수 있어요") ·
-   로봇손 상태 · 기술 정보(모의 손 창, 개발자 정보 · MCP 호출 로그 — 차단된 호출은 붉은 줄) · 사용 가이드(수업 흐름 · 버튼 · 단축키 · 문제가 생겼을 때 · 운영 안내)
-   (수업 열기 · 학생 받기 단계 아래에 접혀 있다).
+   로봇손 상태 · 기술 정보(모의 손 창, 개발자 정보 · MCP 호출 로그 — 차단된 호출은 붉은 줄) · **사용 가이드**.
+   사용 가이드는 수업 흐름 세 칸 · 자주 쓰는 버튼 · 단축키 · 문제가 생겼을 때 카드 넷이고, 자세한 설명과 운영 안내는
+   맨 아래 "⑤ 더 보기" 에 접혀 있다. 인터넷 없이 열린다.
 
 **방화벽 — 처음 한 번.** 휴대폰이 접속하지 못하면 Windows 방화벽이 8000번을 막고 있는 것이다.
 **관리자 권한 PowerShell**(시작 메뉴 → PowerShell 우클릭 → 관리자 권한으로 실행)에서 한 번만 친다.
@@ -209,23 +224,23 @@ New-NetFirewallRule -DisplayName "FITSAM 8000" -Direction Inbound -Protocol TCP 
 휴대용 공유기를 쓴다(인터넷 연결은 없어도 된다). 늘 같은 주소를 QR 에 넣으려면 띄우기 전에
 `$env:FITSAM_JOIN_HOST = "192.168.0.12"` (이 PC 의 IP).
 
-### 2-3. 리허설 · 부스 체험 — 기록을 따로
+### 2-3. 리허설 · 연습 — 기록을 따로
 
-리허설과 부스 체험 기록이 실제 수업 기록(`station.db`)에 섞이지 않게 다른 파일을 쓴다.
-결과 탭의 "반 전체"는 **그 파일에 쌓인 전체 기록**이라, 섞이면 제출용 데이터가 오염된다.
+리허설 · 연습 기록이 실제 수업 기록(`station.db`)에 섞이지 않게 다른 파일을 쓴다.
+결과의 "전체 기록"은 **그 파일에 쌓인 전체 기록**이라, 섞이면 제출용 데이터가 오염된다.
 
 ```powershell
-$env:FITSAM_DB_PATH = "rehearsal.db"            # 부스면 "booth.db"
+$env:FITSAM_DB_PATH = "rehearsal.db"
 powershell -ExecutionPolicy Bypass -File scripts\run_class.ps1
 ```
 
-기동 로그의 `database: ...rehearsal.db` 줄로 확인한다. `rehearsal*.db` · `booth*.db` 는 커밋되지 않는다.
+기동 로그의 `database: ...rehearsal.db` 줄로 확인한다. `rehearsal*.db` 는 커밋되지 않는다.
 휴대폰 리허설 순서는 [`docs/리허설_체크리스트.md`](docs/리허설_체크리스트.md)에 체크 칸과 함께 있다.
 
-**짧은 체험 순서:** [수업 열기] → 체험자는 QR 로 들어와 아무 번호와 이름 →
-[문제 세트 만들기 →] → [랜덤 3문항](AI 를 부르지 않는 판별 2 · 단어 1, 누를 때마다 다른 조합) → 검증 결과 확인 →
-[승인 · 이 세트로 수업하기] → 3문항이 끝나면 "세트 끝" → 같은 사람들로 한 번 더 하려면 [다음 세트 만들기] → [랜덤 3문항] 다시,
-다음 사람들은 [수업 끝내기] → [새 수업 열기] (반 이름에 따라 바뀌는 동작은 없다).
+**짧게 해 보는 순서:** [수업 열기] → 학생 역은 QR 로 들어와 아무 학번과 이름 →
+[문제 세트 만들기 →] → [랜덤 3문항] → 검증 결과 확인 → 아래 바 [승인 · 이 세트로 수업하기] →
+3문항이 끝나면 "세트 끝" → 같은 학생들로 한 번 더 하려면 [다음 세트 만들기] → [랜덤 3문항] 다시,
+다른 반이면 [수업 끝내기] → [새 수업 열기].
 
 ### 2-4. 잘 떴는지 확인
 
@@ -243,7 +258,7 @@ powershell -ExecutionPolicy Bypass -File scripts\run_class.ps1
 
 ### 2-5. 끄기와 환경변수 정리
 
-서버 터미널에서 `Ctrl + C`. 리허설·부스에 쓴 값은 지우거나 터미널을 닫는다.
+서버 터미널에서 `Ctrl + C`. 리허설 · 연습에 쓴 값은 지우거나 터미널을 닫는다.
 
 ```powershell
 Remove-Item Env:FITSAM_DB_PATH -ErrorAction SilentlyContinue
@@ -690,7 +705,7 @@ end_session →               세션 1 요약
 
 ### 6-4. 화면
 
-<sub>아래는 모의 손 모드에서 예시 학생으로 찍은 화면이다(커밋 78907b4 기준). 이름과 수치는 예시다.</sub>
+<sub>아래는 모의 손 모드에서 예시 학생으로 찍은 화면이다(커밋 9616985, 디자인 v2 기준). 이름과 수치는 예시다.</sub>
 
 **첫 화면 — 교사 로그인** (교사 PC 에서만. 학생은 QR · `/join`)
 
@@ -702,12 +717,20 @@ end_session →               세션 1 요약
 | 학생 받기 — QR, 들어온 학생 | 글자 시범 (패널) |
 |---|---|
 | <img src="docs/images/t_setup.png" alt="수업 준비" width="420"> | <img src="docs/images/t_demo.png" alt="글자 시범" width="420"> |
-| **문제 세트 (패널) — AI·규칙 계획, 검증, 교사 승인** | **세트 진행 — 실시간 응답** |
+| **문제 세트 (패널) — 빠르게 시작 [랜덤 3문항], 직접 만들기, 검증, 교사 승인** | **수업 진행 — 지금 문항, "진행" 카드(자동 진행 스위치 · 지금 누를 것), 학생 응답** |
 | <img src="docs/images/t_plan.png" alt="문제 세트" width="420"> | <img src="docs/images/t_live.png" alt="수업 진행" width="420"> |
+| **세트 끝 — 이번 세트 정답률, 다음에 할 일** | **사용 가이드 ([메뉴 ▾])** |
+| <img src="docs/images/t_setdone.png" alt="세트 끝" width="420"> | <img src="docs/images/t_guide.png" alt="사용 가이드" width="420"> |
 
-**결과 (패널) — 혼동 행렬, 학생별 강점·약점, 다음 수업 준비**
+**결과 (패널) — 혼동 행렬, 학생별 강점·약점(정답률 칩), 다음 수업 준비**
 
 <p align="center"><img src="docs/images/t_result.png" alt="결과" width="720"></p>
+
+**교실 TV ([TV 화면] 창)** — 대기 중에는 큰 QR · 주소 · 인원, 정답 공개 때만 정답 글자
+
+| 대기 | 정답 공개 |
+|---|---|
+| <img src="docs/images/tv_lobby.png" alt="TV 대기" width="420"> | <img src="docs/images/tv_reveal.png" alt="TV 정답 공개" width="420"> |
 
 **학생 화면 (휴대폰)**
 
@@ -719,7 +742,8 @@ end_session →               세션 1 요약
 
 - 로봇손이 움직이는 동안 학생 화면은 어두워지고 글자가 나오지 않는다. 읽기는 **실물 손으로만** 한다.
 - 문항 중(손을 보세요 · 답하기)에는 정답과 헷갈리는 짝 힌트가 없다. 짝 힌트는 시범 · 정답 공개 · 내 기록에만.
-- 디자인 원본은 [`docs/design/FITSAM_최종_화면시안.pdf`](docs/design/FITSAM_최종_화면시안.pdf) (14장).
+- 지금 디자인(v2)은 [`docs/design/v2/`](docs/design/v2/) — 화면별 그림, 기준 HTML(`html/`), 적용 규칙은
+  [`docs/design/디자인_v2_적용명세.md`](docs/design/디자인_v2_적용명세.md). 처음 시안은 [`docs/design/FITSAM_최종_화면시안.pdf`](docs/design/FITSAM_최종_화면시안.pdf) (14장).
 
 ### 6-5. 반도체(MCU) 관점 — AI 는 각도를 모르고, MCU 는 글자를 모른다
 
@@ -803,6 +827,7 @@ tools/                    gen_calibration.py · pilot.py · migrate_db.py
 scripts/                  run_class.ps1 (수업 실행) · verify.ps1 (완료 검사)
 tests/                    pytest
 docs/                     명세서, 디자인 시안, 리허설 체크리스트, 기획서, PRD
+docs/design/v2/           디자인 v2 — 화면 그림, 기준 HTML(html/), 적용명세는 docs/design/
 docs/images/              README 사진·화면
 ```
 
@@ -810,6 +835,7 @@ docs/images/              README 사진·화면
 |---|---|
 | [`docs/핏샘_v2_명세서.md`](docs/핏샘_v2_명세서.md) | 화면 · 동작 · 데이터 · API 명세 |
 | [`docs/리허설_체크리스트.md`](docs/리허설_체크리스트.md) | 휴대폰 리허설, 실물 로봇손 확인 목록 |
+| [`docs/design/디자인_v2_적용명세.md`](docs/design/디자인_v2_적용명세.md) · [`docs/design/v2/`](docs/design/v2/) | 디자인 v2 규칙(색 · 버튼 · 부품)과 화면별 그림 · 기준 HTML |
 | [`docs/REVIEW_QUEUE.md`](docs/REVIEW_QUEUE.md) | 사람이 결정하거나 확인할 것 |
 | [`DECISIONS.md`](DECISIONS.md) | 설계 결정 §1~ (§65~ 는 핏샘 v2). 문서와 코드가 어긋나 보이면 여기를 먼저 본다 |
 | [`CLAUDE.md`](CLAUDE.md) | 개발 규칙(승인 필요 항목)과 현재 상태 |
