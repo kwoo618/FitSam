@@ -1032,7 +1032,7 @@ def rule_plan(
         else "약점 쌍과 판별 · 단어별 지금 난이도로 골랐어요."
     )
     return AgentPlan(
-        rationale=f"규칙으로 만든 기본 세트예요. AI를 쓰지 않았어요. {basis}",
+        rationale=f"규칙으로 만든 기본 세트예요. AI 계획을 쓰지 않았어요. {basis}",
         target_pairs=context.weakest_pairs,
         items=tuple(produced),
         estimated_seconds=estimate_seconds(config, produced),
