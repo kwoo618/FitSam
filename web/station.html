@@ -1337,7 +1337,8 @@
   #teacherMode .backRow { margin: 0; }
   #teacherMode .teacherAlert { padding: var(--sp-2) var(--sp-3); border: 2px solid var(--block); border-radius: 10px; background: var(--block-bg); }
   #teacherMode .teacherAlert p { margin: 0; font-weight: 700; }
-  #teacherMode .teacherAlert summary { color: var(--text-2); font-size: 0.85rem; cursor: pointer; }
+  #teacherMode .teacherAlert summary, #teacherMode .error .alertRaw summary, #teacherMode #planHintRaw summary { color: var(--text-2); font-size: 0.85rem; font-weight: 500; cursor: pointer; }
+  #teacherMode .error > p { margin: 0; }
   /* 세트 끝 · 수업 끝 — 요약 카드와 문항 진행 막대만, 한 단으로 (§105 AB2) */
   #teacherMode #teacherLiveView.setOver { grid-template-columns: minmax(0, 1fr); max-width: 52rem; }
   /* 고정 바가 떠 있으면 본문 아래 [승인] [거부] 는 숨긴다 — 같은 버튼이 두 번 (§105 AB3). 고정 바는 숨은 진짜 버튼을 누른다 */
@@ -1973,6 +1974,7 @@ end_session(session_id=1)
         <div class="card" aria-labelledby="demoKeysTitle">
           <h2 id="demoKeysTitle">글자를 눌러 보여주기</h2>
           <div class="keys" id="demoKeys"></div>
+          <div class="error" id="demoKeysError"></div>
           <!-- 헷갈리는 짝 번갈아 보여주기 — 누를 때마다 짝의 다른 글자 (시안 글자 시범, §82) -->
           <h3 class="sub">짝 번갈아 보여주기</h3>
           <div class="keys" id="demoPairs"></div>
@@ -1983,7 +1985,7 @@ end_session(session_id=1)
           </div>
           <p class="hint">중립 자세는 글자 사이 신호를 미리 보여줄 때 씁니다.</p>
           <p class="note" id="demoNote">수업을 열면 글자를 눌러 보여줄 수 있습니다.</p>
-          <p class="error" id="demoError" hidden></p>
+          <div class="error" id="demoError" hidden></div>
         </div>
       </section>
     </div>
@@ -2095,7 +2097,7 @@ end_session(session_id=1)
             <!-- 승인이 막혔을 때만 나온다. 무엇을 하면 되는지가 첫 줄, 코드와 서버
                  원문이 그 아래 작은 줄이다 — 원문은 그대로 남긴다 (§45, §59) -->
             <p class="error" id="planHint" hidden></p>
-            <p class="rawline" id="planHintCode"></p>
+            <details class="alertRaw" id="planHintRaw" hidden><summary>개발자 정보</summary><p class="rawline" id="planHintCode"></p></details>
             <div class="recovery" id="planRecovery" hidden>
               <button id="lockResetBtn" type="button">하던 것 끝내고 손 놓기</button>
               <span class="note" id="lockResetNote"></span>
@@ -3785,7 +3787,7 @@ async function loadStats() {
   } catch (error) {
     if (ticket !== teacher.statsLoad) return;
     clear(view);
-    el("statsError").textContent = error.message;
+    showFailure("statsError", "결과를 읽지 못했습니다. 잠시 뒤 [판별] · [단어] 를 다시 눌러 보세요.", error);
     renderNextPrep(null, TRACK_LABEL[teacher.track]);  // 이전 트랙 · 학생의 순위를 남기지 않는다
     return;
   }
@@ -3958,7 +3960,7 @@ async function loadStudents() {
   } catch (error) {
     if (ticket === teacher.studentsLoad) {
       clear(el("studentsView"));
-      el("studentsError").textContent = error.message;
+      showFailure("studentsError", "학생별 결과를 읽지 못했습니다. 잠시 뒤 다시 열어 보세요.", error);
     }
     return;
   }
@@ -3985,7 +3987,7 @@ async function loadTodayStudents(ticket) {
   } catch (error) {
     if (ticket === teacher.studentsLoad) {
       clear(el("studentsView"));
-      el("studentsError").textContent = error.message;
+      showFailure("studentsError", "학생별 결과를 읽지 못했습니다. 잠시 뒤 다시 열어 보세요.", error);
     }
     return;
   }
@@ -4029,7 +4031,7 @@ async function loadTodayStudents(ticket) {
     ]);
     if (ticket === teacher.studentsLoad) renderStudentDetail({ name: picked.name, stats, progress });
   } catch (error) {
-    if (ticket === teacher.studentsLoad) el("studentsError").textContent = error.message;
+    if (ticket === teacher.studentsLoad) showFailure("studentsError", "이 학생의 기록을 읽지 못했습니다. 잠시 뒤 이름을 다시 눌러 보세요.", error);
   }
 }
 
@@ -4470,6 +4472,7 @@ function clearPlanFailure() {
   el("planHint").textContent = "";
   el("planHint").hidden = true;
   el("planHintCode").textContent = "";
+  el("planHintRaw").hidden = true;
   el("planRecovery").hidden = true;
   el("lockResetNote").textContent = "";
   disarmLockReset();
@@ -4483,8 +4486,11 @@ function clearPlanFailure() {
 function showPlanFailure(error) {
   // 안내 자리는 계획 아래에 있다. 계획이 없는 동안(생성 실패)에는 원문을 위 오류 줄에 둔다.
   const hint = el("planView").hidden ? undefined : PLAN_HINT[error.code];
-  el("planError").textContent = hint ? "" : error.message;
+  // 안내가 없는 코드는 교사 말 한 줄 + 접힌 원문 (§106). 안내가 있으면 안내 아래 접힌 원문 (§59 의 작은 줄을 접기로)
+  if (hint) el("planError").textContent = "";
+  else showFailure("planError", "문제 세트 요청이 처리되지 않았습니다. 잠시 뒤 다시 누르세요.", error);
   el("planHintCode").textContent = hint ? error.message : "";
+  el("planHintRaw").hidden = !hint;
   el("planHint").textContent = hint || "";
   el("planHint").hidden = !hint;
   el("planRecovery").hidden = !LOCK_CODES.has(error.code);
@@ -4522,10 +4528,11 @@ async function resetLock() {
     el("planHint").textContent = "";
     el("planHint").hidden = true;
     el("planHintCode").textContent = "";
+    el("planHintRaw").hidden = true;
   } catch (error) {
     disarmLockReset();
     el("lockResetNote").textContent = "";
-    el("planError").textContent = error.message;
+    showFailure("planError", "손을 놓지 못했습니다. 메뉴 › 로봇손 상태에서 누가 쥐었는지 보고 다시 누르세요.", error);
   }
   // 손 놓기 뒤에도 한 번 읽는다. 실패했어도 지금 누가 쥐었는지는 봐야 한다 (§60).
   loadStation();
@@ -4623,6 +4630,7 @@ const TEACHER_HEAD = {
   demo: ["글자 시범", "학생에게 로봇손 자세를 보여주고, 헷갈리는 글자를 비교해 보세요."],
   plan: ["문제 세트", "문제 세트를 만들어 검증 결과를 보고 승인합니다. AI 가 부른 도구는 메뉴 › 로봇손 상태 · 기술 정보에 남습니다."],
   live: ["수업 진행", "로봇손 구동과 학생들의 응답을 실시간으로 확인하세요."],
+  ended: ["수업 끝", "오늘 수업이 끝났습니다. 결과를 보거나 새 수업을 여세요."],
   confusion: ["결과", "로봇손이 보여 준 글자를 학생이 무엇으로 읽었는지 판별과 단어를 따로 봅니다."],
   rx: ["개별 처방 (1:1)", "학생 한 명에게 맞춘 세트로 이 PC에서 1:1 훈련을 합니다."],
   tech: ["로봇손 상태 · 기술 정보", "로봇손 연결, 모의 손 창, AI 도구 호출 기록(차단된 호출은 붉은 줄)을 봅니다."],
@@ -4705,8 +4713,7 @@ function showView(view, options) {
   if (ui.mode === "teacher") ui.fromMenu = Boolean(options && options.menu);
   for (const [name, id] of Object.entries(views)) { show(id, name === view); }
   if (ui.mode === "teacher") {
-    el("teacherTitle").textContent = TEACHER_HEAD[view][0];
-    el("teacherLede").textContent = TEACHER_HEAD[view][1];
+    renderHead();
     // 패널이면 [수업으로 돌아가기], 단계 화면이면 없다. 운영 안내는 수업 준비 단계 아래(접힘)와 안내 화면에만 (§104)
     show("backRow", !STAGE_VIEWS.includes(view));
     show("ops", view === "setup" || view === "guide");
@@ -4725,6 +4732,15 @@ function showView(view, options) {
   if (ui.mode === "teacher" && view === "demo") showDemoHand();
   if (ui.mode === "teacher" && view === "tech") loadStation();
   renderPlanBar();
+}
+
+/** 머리 제목 · 설명 — 수업이 끝난 단계의 수업 진행 화면은 "수업 끝" (§106). */
+function renderHead() {
+  const view = ui.view.teacher;
+  const ended = view === "live" && Boolean(room.live && room.live.phase === "finished");
+  const [title, lede] = ended ? TEACHER_HEAD.ended : TEACHER_HEAD[view];
+  el("teacherTitle").textContent = title;
+  el("teacherLede").textContent = lede;
 }
 
 /** 지금 수업 상태가 고르는 단계 화면 — 세트가 시작된 뒤(세트 끝 · 수업 끝 포함)는 수업 진행, 그 전은 수업 준비 (§104). */
@@ -4892,6 +4908,7 @@ async function renderDemoKeys() {
   try {
     const body = await teacherCall("GET", "/api/letters");
     clear(box);
+    el("demoKeysError").textContent = "";
     for (const letter of body.letters) {
       const button = add(box, "button", "letterKey", letter);
       button.type = "button";
@@ -4900,7 +4917,9 @@ async function renderDemoKeys() {
     }
     renderDemoPairs(body.letters);
   } catch (error) {
-    box.textContent = `글자 목록을 읽지 못했습니다 — ${error.message}`;
+    // 글자 줄(가로 배치) 밖의 오류 칸에 — 교사 말이 붉은 한 줄로, 접기는 그 아래 (§106)
+    clear(box);
+    showFailure("demoKeysError", "글자 목록을 읽지 못했습니다. 화면을 새로 고쳐 보세요.", error);
   }
   renderClassControls();
 }
@@ -4929,6 +4948,19 @@ const PHASE_TEXT = {
   set_done: "세트 끝 — 다음 세트를 고르거나 수업을 끝내세요",
   finished: "수업이 끝났습니다",
 };
+
+/**
+ * 칸 안의 실패 — 교사 말 한 줄, 서버 원문(코드 — 메시지)은 그 아래 접힌 "개발자 정보" 안 (§106, AB6 과 같은 모양).
+ * 원문은 지우지 않는다 — 옮겨 적을 때 쓴다 (§45 · §59).
+ */
+function showFailure(id, text, error) {
+  const node = el(id);
+  clear(node);
+  add(node, "p", null, text);
+  const dev = add(node, "details", "alertRaw");
+  add(dev, "summary", null, "개발자 정보");
+  add(dev, "p", "rawline", `${error.code || "오류"} — ${error.message || ""}`);
+}
 
 // 머리 아래 알림 한 줄의 종류 — 같은 종류가 다시 성공하면 지운다 (§105 AB6)
 const alertState = { kind: "" };
@@ -5168,7 +5200,7 @@ function renderClass() {
   renderClassStatus();
   // 단계 화면을 보고 있으면 수업 상태를 따라간다(세트 시작 → 수업 진행, 새 수업 → 수업 준비). 패널은 그대로 둔다 (§104)
   if (ui.mode === "teacher" && STAGE_VIEWS.includes(ui.view.teacher) && ui.view.teacher !== stageView()) showView(stageView());
-  else if (ui.mode === "teacher") renderFlow();
+  else if (ui.mode === "teacher") { renderFlow(); renderHead(); }
 }
 
 function renderJoinPick(urls, chosen) {
@@ -5354,7 +5386,7 @@ async function demoLetter(letter) {
     el("demoLetter").textContent = letter === "neutral" ? "중립" : letter === "safe" ? "편 손" : letter;
     return true;
   } catch (error) {
-    el("demoError").textContent = error.message;
+    showFailure("demoError", "이 글자를 보여 주지 못했습니다. 손이 멈춘 뒤 다시 누르세요.", error);
     el("demoError").hidden = false;
     return false;
   }

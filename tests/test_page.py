@@ -623,8 +623,10 @@ def test_teacher_screen_shows_no_document_references(client):
 def test_a_refused_approval_still_shows_the_code(client):
     """안내가 첫 줄이 되어도 코드와 원문은 화면에 남는다 — 자리만 옮긴다 (§45, §59)."""
     failure = _function(_page(client), "showPlanFailure")
-    assert 'el("planError").textContent = hint ? "" : error.message;' in failure
+    # 원문은 화면에 남는다 — 자리만 "개발자 정보" 접기 안으로 (§106)
+    assert 'else showFailure("planError", ' in failure
     assert 'el("planHintCode").textContent = hint ? error.message : "";' in failure
+    assert 'el("planHintRaw").hidden = !hint;' in failure
 
 
 def test_teacher_spacing_uses_the_seven_steps(client):

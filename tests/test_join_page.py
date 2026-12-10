@@ -914,3 +914,35 @@ def test_a_class_gone_from_the_server_stops_the_retry(client):
     assert refresh.index("if (room.id !== id) return;") < refresh.index('if (error.code === "CLASS_NOT_FOUND") {')
     assert refresh.index('if (error.code === "CLASS_NOT_FOUND") {') < refresh.index("room.retry = setTimeout(")
     assert 'teacherAlert("demo", ' in _station_fn(station, "endDemo")
+
+
+def test_panel_failures_speak_teacher_words_with_the_raw_text_folded(client):
+    """§106 — 결과 · 학생 상세 · 문제 세트 · 글자 목록 · 시범 글자 실패는 그 칸에 교사 말 한 줄, 서버 원문은 접힌 "개발자 정보" 안.
+    교사 스크립트에서 서버 원문을 칸 글자로 바로 쓰는 곳이 없다(접기 안 · 로봇손 상태 원값 표만 예외)."""
+    station = _page(client, "/station.html")
+    failure = _station_fn(station, "showFailure")
+    assert 'add(dev, "summary", null, "개발자 정보");' in failure
+    assert 'add(dev, "p", "rawline", `${error.code || "오류"} — ${error.message || ""}`);' in failure
+    script = station[station.index("<script>"):]
+    raw = [line.strip() for line in script.splitlines() if "error.message" in line]
+    assert sorted(raw) == sorted([
+        'add(raw, "dd", null, error.message);',  # 로봇손 상태 — 접힌 원래 값 표 (§59)
+        'add(dev, "p", "rawline", `${error.code || "오류"} — ${error.message || ""}`);',
+        'el("teacherAlertRaw").textContent = error ? `${error.code || "오류"} — ${error.message || ""}` : "";',
+        'el("planHintCode").textContent = hint ? error.message : "";',
+    ]), raw
+    assert '<details class="alertRaw" id="planHintRaw" hidden><summary>개발자 정보</summary><p class="rawline" id="planHintCode"></p></details>' in station
+    for called in ('showFailure("statsError", ', 'showFailure("studentsError", ', 'showFailure("planError", ',
+                   'showFailure("demoKeysError", ', 'showFailure("demoError", '):
+        assert called in script, called
+
+
+def test_the_ended_class_is_titled_class_over(client):
+    """§106 — 수업이 끝난 단계의 수업 진행 화면 제목은 "수업 끝". 수업 상태가 바뀔 때도 다시 그린다."""
+    station = _page(client, "/station.html")
+    assert 'ended: ["수업 끝", ' in station
+    head = _station_fn(station, "renderHead")
+    assert 'const ended = view === "live" && Boolean(room.live && room.live.phase === "finished");' in head
+    assert "renderHead();" in _station_fn(station, "showView")
+    assert '{ renderFlow(); renderHead(); }' in _station_fn(station, "renderClass")
+
