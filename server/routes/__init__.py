@@ -73,7 +73,7 @@ from server.routes.events import MCP_LOG_CHANNEL, EventHub
 from server.safety import SafetyError, SafetyGate, SessionLock
 from server.session import SessionController, SessionError
 from server.stats import UnknownTrackError
-from server.classroom import Classroom, Scheduler, thread_scheduler
+from server.classroom import Classroom, Scheduler, close_orphaned_classes, thread_scheduler
 from server.study import StudyController
 
 __all__ = ["Station", "create_app", "app"]
@@ -156,6 +156,17 @@ class Station:
         room.open()
         self.classes[class_id] = room
         return room
+
+    def close_orphaned_classes(self) -> list:
+        """서버 기동 때 — 이전 프로세스의 running 수업 세션을 aborted 로 닫고 그 락을 놓는다 (§107).
+        이 프로세스가 들고 있는 수업의 세션은 건드리지 않는다."""
+        keep = set()
+        for room in self.classes.values():
+            if room.teacher_session_id is not None:
+                keep.add(room.teacher_session_id)
+            keep.update(room.record_session_ids)
+            keep.update(student.session_id for student in room.students.values())
+        return close_orphaned_classes(self.database, self.lock, self.clock, keep=keep)
 
     def open_class(self) -> Optional[Classroom]:
         for room in self.classes.values():
@@ -388,6 +399,10 @@ def create_app(station: Optional[Station] = None, **kwargs: object) -> FastAPI:
     async def lifespan(_app: FastAPI):
         station.hub.bind_loop(asyncio.get_running_loop())
         # 서버 기동 시: 고아 락 정리, 디바이스 안전 자세 (PRD 10장).
+        # 이전 프로세스의 수업은 메모리와 함께 사라졌다 — 그 세션 행과 락을 먼저 정리한다 (§107).
+        closed = station.close_orphaned_classes()
+        if closed:
+            logger.warning("closed class sessions left by the previous process: %s", closed)
         orphan = station.lock.clear_expired()
         if orphan is not None:
             logger.warning("cleared an orphaned lock from session %s", orphan)

@@ -31,10 +31,13 @@ import logging
 import re
 import secrets
 import threading
+import unicodedata
 from collections import Counter
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Callable, Dict, List, Optional, Tuple
+from typing import Callable, Dict, Iterable, List, Optional, Tuple
+
+from sqlalchemy import select
 
 from server import judge as judge_module
 from server.config import Config
@@ -50,7 +53,7 @@ from server.db import (
     TrainingSession,
     get_or_create_learner,
 )
-from server.device import DeviceAdapter, DeviceBusyError
+from server.device import DeviceAdapter, DeviceBusyError, DeviceCancelledError
 from server.safety import SafetyGate, SessionLock
 from server.session import INPUT_MODES, SessionError, SessionPlan, drive_demo, drive_item
 from server.study import REFERENCE_POSES, StudySchemaOutdatedError
@@ -67,6 +70,8 @@ __all__ = [
     "StudentInvalidError",
     "StudentNumberInUseError",
     "StudentUnknownError",
+    "close_orphaned_classes",
+    "normalize_student_no",
 ]
 
 logger = logging.getLogger(__name__)
@@ -78,8 +83,17 @@ ANSWER_SECONDS = 15
 REVEAL_SECONDS = 3
 
 # 학번은 숫자만. 이름은 비어 있지 않게, 너무 길지 않게.
-STUDENT_NO = re.compile(r"^\d{1,12}$")
+# `\d` 는 전각 · 다른 문자 체계의 숫자까지 받는다 — "２００３" 이 "2003" 과 다른 학생이 됐다.
+# NFKC 로 반각으로 바꾼 뒤 ASCII 숫자만 받는다 (§107).
+STUDENT_NO = re.compile(r"^[0-9]{1,12}$")
+
 NAME_MAX = 20
+
+
+def normalize_student_no(student_no: Optional[str]) -> str:
+    """학번을 NFKC 로 정규화하고 앞뒤 공백을 뗀다. 전각 "２００３" → "2003"."""
+    return unicodedata.normalize("NFKC", student_no or "").strip()
+
 
 # 무응답 표시. `judge` 의 결과 값과 겹치지 않는다 — DB 에는 들어가지 않는다.
 NO_ANSWER = "no_answer"
@@ -346,7 +360,7 @@ class Classroom:
         return student
 
     def _join(self, student_no: str, name: str) -> Tuple[Student, bool]:
-        student_no = (student_no or "").strip()
+        student_no = normalize_student_no(student_no)
         name = " ".join((name or "").split())
         if not STUDENT_NO.match(student_no) or not name or len(name) > NAME_MAX:
             raise StudentInvalidError(
@@ -634,6 +648,8 @@ class Classroom:
         with self._guard:
             if self.phase == Phase.SET_DONE:
                 return  # 마지막 문항의 [다음] 과 자동 타이머가 겹쳤다 — 한 번만 끝낸다
+            if self.phase == Phase.FINISHED:
+                return  # 그사이 수업이 끝났다 — 세트 끝으로 되돌리지 않는다 (§107)
             self._tick += 1
             self.phase = Phase.SET_DONE
             self.sets_done += 1
@@ -1101,6 +1117,10 @@ class Classroom:
             action()
         except ClassError as exc:
             logger.info("class %s timer skipped: %s", self.class_id, exc)
+        except DeviceCancelledError as exc:
+            # 세트 끝 직전에 수업을 끝냈다 — end() 의 정지가 _finish_set 의 안전 자세를 취소했다 (§107).
+            # 타이머 스레드에서 잡히지 않은 예외로 남기지 않는다.
+            logger.info("class %s timer action cancelled: %s", self.class_id, exc)
 
     def _close_row(self, session_id: int, status: str) -> None:
         with self._db.session() as db:
@@ -1140,3 +1160,39 @@ class Classroom:
 
     def _changed(self) -> None:
         self._publish("teacher", {"type": "changed"})
+
+
+def close_orphaned_classes(
+    database: Database,
+    lock: SessionLock,
+    clock: Callable[[], datetime],
+    *,
+    keep: Iterable[int] = (),
+) -> List[int]:
+    """서버 기동 때 — 이전 프로세스가 남긴 수업 세션(`source="class"`, running)을 aborted 로 닫고,
+    락이 그중 하나에 물려 있으면 놓는다 (§107).
+
+    수업은 메모리에만 있으므로 프로세스가 죽으면 그 수업을 이어 갈 수 없다. 남은 행은 고아다.
+    락 만료 · heartbeat 규칙은 그대로다 — 공개 메서드 `holder()` · `release()` 만 쓴다 (R4, §50.5).
+    `keep` 은 이 프로세스가 지금 들고 있는 세션 id (건드리지 않는다). 닫은 세션 id 를 돌려준다.
+    """
+    kept = set(keep)
+    with database.session() as db:
+        rows = db.scalars(
+            select(TrainingSession).where(
+                TrainingSession.source == CLASS_SOURCE,
+                TrainingSession.status == "running",
+            )
+        ).all()
+        closed = [row.id for row in rows if row.id not in kept]
+        now = clock()
+        for row in rows:
+            if row.id in kept:
+                continue
+            row.status = "aborted"
+            row.ended_at = now
+        db.commit()
+    holder = lock.holder()
+    if holder is not None and holder in closed:
+        lock.release(holder)
+    return closed

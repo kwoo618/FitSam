@@ -392,6 +392,11 @@ const TAB_SCREENS = new Set(["lobby", "me", "done"]);
 const REMEMBER_KEY = "fitsam.student";
 const TOKEN_KEY = "fitsam.token";
 const POLL_MS = 4000;
+// 소켓이 살아 있어도 이 간격마다 /me 를 한 번 읽는다 — 끊겼는데 브라우저가 모르는 소켓(와이파이가 바뀜) 대비 (§107)
+const CHECK_MS = 15000;
+// 소켓이 닫히면 1초 → 2초 → 4초 … 30초까지 늘려 가며 다시 연다 (§107)
+const RECONNECT_FIRST_MS = 1000;
+const RECONNECT_MAX_MS = 30000;
 
 // 서버의 실패 코드 → 학생에게 보이는 문장. 서버 원문은 화면에 내지 않는다.
 const ERROR_TEXT = {
@@ -408,6 +413,7 @@ const FALLBACK_ERROR = "잠시 연결이 고르지 않아요. 다시 해 보세�
 const state = {
   classId: null, token: null, view: null, letters: [],
   answer: "", answerKey: null, chosenScreen: null, socket: null, timerAt: 0,
+  poll: null, reconnect: null, retryMs: RECONNECT_FIRST_MS, checkedAt: 0,
 };
 
 function el(id) { return document.getElementById(id); }
@@ -515,22 +521,66 @@ async function join() {
 }
 
 function connect() {
+  clearTimeout(state.reconnect);
+  state.reconnect = null;
+  if (state.socket) {
+    // 앞 소켓은 조용히 닫는다 — 그 닫힘이 다시 연결을 또 부르지 않게
+    const old = state.socket;
+    state.socket = null;
+    old.onclose = null;
+    old.close();
+  }
   const scheme = location.protocol === "https:" ? "wss" : "ws";
   try {
     const socket = new WebSocket(`${scheme}://${location.host}/ws/class/${state.classId}`);
+    socket.onopen = () => { state.retryMs = RECONNECT_FIRST_MS; };
     socket.onmessage = () => refresh();
-    socket.onclose = () => { state.socket = null; };
+    socket.onclose = () => {
+      if (state.socket !== socket) return;
+      state.socket = null;
+      scheduleReconnect();
+    };
     state.socket = socket;
-  } catch (error) { console.warn("소켓을 열지 못했다", error); }
+  } catch (error) {
+    console.warn("소켓을 열지 못했다", error);
+    scheduleReconnect();
+  }
   refresh();
-  // 소켓이 끊겨도 화면이 멈추지 않게 (와이파이가 고르지 않은 교실)
-  setInterval(() => { if (!state.socket) refresh(); }, POLL_MS);
+  // 소켓이 끊겨도 화면이 멈추지 않게 (와이파이가 고르지 않은 교실). 다시 불러도 하나만 돈다 (§107)
+  if (!state.poll) state.poll = setInterval(pollMe, POLL_MS);
 }
+
+/** 소켓이 없으면 4초마다, 있어도 15초마다 한 번 /me 를 읽는다. */
+function pollMe() {
+  if (!state.token) return;
+  if (!state.socket || Date.now() - state.checkedAt >= CHECK_MS) refresh();
+}
+
+/** 닫힌 소켓을 점점 늘어나는 간격으로 다시 연다. 참여가 풀렸거나 수업이 끝났으면 열지 않는다. */
+function scheduleReconnect() {
+  if (!state.token || state.reconnect) return;
+  if (state.view && state.view.phase === "finished") return;
+  const delay = state.retryMs;
+  state.retryMs = Math.min(state.retryMs * 2, RECONNECT_MAX_MS);
+  state.reconnect = setTimeout(() => {
+    state.reconnect = null;
+    if (state.token && !state.socket) connect();
+  }, delay);
+}
+
+// 화면을 다시 켰다 — 꺼진 동안 지나간 것을 바로 읽는다. 소켓이 닫혔으면 기다리지 않고 다시 연다 (§107)
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState !== "visible" || !state.token) return;
+  if (state.socket) { refresh(); return; }
+  state.retryMs = RECONNECT_FIRST_MS;
+  connect();
+});
 
 // ------------------------------------------------------------------ 상태 → 화면
 
 async function refresh() {
   if (!state.token) return;
+  state.checkedAt = Date.now();
   let view;
   try {
     view = await call("GET", `/api/class/${state.classId}/me?token=${encodeURIComponent(state.token)}`);

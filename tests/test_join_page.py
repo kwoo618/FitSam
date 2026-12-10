@@ -946,3 +946,118 @@ def test_the_ended_class_is_titled_class_over(client):
     assert "renderHead();" in _station_fn(station, "showView")
     assert '{ renderFlow(); renderHead(); }' in _station_fn(station, "renderClass")
 
+
+
+# --------------------------------------------------------------------------- #
+# 다시 연결 · 수업 찾기 (DECISIONS §107)
+# --------------------------------------------------------------------------- #
+
+def _join_fn(join, name):
+    start = join.index(f"function {name}(")
+    return join[start:join.index("\n}\n", start) + 2]
+
+
+def _run_node(script):
+    import shutil
+    import subprocess
+
+    node = shutil.which("node")
+    assert node, "node 가 없어 화면 함수를 돌릴 수 없다 (verify 에는 node 가 필요하다)"
+    result = subprocess.run([node, "-e", script], capture_output=True, text=True, encoding="utf-8")
+    assert result.returncode == 0, result.stderr
+    return result.stdout
+
+
+def test_the_student_socket_reconnects_with_growing_gaps_and_checks_me_every_15_seconds(client):
+    """§107 — 소켓이 닫히면 1 · 2 · 4 … 30초 간격으로 다시 연다(열리면 1초로 되돌림). connect() 를 다시 불러도
+    폴링은 하나다. 소켓이 있어도 15초마다 /me 를 한 번 읽는다. 화면을 다시 켜면 바로 읽는다.
+    잘못된 경우 — 참여가 풀렸거나 수업이 끝났으면 다시 열지 않는다. 함수를 node 로 실제로 돌린다."""
+    import json
+
+    join = _page(client, "/join.html")
+    for const in ("const CHECK_MS = 15000;", "const RECONNECT_FIRST_MS = 1000;", "const RECONNECT_MAX_MS = 30000;"):
+        assert const in join, const
+    start = join.index('document.addEventListener("visibilitychange"')
+    visibility = join[start:join.index("\n});\n", start) + 5]
+    body = "\n".join(_join_fn(join, name) for name in ("connect", "pollMe", "scheduleReconnect"))
+    harness = """
+const POLL_MS = 4000, CHECK_MS = 15000, RECONNECT_FIRST_MS = 1000, RECONNECT_MAX_MS = 30000;
+const state = { classId: 7, token: "t", view: null, socket: null, poll: null, reconnect: null, retryMs: 1000, checkedAt: 0 };
+const location = { protocol: "http:", host: "pc:8000" };
+const sockets = [];
+class WebSocket { constructor(url) { this.url = url; this.closed = false; sockets.push(this); } close() { this.closed = true; } }
+let intervals = 0; const timeouts = []; let refreshes = 0; let visible = null;
+function setInterval(work, ms) { intervals += 1; return intervals; }
+function setTimeout(work, ms) { timeouts.push({ work, ms }); return timeouts.length; }
+function clearTimeout() {}
+function refresh() { refreshes += 1; state.checkedAt = Date.now(); }
+const document = { visibilityState: "visible", addEventListener(type, handler) { if (type === "visibilitychange") visible = handler; } };
+const out = {};
+connect(); connect();
+out.intervals = intervals;
+out.firstQuiet = sockets[0].closed && sockets[0].onclose === null && timeouts.length === 0;
+const delays = [];
+for (let i = 0; i < 7; i += 1) {
+  sockets[sockets.length - 1].onclose();
+  const job = timeouts[timeouts.length - 1];
+  delays.push(job.ms);
+  job.work();
+}
+out.delays = delays;
+out.socketsAfter = sockets.length;
+sockets[sockets.length - 1].onopen();
+out.resetTo = state.retryMs;
+// 소켓이 있고 방금 읽었다 — 읽지 않는다. 15초가 지났다 — 읽는다. 소켓이 없다 — 읽는다
+let before = refreshes; state.checkedAt = Date.now(); pollMe(); out.freshSkip = refreshes === before;
+before = refreshes; state.checkedAt = Date.now() - 16000; pollMe(); out.staleRead = refreshes === before + 1;
+// 화면을 다시 켬 — 소켓이 있으면 읽기만, 없으면 바로 다시 연다
+""" + visibility + """
+before = refreshes; const count = sockets.length; visible(); out.visibleRead = refreshes === before + 1 && sockets.length === count;
+state.socket = null; state.retryMs = 16000; visible(); out.visibleReconnect = sockets.length === count + 1 && state.retryMs === 1000;
+state.socket = null; before = refreshes; pollMe(); out.noSocketRead = refreshes === before + 1;
+// 잘못된 경우 — 수업이 끝났거나 참여가 풀렸으면 다시 열지 않는다
+const waiting = timeouts.length;
+state.view = { phase: "finished" }; state.socket = null; scheduleReconnect(); out.finishedStays = timeouts.length === waiting;
+state.view = null; state.token = null; scheduleReconnect(); out.leftStays = timeouts.length === waiting;
+out.intervalsEnd = intervals;
+console.log(JSON.stringify(out));
+"""
+    out = json.loads(_run_node(body + harness))
+    assert out["intervals"] == 1 and out["intervalsEnd"] == 1, out
+    assert out["firstQuiet"], out
+    assert out["delays"] == [1000, 2000, 4000, 8000, 16000, 30000, 30000], out
+    assert out["socketsAfter"] == 9 and out["resetTo"] == 1000, out
+    for key in ("freshSkip", "staleRead", "visibleRead", "visibleReconnect", "noSocketRead", "finishedStays", "leftStays"):
+        assert out[key], (key, out)
+
+
+def test_a_teacher_tab_without_a_class_finds_one_opened_elsewhere(client):
+    """§107 — 수업 전부터 열어 둔 교사 탭은 몇 초마다 열린 수업을 찾아 붙는다(단계 화면은 renderClass 가 따라간다).
+    잘못된 경우 — 이미 붙었거나 이 탭이 여는 중이거나 학습자 모드면 찾지 않고, 수업이 없는 것은 알리지 않는다."""
+    import json
+
+    station = _page(client, "/station.html")
+    assert "const CLASS_WATCH_MS = 3000;" in station
+    assert "room.watch = setInterval(watchForClass, CLASS_WATCH_MS);" in _station_fn(station, "startTeacher")
+    opening = _station_fn(station, "openClass")
+    assert opening.index("room.opening = true;") < opening.index("await teacherCall(") < opening.index("room.opening = false;")
+    watch = _station_fn(station, "watchForClass")
+    harness = """
+const room = { id: null, opening: false };
+const ui = { mode: "teacher" };
+let calls = 0, attached = [], answer = { class_id: 4 }, alerts = 0;
+async function teacherCall(method, path) { calls += 1; if (!answer) { const e = new Error("none"); e.code = "CLASS_NOT_FOUND"; throw e; } return answer; }
+function attachClass(id) { attached.push(id); room.id = id; }
+function teacherAlert() { alerts += 1; }
+(async () => {
+  const out = {};
+  answer = null; await watchForClass(); out.noneQuiet = attached.length === 0 && alerts === 0;
+  answer = { class_id: 4 }; await watchForClass(); out.attached = attached.slice();
+  calls = 0; await watchForClass(); out.attachedSkip = calls === 0;
+  room.id = null; room.opening = true; calls = 0; await watchForClass(); out.openingSkip = calls === 0;
+  room.opening = false; ui.mode = "learner"; calls = 0; await watchForClass(); out.learnerSkip = calls === 0;
+  console.log(JSON.stringify(out));
+})();
+"""
+    out = json.loads(_run_node("async " + watch + harness))
+    assert out == {"noneQuiet": True, "attached": [4], "attachedSkip": True, "openingSkip": True, "learnerSkip": True}, out

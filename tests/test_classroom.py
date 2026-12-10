@@ -1351,3 +1351,134 @@ def test_a_real_drive_failure_still_pauses_even_after_auto_was_toggled(station, 
     assert room.phase == Phase.PAUSED
     teacher_events = list(station.hub._recent.get(class_channel(class_id, "teacher"), []))
     assert any(e.get("type") == "error" for e in teacher_events)
+
+
+# --------------------------------------------------------------------------- #
+# 전각 학번 · 서버 재시작 · 세트 끝 타이머 (DECISIONS §107)
+# --------------------------------------------------------------------------- #
+
+def test_a_full_width_student_number_is_the_same_student_as_the_half_width_one(station, app, teacher):
+    """§107 — 학번은 NFKC 로 반각으로 바꾼 뒤 ASCII 숫자만 받는다. "２００３" 은 "2003" 과 같은 학생이다.
+    잘못된 경우 — NFKC 로도 ASCII 가 되지 않는 다른 문자 체계의 숫자는 받지 않는다."""
+    class_id, _plan = _open_and_plan(teacher)
+    with _student(app, 1) as a, _student(app, 2) as b:
+        wide = _join(a, class_id, "２００３", "김민지")
+        assert a.get(f"/api/class/{class_id}/me", params={"token": wide}).json()["student_no"] == "2003"
+        narrow = _join(b, class_id, "2003", "김민지")  # 같은 학생이 다른 기기로 — 다시 참여
+        assert a.get(f"/api/class/{class_id}/me", params={"token": wide}).json()["code"] == "STUDENT_MOVED"
+        assert b.get(f"/api/class/{class_id}/me", params={"token": narrow}).json()["student_no"] == "2003"
+        assert len(station.classes[class_id].students) == 1
+        # 다른 이름으로 같은 학번(전각)은 막힌다 — 같은 학번이므로
+        clash = b.post(f"/api/class/{class_id}/join", json={"student_no": "２００３", "name": "박하린"})
+        assert clash.status_code == 409 and clash.json()["code"] == "STUDENT_NO_IN_USE"
+        for bad in ("٢٠٠٣", "२००३", "2003a", "1234567890123"):
+            refused = b.post(f"/api/class/{class_id}/join", json={"student_no": bad, "name": "가"})
+            assert refused.status_code == 400 and refused.json()["code"] == "STUDENT_INVALID", bad
+    with station.database.session() as db:
+        names = [learner.name for learner in db.query(Learner).all()]
+    assert "2003 김민지" in names and not any("２" in name for name in names)
+
+
+def _restarted(station, config, clock, scheduler):
+    """같은 DB 로 새 프로세스를 흉내 낸다 — 메모리의 수업은 없다."""
+    return build_station(
+        config_path=REAL_POSES,
+        words_path=REAL_WORDS,
+        database=station.database,
+        device=MockDevice(config, sleep=clock.sleep),
+        clock=clock,
+        background=lambda work: work(),
+        scheduler=scheduler,
+    )
+
+
+def test_a_restart_closes_the_previous_process_class_and_frees_the_hand(station, app, teacher, config, clock, scheduler):
+    """§107 — 서버를 다시 켜면 이전 프로세스의 running 수업 세션(교사 · 학생 기록)을 aborted 로 닫고 그 락을 놓는다.
+    [수업 열기] 가 60초 동안 LOCK_UNAVAILABLE 로 막히지 않는다. 락 만료 규칙은 그대로다(시계를 밀지 않는다)."""
+    class_id, _plan = _open_and_plan(teacher)
+    with _student(app, 1) as a:
+        _join(a, class_id, "20261034", "김민지")
+    room = station.classes[class_id]
+    (student,) = room.students.values()
+    teacher_id, record_id = room.teacher_session_id, student.session_id
+    assert station.lock.holder() == teacher_id
+
+    fresh = _restarted(station, config, clock, scheduler)
+    with TestClient(create_app(fresh), client=TEACHER_PC) as again:
+        with fresh.database.session() as db:
+            for session_id in (teacher_id, record_id):
+                row = db.get(TrainingSession, session_id)
+                assert row.status == "aborted" and row.ended_at is not None, session_id
+        assert fresh.lock.holder() is None
+        opened = again.post("/api/class", json={"name": "다시"})
+        assert opened.status_code == 201, opened.text
+
+
+def test_a_restart_leaves_a_one_to_one_lock_and_this_process_class_alone(station, app, teacher, config, clock, scheduler):
+    """§107 잘못된 경우 — 락이 수업이 아닌 세션(1:1)에 물려 있으면 놓지 않는다(만료 규칙에 맡긴다).
+    이 프로세스가 들고 있는 수업의 세션은 기동 정리가 건드리지 않는다."""
+    class_id, _plan = _open_and_plan(teacher)
+    room = station.classes[class_id]
+    assert station.close_orphaned_classes() == []
+    with station.database.session() as db:
+        assert db.get(TrainingSession, room.teacher_session_id).status == "running"
+    assert station.lock.holder() == room.teacher_session_id
+
+    teacher.post(f"/api/class/{class_id}/end")
+    with station.database.session() as db:
+        one = TrainingSession(learner_id=None, status="running", source="training", started_at=clock())
+        db.add(one)
+        db.commit()
+        one_id = one.id
+    station.lock.acquire(one_id)
+    fresh = _restarted(station, config, clock, scheduler)
+    assert fresh.close_orphaned_classes() == []
+    assert fresh.lock.holder() == one_id
+
+
+def test_ending_the_class_while_the_set_end_rests_the_hand_does_not_break_the_timer(station, app, teacher, scheduler, caplog):
+    """§107 — 세트 끝 직전에 수업을 끝내면 end() 의 정지가 _finish_set 의 안전 자세를 취소한다(DeviceCancelledError).
+    타이머 스레드에서 잡히지 않은 예외로 남지 않고 info 로그만 남는다. 수업은 끝난 채이고(세트 끝으로 되돌아가지 않는다) 손은 놓인다."""
+    import logging
+
+    from server.device import DeviceCancelledError
+
+    class_id, plan_id = _open_and_plan(teacher, discrimination=1, word=0)
+    with _student(app, 1) as a:
+        ta = _join(a, class_id, "20261034", "김민지")
+        teacher.post(f"/api/class/{class_id}/start", json={"plan_id": plan_id})
+        live = teacher.get(f"/api/class/{class_id}/live").json()
+        # 모두 답했다 — 자동 진행이 공개하고 [다음] 을 예약했다. 마지막 문항이라 그 [다음] 이 세트 끝이다
+        a.post(f"/api/class/{class_id}/answer", json={"token": ta, "answer": live["item"]["letters"]})
+    room = station.classes[class_id]
+    assert room.phase == Phase.REVEAL
+    device = station.device
+    original = device.safe
+    calls = []
+
+    def safe_then_cancelled():
+        calls.append("safe")
+        if len(calls) == 1:
+            device.safe = original
+            room.end()  # 교사가 그 순간 [수업 끝내기] — 손을 멈춘다
+            raise DeviceCancelledError("the motion was cancelled by stop")
+        return original()
+
+    device.safe = safe_then_cancelled
+    with caplog.at_level(logging.INFO, logger="server.classroom"):
+        scheduler.fire()  # 예외가 타이머 밖으로 나가지 않는다 (지난 답 시간 타이머는 스스로 무시한다)
+    assert calls == ["safe"]
+    assert room.phase == Phase.FINISHED
+    assert station.lock.holder() is None
+    assert any("cancelled" in record.getMessage() for record in caplog.records)
+
+
+def test_a_set_end_after_the_class_ended_does_nothing(station, app, teacher):
+    """§107 잘못된 경우 — 수업이 끝난 뒤 늦게 온 세트 끝은 단계를 세트 끝으로 되돌리지 않고 세트 수도 늘리지 않는다."""
+    class_id, plan_id = _open_and_plan(teacher, discrimination=1, word=0)
+    teacher.post(f"/api/class/{class_id}/start", json={"plan_id": plan_id})
+    room = station.classes[class_id]
+    teacher.post(f"/api/class/{class_id}/end")
+    sets = room.sets_done
+    room._finish_set()
+    assert room.phase == Phase.FINISHED and room.sets_done == sets

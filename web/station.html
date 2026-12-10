@@ -4882,6 +4882,8 @@ function startTeacher() {
   el("joinAddress").hidden = true;  // 수업이 열리면 renderQr 가 학생 접속 주소로 채운다 (§88)
   renderDemoKeys();
   loadClass();
+  // 수업이 없는 동안 다른 탭 · MCP 가 연 수업을 찾는다 — 새로 고치지 않아도 붙는다 (§107)
+  room.watch = setInterval(watchForClass, CLASS_WATCH_MS);
   openLogSocket();
   loadLearners();
   loadStats();
@@ -4932,7 +4934,9 @@ async function renderDemoKeys() {
 // 장치 상태를 다시 읽는 것이 아니다 — 락을 붙잡는 것이다.
 const CLASS_HEARTBEAT_MS = 10000;
 
-const room = { id: null, live: null, socket: null, beat: null, retry: null, joinUrl: "", pickedUrl: "", hideAnswer: false, lastPhase: "", routeOnLoad: false };
+const room = { id: null, live: null, socket: null, beat: null, retry: null, watch: null, opening: false, joinUrl: "", pickedUrl: "", hideAnswer: false, lastPhase: "", routeOnLoad: false };
+// 수업이 없을 때 열린 수업이 생겼는지 보는 간격 (§107)
+const CLASS_WATCH_MS = 3000;
 // 세트가 진행 중인 단계 — 끝내면 지금 문항이 멈춘다 (§91 · §92)
 const SET_RUNNING = ["ready", "moving", "answering", "reveal", "paused"];
 // TV 화면이 같은 브라우저 저장소에서 고른 학생 주소를 읽는다 (tv.html 의 JOIN_URL_KEY 와 같다)
@@ -4993,14 +4997,34 @@ async function loadClass() {
 
 async function openClass() {
   el("classOpenBtn").disabled = true;
+  room.opening = true;  // 여는 동안 수업 찾기가 같은 수업에 먼저 붙지 않게
   try {
     const opened = await teacherCall("POST", "/api/class", { name: el("className").value });
     attachClass(opened.class_id);
   } catch (error) {
     teacherAlert("open", "수업을 열지 못했습니다. 메뉴 › 로봇손 상태에서 다른 연습이 손을 쓰고 있는지 보고, 잠시 뒤 [수업 열기] 를 다시 누르세요.", error);
     el("classOpenBtn").disabled = false;
+  } finally {
+    room.opening = false;
   }
   loadStation();
+}
+
+/**
+ * 수업이 없을 때 몇 초마다 — 다른 탭이나 MCP 가 수업을 열었으면 그 수업에 붙는다 (§107).
+ * 붙으면 renderClass 가 단계 화면(수업 준비 · 수업 진행)을 따라간다. 수업이 없는 것은 실패가 아니다 — 알리지 않는다.
+ */
+async function watchForClass() {
+  if (room.id || room.opening || ui.mode !== "teacher") return;
+  let current;
+  try {
+    current = await teacherCall("GET", "/api/class/current");
+  } catch (error) {
+    return;
+  }
+  if (room.id || room.opening) return;  // 그사이 이 탭이 수업에 붙었다
+  // 단계 화면에 있으면 renderClass 가 그 수업의 단계로 옮긴다. 메뉴 화면을 보던 중이면 그대로 둔다
+  attachClass(current.class_id);
 }
 
 /** 화면 안의 확인 창 — 확인이면 true. 창을 쓸 수 없는 브라우저면 묻지 않고 true (막히는 것보다 낫다). */
