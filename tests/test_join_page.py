@@ -122,7 +122,7 @@ def test_the_first_screen_is_the_teacher_login_and_students_go_to_join(client):
     body = _page(client, "/index.html")
     text = _visible(body)
     for said in ("수업 운영하기", "교사 비밀번호",
-                 "교사는 설계하고, 학생은 보고 익히는 맞춤형 지문자 로봇손", "운영 안내"):
+                 "교사는 설계하고, 학생은 보고 익히는 맞춤형 지문자 로봇손", "사용 가이드"):
         assert said in text, said
     assert 'id="teacherPassword"' in body
     assert 'id="studentNo"' not in body and "수업에 참여하기" not in text
@@ -644,7 +644,7 @@ def test_the_teacher_header_has_no_numbered_tabs_only_status_tv_menu_and_stop(cl
     assert nav.index('id="classStatus"') < nav.index('id="tvBtn"') < nav.index('id="menuBtn"') < nav.index('id="estopBtn"')
     menu = nav[nav.index('id="teacherMenu"'):nav.index("</ul>")]
     assert [m for m in ("history", "rx", "tech", "guide") if f'data-menu="{m}"' in menu] == ["history", "rx", "tech", "guide"]
-    for said in ("지난 기록 (전체 결과)", "개별 처방 (1:1)", "로봇손 상태 · 기술 정보", "운영 안내", "수업을 끝낸 뒤에 할 수 있어요"):
+    for said in ("지난 기록 (전체 결과)", "개별 처방 (1:1)", "로봇손 상태 · 기술 정보", "사용 가이드", "수업을 끝낸 뒤에 할 수 있어요"):
         assert said in menu, said
     steps = station[station.index('<ol class="flowSteps" id="flowSteps"'):]
     steps = steps[:steps.index("</ol>")]
@@ -672,10 +672,12 @@ def test_the_body_follows_the_class_and_panels_return_to_it(client):
     assert 'el("classOpenCard").hidden = open;' in render and 'el("lobbyCard").hidden = !open;' in render
     view = _station_fn(station, "showView")
     assert 'show("backRow", !STAGE_VIEWS.includes(view));' in view
-    assert 'show("ops", view === "setup" || view === "guide");' in view
-    # 운영 안내는 접힌 채(기본 닫힘) 수업 준비 아래, 메뉴에서 열면 펼친 채 그 자리로 (AA4)
-    assert '<details class="card opsCard" id="ops" hidden>' in station
-    assert 'el("ops").open = true;' in _station_fn(station, "openGuide")
+    # 운영 안내 접힌 카드(AA4)는 사용 가이드 화면으로 옮겼다 — 수업 준비 아래에는 링크 한 줄 (§108 AE5)
+    assert 'show("ops"' not in view and "opsCard" not in station
+    setup = station[station.index('<div class="tstage" id="teacherSetupView" hidden>'):]
+    setup = setup[:setup.index("<!-- 메뉴 › 로봇손 상태")]
+    assert '<p class="guideLink"><a href="#guide" id="guideLink">사용 가이드 열기</a></p>' in setup
+    assert 'el("guideLink").addEventListener("click", (event) => { event.preventDefault(); openGuide(); });' in station
     harness = (
         "const SET_RUNNING = " + json.dumps(["ready", "moving", "answering", "reveal", "paused"]) + ";\n"
         + _station_fn(station, "stageView")
@@ -915,7 +917,8 @@ def test_the_ended_class_is_titled_class_over(client):
     station = _page(client, "/station.html")
     assert 'ended: ["수업 끝", ' in station
     head = _station_fn(station, "renderHead")
-    assert 'const ended = view === "live" && Boolean(room.live && room.live.phase === "finished");' in head
+    # §108 AE5 — 세트 끝 · 학생 받기 lede 가 더해져 키를 고르는 식으로 바뀌었다(끝난 수업 → "수업 끝" 은 그대로, 동작은 lede 테스트가 node 로 확인)
+    assert 'const key = view === "live" && phase === "finished" ? "ended"' in head
     assert "renderHead();" in _station_fn(station, "showView")
     assert '{ renderFlow(); renderHead(); }' in _station_fn(station, "renderClass")
 
@@ -1092,3 +1095,73 @@ def test_the_result_toolbar_groups_its_buttons(client):
     assert ".toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-6);" in station
     assert ".toolbar .seg { display: flex; align-items: center; gap: var(--sp-2); }" in station
     assert 'el("statsRefresh").addEventListener("click", loadStats);' in station
+
+
+def test_the_usage_guide_collects_the_explanations(client):
+    """AE5 (§108) — 메뉴 › 사용 가이드: ① 수업 흐름 ② 버튼별 뜻 ③ 단축키 표 ④ 문제가 생겼을 때 ⑤ 운영 안내 순서.
+    카드에서 옮긴 설명이 여기 남는다(지우지 않았다). 외부 주소가 없다. 첫 화면 링크는 #guide, 예전 #ops 도 연다."""
+    station = _page(client, "/station.html")
+    guide = station[station.index('<div class="tsingle" id="teacherGuideView" hidden>'):]
+    guide = guide[:guide.index("<!-- 개별 처방 (1:1)")]
+    heads = ["① 수업 흐름 한눈에", "② 버튼별 뜻", "③ 단축키", "④ 문제가 생겼을 때", "⑤ 운영 안내"]
+    assert [guide.index(f"<h2>{h}") for h in heads] == sorted(guide.index(f"<h2>{h}") for h in heads)
+    for trouble in ("학생이 못 들어옴", "손이 안 움직임", "서버를 다시 켰을 때", "비상 정지"):
+        assert f'<h3 class="sub">{trouble}</h3>' in guide, trouble
+    for key in ("<kbd>Space</kbd>", "<kbd>R</kbd>", "<kbd>Esc</kbd>"):
+        assert key in guide, key
+    # 카드에서 옮긴 설명 — 지우지 않고 여기로
+    for moved in ("들어오는 대로 이름이 붙습니다", "“첫 참여”", "늦게 온 학생은 다음 문항부터", "학생 화면에 “?” 만 보입니다",
+                  "중립 자세는 글자 사이 신호를", "요청을 비워 두면 기본 요청 문장으로", "서로 상관없는 글자를 이어 보여 주는 문항",
+                  "만든 방법(AI 모델 또는 규칙)", "유지는 손이 한 글자를 보여 주는 시간", "스테이션이 계획을 규칙으로 다시 확인한 결과",
+                  "곧 [시작] 을 누르지 않으면", "제출은 정오답과 별개입니다", "수업이 열려 있으면 수업을 끝낸 뒤에 만듭니다",
+                  "그 밖에는 저절로 바뀌지 않습니다"):
+        assert moved in guide, moved
+    # 명세서 11장 운영 안내는 ⑤ 에 그대로
+    ops = guide[guide.index('<ol class="ops" id="ops">'):]
+    for said in ("8000번 포트", "휴대용 공유기", "[비상 정지]", "기본 비밀번호는 0000"):
+        assert said in ops, said
+    assert "http://" not in guide and "https://" not in guide and "//" not in guide.replace("<!--", "")
+    assert 'if (ui.mode === "teacher" && ["#guide", "#ops"].includes(location.hash)) openGuide();' in station
+    index = _page(client, "/index.html")
+    assert '<a href="/station.html?mode=teacher#guide">사용 가이드</a>' in index
+
+
+def test_teacher_ledes_say_what_to_do_now(client):
+    """AE5 (§108) — 단계 제목 아래 lede 는 "지금 할 일" 한 문장. 수업 준비는 수업 전 / 학생 받기, 수업 진행은 세트 · 세트 끝 · 수업 끝으로 나뉜다."""
+    import json
+    import shutil
+    import subprocess
+
+    station = _page(client, "/station.html")
+    head = station[station.index("const TEACHER_HEAD = {"):]
+    head = head[:head.index("};") + 2]
+    for said in ('setup: ["수업 준비", "반 이름을 적고 수업을 여세요."]',
+                 'lobby: ["수업 준비", "학생이 다 들어오면 [문제 세트 만들기 →] 를 누르세요."]',
+                 'plan: ["문제 세트", "계획을 만들고 아래 바에서 승인하세요."]',
+                 'live: ["수업 진행", "손을 보여 주고 답을 받습니다 — 자동 진행이 켜져 있으면 저절로 넘어갑니다."]'):
+        assert said in head, said
+    node = shutil.which("node")
+    assert node, "node 가 없어 함수를 돌릴 수 없다 (verify 에는 node 가 필요하다)"
+    harness = head.replace("const TEACHER_HEAD", "var TEACHER_HEAD") + "\n" + """
+const els = { teacherTitle: {}, teacherLede: {} };
+const el = (id) => els[id];
+const ui = { view: {} };
+let room = {};
+""" + _station_fn(station, "renderHead") + """
+const out = [];
+for (const [view, id, phase] of [["setup", null, ""], ["setup", 3, "lobby"], ["live", 3, "answering"], ["live", 3, "set_done"], ["live", 3, "finished"]]) {
+  ui.view.teacher = view; room = { id, live: phase ? { phase } : null };
+  renderHead();
+  out.push(els.teacherLede.textContent);
+}
+console.log(JSON.stringify(out));
+"""
+    result = subprocess.run([node, "-e", harness], capture_output=True, text=True, encoding="utf-8")
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout) == [
+        "반 이름을 적고 수업을 여세요.",
+        "학생이 다 들어오면 [문제 세트 만들기 →] 를 누르세요.",
+        "손을 보여 주고 답을 받습니다 — 자동 진행이 켜져 있으면 저절로 넘어갑니다.",
+        "세트가 끝났습니다. 다음 세트를 만들거나 결과를 보거나 수업을 끝내세요.",
+        "오늘 수업이 끝났습니다. 결과를 보거나 새 수업을 여세요.",
+    ]

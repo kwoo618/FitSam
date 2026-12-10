@@ -316,7 +316,7 @@ def test_sockets_use_the_same_rules(station, app):
 
 
 def test_pages_send_a_browser_without_the_teacher_cookie_to_the_first_screen(app):
-    """교사 화면은 로그인 안 된 브라우저를 첫 화면으로 보내고, 첫 화면의 운영 안내 링크는
+    """교사 화면은 로그인 안 된 브라우저를 첫 화면으로 보내고, 첫 화면의 사용 가이드 링크는
     교사로 들어온 브라우저에만 보인다 (§68 — 로그인 전에는 그 링크가 되돌아오는 길이 된다)."""
     with TestClient(app, client=TEACHER_PC) as client:
         station_page = client.get("/station.html").text
