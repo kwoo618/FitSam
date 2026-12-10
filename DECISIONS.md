@@ -5334,3 +5334,31 @@ POST 를 보내면 쿠키 없이 구동 · 승인이 통과했다(CSRF, CURI 때
 - 테스트: 바꾼 것 없음.
 - 검토 뒤: `.linkBtn` 바탕을 `--tint` 에서 흰색으로(파랑 글자 4.49 → 5.07:1). `#meStrong .chip` 은 명세 색(`--green` / `--green-soft` 4.26:1)이라 글자를 19px 800 으로 올려 큰 글자 기준(3:1)에 든다.
   `/index.html` 은 학생 기기에서도 열리므로 "0000" 안내도 보인다 — 로그인은 루프백에서만 받고 `run_class.ps1` 도 알리는 값이라 그대로 둔다. 정식 인증(REVIEW_QUEUE ★2) 때 같이 본다.
+
+### AF2. 교사 화면 (`station.html` 교사 모드, 그림 C0 · C2~C9)
+
+- 새 CSS 는 교사 칸 끝 한 묶음("디자인 v2 (§109)"). 학습자 모드 규칙은 건드리지 않았다 — 모든 선택자가 `#teacherMode` · `body[data-mode="teacher"]` · 교사 전용 id 아래.
+  머리 줄 순서(`#classStatus` → `#tvBtn` → `#menuBtn` → `#estopBtn`) · 메뉴 글자 · `.flowSteps` 규칙(배경 · 둥근 모서리 · counter 없음, `›`, 지금 800) ·
+  교사 카드 1px(`border-radius` 만 `var(--radius-card)`) · `--sp-*` 여백 그대로.
+- 제목 띠: `.theader::before` 가 화면 폭 파랑(단색), 끝에 인라인 SVG 물결(`class="wave"`, 바탕색, `aria-hidden`). 본문이 `calc(-1 * var(--sp-8))` 로 걸친다.
+  `#teacherMode` 는 `overflow-x: clip`(100vw 띠가 가로 스크롤을 만들지 않게). 쌓임 맥락을 만들지 않는다 — 확인 창 · 가림막 · 승인 바의 z-index 가 그대로 산다.
+  줄 순서는 `order` 로만(제목 → 단계 줄 → "지금 할 일" → 알림 → [수업으로 돌아가기]) — 마크업 순서는 그대로.
+- "지금 할 일" 칩은 `#teacherLede::before` 글자 — `renderHead` 가 `textContent` 를 바꿔도 남는다. 단계 줄이 숨는 메뉴 화면에서는 칩을 떼고 설명만 작게.
+- 단계 안 순서는 **정적 마크업**(`ol.stepper aria-hidden`, 이름은 명세 8장) — 수업 열기 카드 ①, 학생 받기 카드 ②, 문제 세트 위 ③. 카드마다 단계가 정해져 있어 JS 가 없다.
+  1:1(개별 처방)에서 연 문제 세트는 `body:not(.classOpen)` 으로 숨긴다. 수업 열기 카드의 h2 는 화면에서만 감춘다(`srOnly`, `aria-labelledby` 그대로).
+- 강조(노랑)는 id 로 고른다 — 마크업의 `class` 를 바꾸지 않는다. 수업 진행의 "지금 누를 것" 은 `:has(#liveRevealKey:not([hidden]))` ·
+  `:has(#liveNextKey:not([hidden]))` — AE3 의 Space 칩이 붙은 쪽이 곧 지금 누를 버튼이라 JS 없이 하나만 노랑 · 전체 폭이 된다. 쓸 수 없으면(`:disabled`) 강조하지 않는다.
+  "지금 누를 것" 은 새 `p.nowLabel`(명세 8장 문구).
+- 자동 진행 스위치: 버튼 `::before`(52×30 트랙) · `::after`(24px 손잡이). 꺼지면 감싸는 카드(`#liveAutoCard:has(... "false")`)가 `--yellow-soft`.
+- 수업 진행 세 칸: 왼쪽 단의 `section` 을 `display: contents` 로 풀어 남색 카드 | 자동 진행 · 직접 조작 | 아래 학생 응답 전체 폭. 좁은 화면(62rem 아래)은 한 줄.
+  문항 진행 줄의 "끝" 은 `li:has(~ li.now)`(지금 문항 앞) · 세트 끝(`.setOver`)이면 전부 — 정답률이 낮은 문항(`.low`)은 빨강 그대로.
+- 세트 끝 남색 카드: 제목에 `· n문항`(`live.items` 수), 숫자 칸 `#setDoneStats`(`aria-hidden`) — `renderSetDone` 이 이미 쓰던 `accuracy_by_track` 으로만 그린다. 새 계산 · 서버 호출 없음.
+  읽는 글은 그대로 `#setDoneSummary`. "많이 헷갈린 짝" 칸은 수업 상태에 없는 값(결과 조회가 필요)이라 넣지 않았다.
+- 문제 세트: 계획이 나오면 카드 안을 두 칸(만들기 | 만든 계획 · 검증)으로. 승인 바는 남색 20px 떠 있는 바, [승인 · 이 세트로 수업하기] 노랑, [거부] 흰 바탕 빨강 글자.
+- 결과: 버튼 묶음 줄을 한 카드로, 묶음 안 선택 파랑 채움, 새로고침 48px 원. 행렬은 칸 사이 4px · 8px 모서리 · 틀림 노랑 2px.
+  **설정 혼동쌍 칸은 남색 테두리 그대로(2px)** — 명세는 `--letter-edge` 1.5px 이지만 범례 글이 "진한 남색 테두리" 라 문구를 바꾸지 않으려고 색을 남겼다.
+- 테스트: 바꾼 것 없음.
+- 검토 뒤: 문항 진행 줄의 "끝" 은 `li:not(.low):has(~ li.now)` — 정답률 낮은 칸이 진행 중에도 빨강으로 남는다. 초록 글자는 `--green-edge`(`--ok-bg` 위 6.1:1, `--green` 은 4.26).
+  노랑은 한 화면에 하나 — 강조가 아닐 때의 [정답 공개](꺼짐 · 정답 공개 뒤)는 흰 보조 버튼, 승인 바가 떠 있으면 [랜덤 3문항] 은 흰 바탕 남색 테두리
+  (명세 C4 는 둘 다 강조로 적었지만 3.2 "한 화면에 강조는 하나" 를 따랐다). 강조할 버튼이 없으면 "지금 누를 것" 도 숨긴다.
+  세트 끝 숫자 칸이 트랙을 섞지 않고 수업 상태로만 그리는 것을 `test_the_set_end_stat_boxes_draw_each_track_apart_from_the_live_state` 로 고정(새 테스트, 기존 테스트는 바꾸지 않았다).

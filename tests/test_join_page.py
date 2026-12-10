@@ -1165,3 +1165,15 @@ console.log(JSON.stringify(out));
         "세트가 끝났습니다. 다음 세트를 만들거나 결과를 보거나 수업을 끝내세요.",
         "오늘 수업이 끝났습니다. 결과를 보거나 새 수업을 여세요.",
     ]
+
+
+def test_the_set_end_stat_boxes_draw_each_track_apart_from_the_live_state(client):
+    """§109 AF2 — 세트 끝 숫자 칸은 판별 · 단어를 따로(트랙을 섞지 않는다) 이미 받은 수업 상태로만 그린다. 서버 호출 없음, 읽는 글은 요약."""
+    station = _page(client, "/station.html")
+    assert '<ul class="setStats" id="setDoneStats" aria-hidden="true" hidden></ul>' in station
+    done = _station_fn(station, "renderSetDone")
+    stats = done[done.index('const stats = el("setDoneStats");'):done.index("stats.hidden = stats.children.length === 0;")]
+    assert 'for (const track of ["discrimination", "word"]) {' in stats
+    assert "(live.accuracy_by_track || {})[track]" in stats and "(live.judged_by_track || {})[track]" in stats
+    assert "fetch(" not in done and "api(" not in done
+    assert 'el("setDoneStats").hidden = true;' in done.split("if (!done) return;")[0]
