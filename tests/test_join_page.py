@@ -466,3 +466,38 @@ def test_a_pending_plan_gets_a_bar_at_the_bottom_with_its_decision(client):
     assert "PLAN_TEN_CHECKS.length" in bar and station.count('"recent_duplicate", "estimated_seconds",\n];') == 1
     verdict = station[station.index("function renderVerdict(plan) {"):]
     assert "renderPlanBar();" in verdict[:verdict.index("\n}\n")]
+
+
+def test_a_wrong_answer_says_how_many_letters_were_off(client):
+    """학생 정답 공개(오답) 제목 (§100) — 같은 길이에서 한 글자만 다르면 "아깝다! 한 글자가 달랐어요", 여럿이면 "n글자가 달랐어요".
+    잘못된 경우 — 글자 수가 다르거나 순서만 바뀐 답은 "아쉬워요" 그대로. 함수를 node 로 실제로 돌린다."""
+    import json
+    import shutil
+    import subprocess
+
+    node = shutil.which("node")
+    assert node, "node 가 없어 학생 화면 함수를 돌릴 수 없다 (verify 에는 node 가 필요하다)"
+    join = _page(client, "/join.html")
+    start = join.index("function wrongTitle(answer, expected) {")
+    body = join[start:join.index("\n}\n", start) + 2]
+    cases = [["VWB", "VWL"], ["BVW", "VWL"], ["VW", "VWL"], ["WVL", "VWL"], ["", "VWL"]]
+    script = body + f"\nconsole.log(JSON.stringify({json.dumps(cases)}.map(([a, e]) => wrongTitle(a, e))));"
+    result = subprocess.run([node, "-e", script], capture_output=True, text=True, encoding="utf-8")
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout) == [
+        "아깝다! 한 글자가 달랐어요", "3글자가 달랐어요", "아쉬워요", "아쉬워요", "아쉬워요",
+    ]
+
+
+def test_an_empty_request_still_makes_a_plan_and_a_dim_pair_button_says_why(client):
+    """③ 1:1 에서 요청 칸이 비면 기본 요청 문장으로 만든다(아무 반응 없이 멈추지 않게), 이름이 비면 칸 옆에 적는다.
+    ④ [두 글자 비교 시범] 이 꺼져 있으면 까닭 한 줄 (§100)."""
+    station = _page(client, "/station.html")
+    create = station[station.index("async function createPlan() {"):]
+    create = create[:create.index("\n}\n")]
+    assert 'el("planNote").textContent = "요청을 입력하세요."' not in create
+    assert "request = room.id ? CLASS_REQUEST_EXAMPLE : RX_REQUEST_EXAMPLE;" in create
+    assert 'el("planLearnerNote").hidden = Boolean(learner);' in create
+    assert 'id="planLearnerNote" hidden>학습자 이름을 적어 주세요<' in station
+    assert 'id="livePairNote" hidden>정답 공개 뒤 틀린 답이 나오면 켜져요<' in station
+    assert 'el("livePairNote").hidden = !open || !el("livePair").disabled;' in station

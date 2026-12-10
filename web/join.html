@@ -768,13 +768,24 @@ async function submitAnswer() {
 
 // ------------------------------------------------------------------ 공개 · 끝 · 내 기록
 
+/** 틀린 답의 제목 (§100). 글자 수가 같고 순서만 바뀐 것이 아니면 다른 자리 수를 센다. 글자 수가 다르거나 순서만 바뀌었으면 "아쉬워요". */
+function wrongTitle(answer, expected) {
+  answer = answer || "";
+  expected = expected || "";
+  const sameLetters = [...answer].sort().join("") === [...expected].sort().join("");
+  if (answer.length !== expected.length || sameLetters) return "아쉬워요";
+  let differ = 0;
+  for (let i = 0; i < expected.length; i++) if (answer[i] !== expected[i]) differ += 1;
+  return differ === 1 ? "아깝다! 한 글자가 달랐어요" : `${differ}글자가 달랐어요`;
+}
+
 function renderReveal(result) {
   if (!result) return;
   const correct = result.result === "correct";
   const missed = result.result === "no_answer";
   el("verdictBadge").textContent = correct ? "✓" : "!";
   el("verdictBadge").classList.toggle("wrong", !correct);
-  el("verdictTitle").textContent = correct ? "맞았어요!" : missed ? "이번엔 답을 못 냈어요" : "아쉬워요";
+  el("verdictTitle").textContent = correct ? "맞았어요!" : missed ? "이번엔 답을 못 냈어요" : wrongTitle(result.answer, result.expected);
   const compare = el("compare");
   clear(compare);
   const row = (label, text, mark) => {

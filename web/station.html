@@ -1856,12 +1856,13 @@
               <label for="planLearner" id="planLearnerLabel">학습자 이름</label>
               <input type="text" id="planLearner" autocomplete="off" list="learners">
               <datalist id="learners"></datalist>
+              <p class="note" id="planLearnerNote" hidden>학습자 이름을 적어 주세요</p>
               <p class="hint" id="planLearnerHint">학습자 화면에서 쓴 이름과 같아야 그 기록으로 계획합니다. 기록이 있는 이름은 입력하면 목록에 나옵니다.</p>
             </div>
             <div>
               <label for="request">요청</label>
               <textarea id="request" placeholder="예: V와 W가 계속 헷갈린다고 한다. 그 둘을 집중적으로 보고 단어로 마무리해 줘."></textarea>
-              <p class="hint">무엇을 연습시키고 싶은지 평소 말로 적습니다. AI 는 글자·단어·유지 시간까지만 정하고, 손가락 각도는 다루지 않습니다.</p>
+              <p class="hint">비워 두면 기본 요청 문장으로 만듭니다. 무엇을 연습시키고 싶은지 평소 말로 적습니다. AI 는 글자·단어·유지 시간까지만 정하고, 손가락 각도는 다루지 않습니다.</p>
             </div>
             <div class="pair">
               <div>
@@ -2080,6 +2081,7 @@ end_session(session_id=1)
             <button class="primary" type="button" id="livePresent" disabled>보여주기</button>
             <button type="button" id="liveReplay" disabled>천천히 한 번 더</button>
             <button type="button" id="livePair" disabled>두 글자 비교 시범</button>
+            <span class="note" id="livePairNote" hidden>정답 공개 뒤 틀린 답이 나오면 켜져요</span>
             <button class="reveal" type="button" id="liveReveal" disabled>정답 공개</button>
             <button class="danger" type="button" id="liveStop" disabled>손 멈추기</button>
             <button type="button" id="liveNext" disabled>다음 문항 →</button>
@@ -4058,6 +4060,8 @@ const CLASS_TARGET_HINT = "수업이 열려 있어 반 전체 문제 세트로 �
 const CLASS_SET_DEFAULT = { discrimination: 8, word: 4 };
 // 반 전체 세트의 기본 유지 시간(보통 1.6초, 시안). 화면의 기본값일 뿐 — 서버가 설정 범위로 자른다 (§79)
 const CLASS_HOLD_DEFAULT_MS = 1600;
+// 1:1 에서 요청 칸이 비었을 때 쓰는 기본 요청 (§100)
+const RX_REQUEST_EXAMPLE = "이 학습자의 기록에서 약점 쌍을 조금 더 넣고, 단어로 마무리해 줘.";
 const CLASS_REQUEST_EXAMPLE = "반 전체 기본 연습이에요. 모든 글자를 고르게 보여 주고, 헷갈리기 쉬운 짝(V·W 등)을 조금 더 넣은 뒤 단어로 마무리해 줘.";
 
 function classTargetName() {
@@ -4116,9 +4120,19 @@ function planLearnerName() {
 async function createPlan() {
   clearPlanFailure();
   const learner = planLearnerName();
-  const request = el("request").value.trim();
-  if (!learner) { el("planNote").textContent = "학습자 이름을 입력하세요."; return; }
-  if (!request) { el("planNote").textContent = "요청을 입력하세요."; return; }
+  // 이름이 없으면 칸 옆에 적고 그 칸으로 — 버튼 옆 한 줄만으로는 눈에 띄지 않았다 (§100)
+  el("planLearnerNote").hidden = Boolean(learner);
+  if (!learner) {
+    el("planNote").textContent = "학습자 이름을 입력하세요.";
+    el("planLearner").focus();
+    return;
+  }
+  // 요청이 비어 있으면 기본 요청 문장으로 만든다 — 아무 반응 없이 멈추지 않게 (§100)
+  let request = el("request").value.trim();
+  if (!request) {
+    request = room.id ? CLASS_REQUEST_EXAMPLE : RX_REQUEST_EXAMPLE;
+    el("request").value = request;
+  }
 
   el("planBtn").disabled = true;
   el("planNote").textContent = "계획을 만들고 있습니다… (모델 호출에 20초 안팎 걸립니다)";
@@ -4444,6 +4458,7 @@ async function decide(action) {
 function setDecideEnabled(enabled) {
   el("approveBtn").disabled = !enabled;
   el("rejectBtn").disabled = !enabled;
+  renderPlanBar();  // 고정 바도 같이 꺼진다 — 요청이 오가는 동안 켜져 보이지 않게 (§99)
 }
 
 // --------------------------------------------------------------------- //
@@ -5053,6 +5068,7 @@ async function startClassWithPlan() {
     if (!sure || room.id !== id || !teacher.plan) return;
   }
   el("classApproveBtn").disabled = true;
+  renderPlanBar();  // 고정 바도 같이 꺼진다 (§99)
   try {
     // 세트 전체의 유지 시간 — ③ 에서 고른 속도. 서버가 설정 범위로 자른다 (§79)
     const speed = document.querySelector('input[name="classSpeed"]:checked');
@@ -5175,6 +5191,8 @@ function renderLive(live) {
   el("liveHideBtn").disabled = !open;
   el("liveReplay").disabled = !open || live.attempt !== 1 || !["answering", "reveal"].includes(phase);
   el("livePair").disabled = !open || phase !== "reveal" || !(live.wrong_pairs || []).length;
+  // 꺼져 있으면 까닭 한 줄 (§100). 수업이 없으면 모든 조작이 꺼져 있으니 적지 않는다
+  el("livePairNote").hidden = !open || !el("livePair").disabled;
   el("liveReveal").disabled = !open || phase !== "answering";
   el("liveStop").disabled = !open || !["moving", "answering", "ready"].includes(phase);
   // 답 받는 중에는 [다음] 을 끈다 — 정답 공개 없이 넘어가면 학생이 정답을 못 본다 (서버도 공개부터 한다)
