@@ -50,7 +50,7 @@ from server.db import (
     TrainingSession,
     get_or_create_learner,
 )
-from server.device import DeviceAdapter
+from server.device import DeviceAdapter, DeviceBusyError
 from server.safety import SafetyGate, SessionLock
 from server.session import INPUT_MODES, SessionError, SessionPlan, drive_demo, drive_item
 from server.study import REFERENCE_POSES, StudySchemaOutdatedError
@@ -263,6 +263,7 @@ class Classroom:
         self.item_stats: Dict[Tuple[int, int], Dict[str, object]] = {}
         # 끝난 세트 수, 이 수업에서 연 학생 기록 세션 전부 — "오늘 수업" 결과의 범위 (§78)
         self.sets_done = 0
+        self._drive_tick = 0
         # 세트 도중에 수업을 끝냈다 — 끝까지 가지 못한 그 세트도 수업 끝 요약에 센다 (§96)
         self.cut_set = False
         self.record_session_ids: List[int] = []
@@ -317,13 +318,20 @@ class Classroom:
                 self._close_row(student.session_id, status)
             session_id = self.teacher_session_id
             self.teacher_session_id = None
-        if session_id is not None:
-            self._close_row(session_id, status)
-            try:
-                self._device.safe()
-            finally:
-                self._lock.release(session_id)
-        self._emit_phase()
+        try:
+            if session_id is not None:
+                self._close_row(session_id, status)
+                try:
+                    try:
+                        self._device.safe()
+                    except DeviceBusyError:
+                        # 손이 움직이는 중에 끝냈다(세트 도중 · 시범 중) — 즉시 정지(안전 자세)로 (§103).
+                        # 예전에는 여기서 500 이 나고 학생 화면에 수업 끝이 알려지지 않았다
+                        self._device.stop()
+                finally:
+                    self._lock.release(session_id)
+        finally:
+            self._emit_phase()  # 장치가 실패해도 학생 · 교사 화면은 수업 끝을 안다
 
     # ------------------------------------------------------------------ #
     # 학생
@@ -514,6 +522,8 @@ class Classroom:
             self._letter, self._letter_total = 1, len(item.letters)
             # 멈춘 뒤 같은 시도를 다시 보여 주면 앞 워커가 아직 돌 수 있다 — 번호는 이 보여 주기의 것만
             shown_tick = self._tick
+            # 구동 번호 — 보여 주기마다만 오른다(`_tick` 은 자동 켜기 · 끄기에도 오른다). 실패가 이 구동의 것인지 가린다 (§103)
+            self._drive_tick = shown_tick
         self._emit_phase()
         self._emit_letter(shown_tick)
 
@@ -544,6 +554,11 @@ class Classroom:
                 code = getattr(exc, "code", "DEVICE_FAILED")
                 logger.warning("class %s item %s was not presented: %s", self.class_id, seq, exc)
                 with self._guard:
+                    if self._drive_tick != shown_tick or self.phase == Phase.FINISHED:
+                        # (수업을 끝내며 손을 즉시 정지했으면 그 구동의 실패는 알릴 것이 없다)
+                        # 그사이 멈추고(잠깐 멈추기 · 비상 정지) 다시 보여 주기 시작했다 — 이 실패는 멈춘 앞 구동의 것이다.
+                        # 새 구동을 멈춤으로 되돌리지 않는다 (§103)
+                        return
                     if self.phase == Phase.MOVING:
                         self.phase = Phase.PAUSED
                 self._publish("teacher", {"type": "error", "code": code, "detail": str(exc)})

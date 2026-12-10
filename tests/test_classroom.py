@@ -16,7 +16,7 @@ from server.db import Database, Item, Learner, TrainingSession
 from server.device.mock import MockDevice
 from server.routes import build_station, class_channel, create_app
 from server.safety import LockNotHeldError, RateLimitError, UnsupportedLettersError
-from server.session import drive_item
+from server.session import SessionError, drive_item
 from server.stats import track_summary
 from tests.conftest import REAL_POSES, REAL_WORDS
 
@@ -1231,3 +1231,102 @@ def test_a_waiting_student_hears_at_once_when_a_classmate_joins(station, app, te
                 inbox.get_nowait()
             _join(c, class_id, "20261035", "김민지")  # 같은 학생이 다른 기기로
             assert next_roster()["count"] == 2
+
+
+def test_a_stopped_drive_failing_late_does_not_pause_the_new_one(station, app, teacher, monkeypatch):
+    """잘못된 순서 — [잠깐 멈추기] 직후 [보여주기] 를 누르면, 멈춘 앞 구동이 뒤늦게 실패해도 새 구동을 멈춤으로 되돌리지 않는다 (§103).
+    직접 눌러 본 확인에서 [보여주기] 를 한 번 더 눌러야 했다."""
+    import server.classroom as classroom_module
+
+    class_id, plan_id = _open_and_plan(teacher, discrimination=1, word=0)
+    room = station.classes[class_id]
+    queued = []
+    room._background = queued.append  # 구동을 바로 돌리지 않고 쌓아 둔다 — 순서를 테스트가 정한다
+    real = classroom_module.drive_item
+    calls = []
+
+    def drive(*args, **kwargs):
+        calls.append(1)
+        if len(calls) == 1:
+            raise SessionError("stopped by the teacher")  # 멈춘 앞 구동
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(classroom_module, "drive_item", drive)
+    with _student(app, 1) as a:
+        _join(a, class_id, "20261034", "김민지")
+        teacher.post(f"/api/class/{class_id}/auto", json={"enabled": False})
+        assert teacher.post(f"/api/class/{class_id}/start", json={"plan_id": plan_id}).status_code == 200
+        assert teacher.post(f"/api/class/{class_id}/stop").status_code == 200
+        assert teacher.post(f"/api/class/{class_id}/present").status_code == 200
+        assert len(queued) == 2
+        queued[0]()  # 앞 구동이 이제야 실패한다
+        assert room.phase == Phase.MOVING
+        queued[1]()
+        assert room.phase == Phase.ANSWERING
+
+
+def test_ending_the_class_while_the_hand_moves_stops_it_and_tells_everyone(station, app, teacher, monkeypatch):
+    """잘못된 순서 — 손이 움직이는 중에 [수업 끝내기]. 안전 자세 이동이 "움직이는 중" 으로 거부되면 즉시 정지로 손을 쉬게 하고,
+    수업은 끝나고(200), 학생 채널에 끝 단계가 간다 (§103). 직접 눌러 본 확인에서 500 이 났다."""
+    from server.device import DeviceBusyError
+
+    class_id, plan_id = _open_and_plan(teacher, discrimination=1, word=0)
+    room = station.classes[class_id]
+    queued = []
+    room._background = queued.append  # 구동을 돌리지 않는다 — 손이 움직이는 중인 채로 둔다
+    with _student(app, 1) as a:
+        token = _join(a, class_id, "20261034", "김민지")
+        teacher.post(f"/api/class/{class_id}/auto", json={"enabled": False})
+        teacher.post(f"/api/class/{class_id}/start", json={"plan_id": plan_id})
+        assert room.phase == Phase.MOVING
+        stops = []
+
+        def busy():
+            raise DeviceBusyError("device is already moving")
+
+        monkeypatch.setattr(station.device, "safe", busy)
+        real_stop = station.device.stop
+        monkeypatch.setattr(station.device, "stop", lambda: (stops.append(1), real_stop()))
+        response = teacher.post(f"/api/class/{class_id}/end")
+        assert response.status_code == 200, response.text
+        assert response.json()["phase"] == Phase.FINISHED and stops == [1]
+        assert station.lock.holder() is None
+        assert a.get(f"/api/class/{class_id}/me", params={"token": token}).json()["phase"] == Phase.FINISHED
+        assert any(e.get("type") == "phase" and e.get("phase") == Phase.FINISHED for e in _students_events(station, class_id))
+        # 끝내며 멈춘 그 구동이 이제 실패해도 끝난 수업의 교사 화면에 오류를 띄우지 않는다
+        import server.classroom as classroom_module
+
+        def refused(*args, **kwargs):
+            raise SessionError("the motion was cancelled")
+
+        monkeypatch.setattr(classroom_module, "drive_item", refused)
+        queued[0]()
+        teacher_events = list(station.hub._recent.get(class_channel(class_id, "teacher"), []))
+        assert not any(e.get("type") == "error" for e in teacher_events)
+        assert room.phase == Phase.FINISHED
+
+
+def test_a_real_drive_failure_still_pauses_even_after_auto_was_toggled(station, app, teacher, monkeypatch):
+    """§103 의 반대쪽 — 같은 구동이 실제로 실패하면(장치 · 게이트) 손이 움직이는 중에 자동을 켜고 껐더라도 멈춤 + 교사 오류 이벤트가 나간다.
+    오래된 구동의 실패만 버린다."""
+    import server.classroom as classroom_module
+
+    class_id, plan_id = _open_and_plan(teacher, discrimination=1, word=0)
+    room = station.classes[class_id]
+    queued = []
+    room._background = queued.append
+
+    def drive(*args, **kwargs):
+        raise SessionError("the device refused")
+
+    monkeypatch.setattr(classroom_module, "drive_item", drive)
+    with _student(app, 1) as a:
+        _join(a, class_id, "20261034", "김민지")
+        teacher.post(f"/api/class/{class_id}/auto", json={"enabled": False})
+        teacher.post(f"/api/class/{class_id}/start", json={"plan_id": plan_id})
+        assert room.phase == Phase.MOVING
+        teacher.post(f"/api/class/{class_id}/auto", json={"enabled": True})  # 손이 움직이는 중에 자동을 켠다
+        queued[0]()
+    assert room.phase == Phase.PAUSED
+    teacher_events = list(station.hub._recent.get(class_channel(class_id, "teacher"), []))
+    assert any(e.get("type") == "error" for e in teacher_events)

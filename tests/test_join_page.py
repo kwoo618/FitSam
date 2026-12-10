@@ -589,3 +589,14 @@ console.log(JSON.stringify(out));
         "other tab": [], "no class": [], "held key": [], "hangul r": ["liveReplay"],
         "space on estop": [], "space on reveal": ["liveReveal"],
     }
+
+
+def test_a_refused_drive_is_shown_on_the_live_screen(client):
+    """손을 보여 주지 못했을 때(예: [잠깐 멈추기] 직후 [보여주기] — 안전 게이트의 최소 간격) 서버의 교사 채널 오류를 ④ 에 적는다 (§103).
+    예전에는 단계만 멈춤으로 돌아가고 아무 말이 없었다."""
+    station = _page(client, "/station.html")
+    attach = station[station.index("function attachClass(id) {"):]
+    attach = attach[:attach.index("\n}\n")]
+    assert 'if (event && event.type === "error") {' in attach
+    assert "손을 보여 주지 못했습니다 (${event.code}). 잠시 뒤 [보여주기] 를 다시 누르세요." in attach
+

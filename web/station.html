@@ -4815,7 +4815,18 @@ function attachClass(id) {
   const scheme = location.protocol === "https:" ? "wss" : "ws";
   if (room.socket) room.socket.close();
   room.socket = new WebSocket(`${scheme}://${location.host}/ws/class/${id}`);
-  room.socket.onmessage = () => refreshClass();
+  room.socket.onmessage = (message) => {
+    // 손을 보여 주지 못했으면(안전 게이트 거부 · 장치 실패) 서버가 교사 채널에 오류를 보낸다 — 단계만 멈춤으로 돌아가고
+    // 화면에는 아무것도 없었다. ④ 에 까닭을 적는다. 코드는 그대로 둔다 (§57 — 교사는 코드를 본다, §103)
+    try {
+      const event = JSON.parse(message.data);
+      if (event && event.type === "error") {
+        el("liveError").textContent = `손을 보여 주지 못했습니다 (${event.code}). 잠시 뒤 [보여주기] 를 다시 누르세요.`;
+        el("liveError").hidden = false;
+      }
+    } catch (error) { /* 다른 이벤트 */ }
+    refreshClass();
+  };
   clearInterval(room.beat);
   room.beat = setInterval(classHeartbeat, CLASS_HEARTBEAT_MS);
   refreshClass();  // 처음 받은 단계(대기 · 세트 끝)에서 로봇손 상태를 다시 읽는다 (§80)
