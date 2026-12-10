@@ -327,7 +327,9 @@ def test_the_live_controls_follow_the_order_of_an_item(client):
     render = station[station.index("function renderLive("):]
     render = render[:render.index("\n}\n")]
     assert 'el("liveNext").disabled = !open || !["reveal", "ready", "paused"].includes(phase);' in render
-    assert '"다시 보여주기"' in render and 'el("liveAgainNote").hidden' in render
+    # §101 에서 [다시 보여주기] 를 없앴다 — 답 받는 중에는 [천천히 한 번 더] 만, [보여주기] 는 숨는다 (대상을 옮김, 지우지 않음)
+    assert '"다시 보여주기"' not in render and 'el("liveAgainNote").hidden' in render
+    assert 'el("livePresent").hidden = !presentable;' in render
     assert 'el("liveHideBtn").disabled = !open;' in render
     assert "if (!open) live = null;" in render
     action = station[station.index("async function classAction("):]
@@ -501,3 +503,23 @@ def test_an_empty_request_still_makes_a_plan_and_a_dim_pair_button_says_why(clie
     assert 'id="planLearnerNote" hidden>학습자 이름을 적어 주세요<' in station
     assert 'id="livePairNote" hidden>정답 공개 뒤 틀린 답이 나오면 켜져요<' in station
     assert 'el("livePairNote").hidden = !open || !el("livePair").disabled;' in station
+
+
+def test_overlapping_buttons_are_trimmed(client):
+    """겹치는 버튼 정리 (§101). ④ [손 멈추기] → [잠깐 멈추기] + 한 줄 설명, 머리 줄 [비상 정지] 는 그대로. [보여주기] 는 자동이 꺼진 준비 ·
+    멈춤 뒤에만 — 잘못된 순서(답 받는 중 · 자동 진행 중 준비)에는 숨는다. 교사 머리 줄에 [학습자 모드로] 없음(1:1 탭 버튼만).
+    ① [모의 손 화면 열기] 는 기술 정보 안. ⑤ [다음 세트 요청 문장 만들기] 는 숨김(자리 · 코드는 남김)."""
+    station = _page(client, "/station.html")
+    assert 'id="liveStop" disabled>잠깐 멈추기</button>' in station and ">손 멈추기<" not in station
+    assert 'id="liveStopNote">[잠깐 멈추기] — 학생 화면에 "잠깐 멈췄어요" 가 뜹니다. [보여주기] 로 그 문항을 이어서 합니다.<' in station
+    assert 'id="estopBtn">비상 정지</button>' in station
+    render = station[station.index("function renderLive("):]
+    render = render[:render.index("\n}\n")]
+    assert 'const presentable = open && live && ((phase === "ready" && !live.auto) || phase === "paused");' in render
+    assert 'body[data-mode="teacher"] .modeSwitch { display: none; }' in station
+    assert 'id="rxLearnerBtn" type="button">학습자 모드로</button>' in station
+    raw = station[station.index("<summary>기술 정보 — 전기팀·개발자용</summary>"):]
+    raw = raw[:raw.index("</details>")]
+    assert 'id="mockhandBtn"' in raw
+    assert 'id="nextPrepDraft" type="button" disabled hidden>' in station
+

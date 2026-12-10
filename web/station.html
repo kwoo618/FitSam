@@ -153,7 +153,7 @@
   body[data-mode="teacher"] .navTool { border-color: var(--letter-line); color: var(--navy); }
   body[data-mode="teacher"] .navNote { color: var(--text-3); }
   body[data-mode="teacher"] .modeSwitch button { color: var(--blue); }
-  /* 교사 머리 줄은 **한 줄** — 로고 · 탭 · 비상 정지 · [학습자 모드로](작은 링크). 1366 폭에서도 줄바꿈 없음 (시안).
+  /* 교사 머리 줄은 **한 줄** — 로고 · 탭 · 비상 정지([학습자 모드로] 는 1:1 탭으로 옮겼다, §101). 1366 폭에서도 줄바꿈 없음 (시안).
      머리(로고)와 탭 줄을 한 격자 줄에 나란히 둔다. 글자 수 배지는 교사 시안에 없다. */
   body[data-mode="teacher"] .shell { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto 1fr; }
   body[data-mode="teacher"] .topbar { grid-column: 1; display: flex; height: 70px; padding: 0 var(--sp-4) 0 var(--sp-6); position: sticky; top: 0; z-index: 5; }
@@ -1019,6 +1019,8 @@
   #askDialog p { margin: 0 0 var(--sp-4); font-weight: 700; line-height: 1.5; }
   /* 수업이 열려 있으면 머리 줄 [학습자 모드로] 를 숨긴다 — 1:1 탭의 버튼으로만 (§92) */
   body[data-mode="teacher"].classOpen #modeBtn { display: none; }
+  /* 교사 머리 줄에는 [학습자 모드로] 를 두지 않는다 — 개별 처방 (1:1) 탭의 버튼으로만 (§101) */
+  body[data-mode="teacher"] .modeSwitch { display: none; }
   #teacherMode .card {
     background: #fff;
     border: 1px solid var(--letter-line);
@@ -1709,19 +1711,19 @@
         <details class="internal">
           <summary>기술 정보 — 전기팀·개발자용</summary>
           <dl class="raw" id="stationRaw"></dl>
+          <!-- 통합하지 않는다. 손을 보면서 화면을 조작하려면 창이 따로 있어야 한다. ② 손 그림과 TV 에 이미 손이 나오므로
+               기술 정보 안에 둔다 (§101). 실기가 붙으면 실물을 보므로 발표 폴백일 때만 띄운다 (PRD 6.3) -->
+          <button class="wide" type="button" id="mockhandBtn" title="실물 손이 없을 때 화면에 그린 손을 새 창으로 띄웁니다">모의 손 화면 열기 (실물이 없을 때)</button>
+          <p class="note" id="mockhandNote"></p>
         </details>
         <details class="explain">
           <summary>이 상태는 언제 읽나요</summary>
           <p class="note">
             교사 모드에 들어올 때, 실시간 로그가 붙을 때, [승인] · [거부] · [하던 것 끝내고 손 놓기] 를 누른 뒤에
             읽은 상태입니다. 그 밖에는 저절로 바뀌지 않습니다 — 학습자가 훈련을 마쳐도 이 줄은 그대로이니,
-            다시 읽으려면 [학습자 모드로] 갔다가 돌아옵니다. 손이 움직이지 않으면 여기부터 봅니다.
+            다시 읽으려면 개별 처방 (1:1) 탭의 [학습자 모드로] 로 갔다가 돌아옵니다. 손이 움직이지 않으면 여기부터 봅니다.
           </p>
         </details>
-        <!-- 통합하지 않는다. 손을 보면서 화면을 조작하려면 창이 따로 있어야 한다.
-             실기가 붙으면 실물을 보므로 발표 폴백일 때만 띄운다 (PRD 6.3) -->
-        <button class="wide" type="button" id="mockhandBtn" title="실물 손이 없을 때 화면에 그린 손을 새 창으로 띄웁니다">모의 손 화면 열기 (실물이 없을 때)</button>
-        <p class="note" id="mockhandNote"></p>
         </section>
 
         <div class="card" aria-labelledby="classOpenTitle">
@@ -1791,7 +1793,7 @@
             <li>기록은 학번 기준입니다. 학번을 잘못 넣으면 다른 학생 기록이 되니 처음 한 번 확인해 주세요.</li>
             <li>로봇손은 이 교사 PC에서 교사로 들어온 화면에서만 움직입니다. 학생 기기로는 교사로 들어올 수 없습니다. 지금 비밀번호는 정식 인증이 아닌 임시 인증입니다.</li>
             <li>수업 중에는 서버를 끄지 마세요. 승인을 기다리던 계획이 사라집니다.</li>
-            <li>실물 로봇손이 고장 나면 모의 손 화면으로 이어갑니다. 수업 전에 미리 열어 두세요.</li>
+            <li>실물 로봇손이 고장 나면 모의 손 화면으로 이어갑니다(① 로봇손 상태 › 기술 정보 안의 [모의 손 화면 열기]). 수업 전에 미리 열어 두세요.</li>
             <li>손이 이상하게 움직이면 화면 맨 위 빨간 [비상 정지]를 누르세요.</li>
           </ol>
         </div>
@@ -2083,11 +2085,13 @@ end_session(session_id=1)
             <button type="button" id="livePair" disabled>두 글자 비교 시범</button>
             <span class="note" id="livePairNote" hidden>정답 공개 뒤 틀린 답이 나오면 켜져요</span>
             <button class="reveal" type="button" id="liveReveal" disabled>정답 공개</button>
-            <button class="danger" type="button" id="liveStop" disabled>손 멈추기</button>
+            <button class="danger" type="button" id="liveStop" disabled>잠깐 멈추기</button>
             <button type="button" id="liveNext" disabled>다음 문항 →</button>
           </div>
-          <!-- 답 받는 중의 두 "다시" — 차이를 한 줄로 -->
-          <p class="note" id="liveAgainNote" hidden>[다시 보여주기] 는 같은 속도로 한 번 더(기록은 그대로), [천천히 한 번 더] 는 느리게 또박또박 보여 주고 두 번째 답으로 따로 기록합니다.</p>
+          <!-- [잠깐 멈추기] 는 이 수업만 멈춘다 — 머리 줄 [비상 정지] 와 다르다 (§101) -->
+          <p class="note" id="liveStopNote">[잠깐 멈추기] — 학생 화면에 "잠깐 멈췄어요" 가 뜹니다. [보여주기] 로 그 문항을 이어서 합니다.</p>
+          <!-- 답 받는 중에는 [천천히 한 번 더] 만 — [다시 보여주기] 는 없앴다 (§101) -->
+          <p class="note" id="liveAgainNote" hidden>[천천히 한 번 더] 는 느리게 또박또박 보여 주고 두 번째 답으로 따로 기록합니다.</p>
           <p class="note" id="liveAutoNote" role="status" hidden>자동 진행을 멈췄어요. 다시 켜려면 위 [자동 다시 켜기].</p>
           <p class="error" id="liveError" hidden></p>
         </div>
@@ -2198,8 +2202,8 @@ end_session(session_id=1)
         <ol class="rank" id="nextPrepPairs"></ol>
         <p class="empty" id="nextPrepEmpty">아직 틀린 쌍이 없습니다.</p>
         <div class="row">
-          <!-- 자리만. 다음 세트 요청 문장을 자동으로 쓰는 기능은 아직 없다 -->
-          <button id="nextPrepDraft" type="button" disabled>다음 세트 요청 문장 만들기 (준비 중)</button>
+          <!-- 자리만. 다음 세트 요청 문장을 자동으로 쓰는 기능은 아직 없다 — 늘 꺼져 있어 미완성으로 보여 숨긴다 (§101) -->
+          <button id="nextPrepDraft" type="button" disabled hidden>다음 세트 요청 문장 만들기 (준비 중)</button>
         </div>
       </div>
       <div class="card" id="studentDetail" hidden>
@@ -4070,6 +4074,8 @@ function classTargetName() {
 
 /** ③ 대상 칸 — 수업이 열려 있으면 "반 전체 (반 이름)" 으로 잠그고, 닫히면 학습자 이름 칸으로 되돌린다. */
 function renderPlanTarget() {
+  // 수업이 열려 대상이 반 전체로 잠기면 이름 칸 안내는 쓸모가 없다
+  if (room.id) el("planLearnerNote").hidden = true;
   const input = el("planLearner");
   const open = Boolean(room.id);
   if (open) {
@@ -4123,7 +4129,7 @@ async function createPlan() {
   // 이름이 없으면 칸 옆에 적고 그 칸으로 — 버튼 옆 한 줄만으로는 눈에 띄지 않았다 (§100)
   el("planLearnerNote").hidden = Boolean(learner);
   if (!learner) {
-    el("planNote").textContent = "학습자 이름을 입력하세요.";
+    el("planNote").textContent = "";  // 까닭은 이름 칸 아래 한 곳에만
     el("planLearner").focus();
     return;
   }
@@ -5183,9 +5189,12 @@ function renderLive(live) {
   if (phase === "moving" && el("estopNote").textContent === "멈췄습니다") el("estopNote").textContent = "";
   el("liveAutoBtn").disabled = !open || !live || live.total === 0;
   el("liveAutoBtn").textContent = live && !live.auto ? "자동 다시 켜기" : "자동 멈추기";
-  el("livePresent").disabled = !open || !["ready", "paused", "answering"].includes(phase);
-  // 답 받는 중에는 같은 문항을 한 번 더 — 이름을 "다시 보여주기" 로, [천천히 한 번 더] 와의 차이를 한 줄로
-  el("livePresent").textContent = open && phase === "answering" ? "다시 보여주기" : "보여주기";
+  // [보여주기] 는 자동이 꺼진 채 문항을 처음 보여 줄 때(준비)와 [잠깐 멈추기] 뒤 이어서 할 때(멈춤)만 보인다.
+  // 답 받는 중에 한 번 더는 [천천히 한 번 더] 하나로 (§101 — §90 의 [다시 보여주기] 를 없앴다)
+  const presentable = open && live && ((phase === "ready" && !live.auto) || phase === "paused");
+  el("livePresent").hidden = !presentable;
+  el("livePresent").disabled = !presentable;
+  el("livePresent").textContent = "보여주기";
   el("liveAgainNote").hidden = !(open && phase === "answering");
   // 수업이 없으면 가릴 정답도 없다
   el("liveHideBtn").disabled = !open;
