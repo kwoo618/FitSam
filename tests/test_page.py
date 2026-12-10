@@ -6,7 +6,10 @@ ms 단위. §52 의 "혼동" 금지 테스트와 같은 방식으로 **마크업
 교사 화면은 반대로 **코드를 남긴다** (§45). 읽는 문장을 덧붙일 뿐 바꿔치지 않는다.
 """
 
+import json
 import re
+
+import pytest
 
 from tests.test_routes import _block, _learner_markup, client, station  # noqa: F401
 
@@ -273,7 +276,9 @@ def test_the_fonts_are_served_by_the_station(client):
     assert body.count(icon) == 1
     assert "<link" not in body.replace(icon, "")
     fonts = re.findall(r'url\("(fonts/[^"]+\.woff2)"\)', body)
-    assert len(fonts) >= 7
+    # v4 (§111) — Noto Sans KR 네 굵기 + Outfit. 예전 Gothic A1 · Black Han Sans 일곱 개에서 바뀜
+    assert sorted(fonts) == sorted(["fonts/NotoSansKR-Regular.woff2", "fonts/NotoSansKR-Medium.woff2", "fonts/NotoSansKR-Bold.woff2",
+                                    "fonts/NotoSansKR-Black.woff2", "fonts/Outfit.woff2"])
     for path in fonts:
         response = client.get(f"/{path}")
         assert response.status_code == 200, path
@@ -766,18 +771,84 @@ def test_late_answers_do_not_overwrite_a_newer_matrix_or_table(client):
     assert "const ticket = ++teacher.studentsLoad;" in _function(body, "loadStudents")
 
 
-def test_pages_use_only_glyphs_the_bundled_fonts_have():
-    """AJ — 화면 글꼴(Gothic A1)에 없는 기호는 Windows 에서 다른 글꼴로 바뀌어 높이 · 굵기가 어긋난다.
-    ✓ ▾ ▸ ↔ ↻ 는 쓰지 않고 CSS · SVG 로 그린다. 굵기 800 을 쓰는 화면은 ExtraBold 를 등록한다(없으면 900 으로 그려진다)."""
+# woff2 의 cmap 을 읽는 Node 스크립트 — brotli 는 Node 에 들어 있다 (Python 표준 라이브러리에는 없다).
+# 표는 WOFF2 2.0: 헤더 48바이트 → 표 목록(UIntBase128) → brotli 한 덩어리. cmap(표 번호 0)은 변환되지 않는다.
+WOFF2_CMAP_JS = r"""
+const fs = require("fs"), zlib = require("zlib");
+const b = fs.readFileSync(process.argv[2]);
+if (b.toString("latin1", 0, 4) !== "wOF2") throw new Error("not woff2");
+let p = 48;
+const base128 = () => { let v = 0; for (let i = 0; i < 5; i++) { const x = b[p++]; v = v * 128 + (x & 127); if (!(x & 128)) return v; } throw new Error("base128"); };
+const tables = [];
+for (let i = 0, n = b.readUInt16BE(12); i < n; i++) {
+  const flags = b[p++], idx = flags & 63, ver = flags >> 6;
+  if (idx === 63) p += 4;
+  const orig = base128();
+  const transformed = (idx === 10 || idx === 11) ? ver === 0 : ver !== 0;
+  tables.push({ idx, len: transformed ? base128() : orig });
+}
+const data = zlib.brotliDecompressSync(b.subarray(p, p + b.readUInt32BE(20)));
+let off = 0, cmap = null;
+for (const t of tables) { if (t.idx === 0) cmap = data.subarray(off, off + t.len); off += t.len; }
+const cps = new Set();
+for (let i = 0, n = cmap.readUInt16BE(2); i < n; i++) {
+  const so = cmap.readUInt32BE(8 + i * 8), fmt = cmap.readUInt16BE(so);
+  if (fmt === 4) {
+    const seg = cmap.readUInt16BE(so + 6), ends = so + 14, starts = ends + seg + 2, deltas = starts + seg, ros = deltas + seg;
+    for (let s = 0; s < seg; s += 2) {
+      const e = cmap.readUInt16BE(ends + s), st = cmap.readUInt16BE(starts + s), d = cmap.readUInt16BE(deltas + s), ro = cmap.readUInt16BE(ros + s);
+      for (let c = st; c <= e && c !== 0xFFFF; c++) {
+        let g = ro === 0 ? (c + d) & 0xFFFF : cmap.readUInt16BE(ros + s + ro + (c - st) * 2);
+        if (ro !== 0 && g) g = (g + d) & 0xFFFF;
+        if (g) cps.add(c);
+      }
+    }
+  } else if (fmt === 12) {
+    for (let g = 0, ng = cmap.readUInt32BE(so + 12); g < ng; g++) {
+      const q = so + 16 + g * 12;
+      for (let c = cmap.readUInt32BE(q); c <= cmap.readUInt32BE(q + 4); c++) cps.add(c);
+    }
+  }
+}
+process.stdout.write(JSON.stringify([...cps]));
+"""
+
+
+def _font_codepoints(path, tmp_path):
+    import shutil
+    import subprocess
+
+    node = shutil.which("node")
+    if node is None:
+        pytest.fail("node is not installed, so the font cmap cannot be read (this check is not skipped on purpose)")
+    script = tmp_path / "woff2_cmap.js"
+    script.write_text(WOFF2_CMAP_JS, encoding="utf-8")
+    result = subprocess.run([node, str(script), str(path)], capture_output=True, text=True, encoding="utf-8")
+    assert result.returncode == 0, result.stderr
+    return set(json.loads(result.stdout))
+
+
+def test_pages_use_only_glyphs_the_bundled_fonts_have(tmp_path):
+    """AJ → v4 (§111) — 화면 글꼴에 없는 글자는 Windows 에서 다른 글꼴로 바뀌어 높이 · 굵기가 어긋난다.
+    Noto Sans KR 은 KS X 1001 2350자 부분 글꼴이라, 화면이 쓰는 한글 · 기호가 모두 **글꼴 파일의 cmap 에 있는지** 본다.
+    ✓ ▾ ▸ ↔ ↻ 는 여전히 쓰지 않고 CSS · SVG 로 그린다. 굵기 800 을 쓰는 화면은 800 을 덮는 글꼴(Black, `800 900`)을 등록한다."""
     from pathlib import Path
 
-    web = Path(__file__).resolve().parent.parent / "web"
+    root = Path(__file__).resolve().parent.parent / "web"
+    weights = ("Regular", "Medium", "Bold", "Black")
+    covered = None
+    for weight in weights:
+        points = _font_codepoints(root / "fonts" / f"NotoSansKR-{weight}.woff2", tmp_path)
+        assert ord("가") in points and len(points) > 2350, weight  # KS X 1001 2350자 + 라틴 · 기호
+        covered = points if covered is None else covered & points
     for name in ("index.html", "join.html", "station.html", "tv.html", "mockhand.html"):
-        text = (web / name).read_text(encoding="utf-8")
+        text = (root / name).read_text(encoding="utf-8")
         # 주석은 빼고 본다 (설명 글에는 기호 이름을 적을 수 있다)
         code = re.sub(r"/\*.*?\*/|<!--.*?-->", "", text, flags=re.S)
         code = "\n".join(line for line in code.splitlines() if not line.lstrip().startswith("//"))
         for glyph in "✓▾▸↔↻":
             assert glyph not in code, (name, glyph)
+        missing = sorted({ch for ch in code if ord(ch) > 127 and ord(ch) not in covered})
+        assert not missing, (name, missing)
         if re.search(r"font(?:-weight)?:\s*800\b", code):
-            assert "GothicA1-ExtraBold.woff2" in text, name
+            assert re.search(r'font-weight:\s*800 900[^}]*NotoSansKR-Black\.woff2', text), name

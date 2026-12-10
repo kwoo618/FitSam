@@ -14,16 +14,14 @@
      - 실물 손이 없으면(모의 장치) 수업 중에 모의 손 그림을 크게 — `mockhand.html?embed=1` 을 그대로 쓴다(그리기 코드 재사용).
        모의 손은 자세 이름을 숨긴다(§41).
      - 그라데이션 · 그림자 · 흐림 없음. 글꼴은 이 서버가 낸다(외부 주소 없음). */
-  @font-face { font-family: "Gothic A1"; font-weight: 400; font-display: swap;
-               src: url("fonts/GothicA1-Regular.woff2") format("woff2"); }
-  @font-face { font-family: "Gothic A1"; font-weight: 500; font-display: swap;
-               src: url("fonts/GothicA1-Medium.woff2") format("woff2"); }
-  @font-face { font-family: "Gothic A1"; font-weight: 700; font-display: swap;
-               src: url("fonts/GothicA1-Bold.woff2") format("woff2"); }
-  @font-face { font-family: "Gothic A1"; font-weight: 800; font-display: swap;
-               src: url("fonts/GothicA1-ExtraBold.woff2") format("woff2"); }
-  @font-face { font-family: "Gothic A1"; font-weight: 900; font-display: swap;
-               src: url("fonts/GothicA1-Black.woff2") format("woff2"); }
+  @font-face { font-family: "Noto Sans KR"; font-weight: 400; font-display: swap;
+               src: url("fonts/NotoSansKR-Regular.woff2") format("woff2"); }
+  @font-face { font-family: "Noto Sans KR"; font-weight: 500; font-display: swap;
+               src: url("fonts/NotoSansKR-Medium.woff2") format("woff2"); }
+  @font-face { font-family: "Noto Sans KR"; font-weight: 700; font-display: swap;
+               src: url("fonts/NotoSansKR-Bold.woff2") format("woff2"); }
+  @font-face { font-family: "Noto Sans KR"; font-weight: 800 900; font-display: swap;
+               src: url("fonts/NotoSansKR-Black.woff2") format("woff2"); }
   @font-face { font-family: "Outfit"; font-weight: 100 900; font-display: swap;
                src: url("fonts/Outfit.woff2") format("woff2"); }
   :root {
@@ -35,6 +33,16 @@
     --muted: #5E6D84;
     --night: #172F60;
     --on-blue: #F3F8FF;
+    /* 디자인 v4 (§111, 적용명세 2.1) — 지금 값은 그대로, 없는 이름만 더한다 */
+    --line-2: #C9D8EE;   /* 카드 테두리 2px */
+    --edge: #BFD3EE;   /* 카드 · 타일 · 버튼 아래 두꺼운 테두리 (= --letter-edge) */
+    --navy-edge: #07163A;   /* 남색 판 아래 테두리 */
+    --yellow-edge: #D9B21F;   /* 노랑 버튼 · 선택 아래 테두리 */
+    --blue-edge: #1D5ADB;
+    --red-edge: #8E2235;   /* 비상 정지 아래 테두리 */
+    --green-ink: #24654F;
+    --green-line: #BFE3D3;
+    --pink-line: #F2B8C6;
   }
   * { box-sizing: border-box; }
   /* 한 화면에 — 1920×1080 · 1280×720 · 1024×768 어디서도 스크롤이 없다 (§84). 크기는 화면에 맞춰 clamp */
@@ -42,7 +50,8 @@
   body {
     display: flex; flex-direction: column;
     background: var(--bg); color: var(--navy);
-    font: 700 clamp(16px, 2.2vh, 26px)/1.4 "Gothic A1", system-ui, sans-serif;
+    font: 700 clamp(16px, 2.2vh, 26px)/1.4 "Noto Sans KR", system-ui, sans-serif;
+    word-break: keep-all;
   }
   body[data-phase="moving"] { background: var(--night); color: #fff; }
   /* 디자인 v2 (§109 AF3) — 대기 · 정답 공개 · 세트 끝 · 수업 끝은 파랑(아래 물결), 손을 보는 동안 · 답하는 동안은 밤색 */
@@ -53,7 +62,7 @@
   main { position: relative; z-index: 1; }
   header { flex: none; display: flex; align-items: center; gap: 1.5vh; height: clamp(52px, 8vh, 88px); padding: 0 3vw; background: transparent; color: #fff; }
   header img { width: clamp(36px, 5.5vh, 60px); height: auto; border-radius: 1.2vh; }
-  header h1 { margin: 0; font: 900 clamp(22px, 3.6vh, 40px)/1 "Gothic A1", sans-serif; }
+  header h1 { margin: 0; font: 900 clamp(22px, 3.6vh, 40px)/1 "Noto Sans KR", sans-serif; }
   header .latin { font: 800 clamp(12px, 1.8vh, 20px) "Outfit", sans-serif; color: #fff; letter-spacing: 0.08em; }
   header .room { margin-left: auto; padding: 0.4vh 1.6vw; border-radius: 999px; background: #fff; color: var(--navy); font-weight: 900;
     font-size: clamp(16px, 3vh, 32px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -64,7 +73,7 @@
   .join { display: flex; gap: 3vw; align-items: center; justify-content: center; }
   .join canvas { flex: none; width: min(60vh, 46vw); height: min(60vh, 46vw); padding: 3vh; image-rendering: pixelated; background: #fff; border: 0; border-radius: 4vh; }
   .join .text { min-width: 0; flex: 1; max-width: 46vw; }
-  .join .title { font: 900 clamp(32px, 9vh, 104px)/1.15 "Gothic A1", sans-serif; margin-bottom: 2vh; color: #fff; }
+  .join .title { font: 900 clamp(32px, 9vh, 104px)/1.15 "Noto Sans KR", sans-serif; margin-bottom: 2vh; color: #fff; }
   .join .text > div:nth-child(2) { color: var(--on-blue); }
   .join .address { margin-top: 2vh; font: 800 clamp(20px, min(5vh, 3vw), 64px)/1.2 "Outfit", sans-serif; color: var(--yellow); white-space: nowrap; }
   .join .count { display: inline-block; margin-top: 3vh; padding: 1vh 2vw; border-radius: 999px; background: #fff; color: var(--navy); font-size: clamp(18px, 3.4vh, 40px); font-weight: 900; }
@@ -72,7 +81,7 @@
   .progress { text-align: center; }
   .progress .seq { font: 900 clamp(32px, 7vh, 84px)/1 "Outfit", sans-serif; color: var(--yellow); }
   .progress .what { display: inline-block; margin-top: 2vh; padding: 0.6vh 2.4vw; border-radius: 999px; background: var(--yellow); color: var(--navy);
-    font: 900 clamp(28px, 6vh, 72px)/1.25 "Gothic A1", sans-serif; }
+    font: 900 clamp(28px, 6vh, 72px)/1.25 "Noto Sans KR", sans-serif; }
   /* 정답 공개 — 학생 휴대폰에 이미 공개된 뒤라 TV 에도 크게 (§89) */
   /* 공개된 정답 — 글자 하나씩 흰 칸 (textContent 로 span 하나씩) */
   /* 칸은 줄 폭에 맞춰 줄어든다 — 6글자 단어도 한 줄에 다 보인다(cqi = 정답 줄 폭의 1%) */
@@ -91,7 +100,7 @@
   .hand iframe { width: 100%; height: 100%; border: 0; border-radius: 4vh; background: #fff; }
   /* 전체 화면 (§102) — 수업 중(대기 · 세트 사이가 아닐 때)에는 흐리게 */
   #fullBtn { flex: none; min-height: clamp(32px, 5vh, 52px); padding: 0 1.5vw; border: 2px solid #fff; border-radius: 999px;
-    background: transparent; color: #fff; font: 800 clamp(13px, 2vh, 20px) "Gothic A1", sans-serif; cursor: pointer; }
+    background: transparent; color: #fff; font: 800 clamp(13px, 2vh, 20px) "Noto Sans KR", sans-serif; cursor: pointer; }
   body:not([data-phase="none"]):not([data-phase="lobby"]):not([data-phase="set_done"]) #fullBtn { opacity: 0.25; }
   [hidden] { display: none !important; }
 </style>

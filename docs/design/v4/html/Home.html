@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>v4 · 첫 화면 — 핏샘 디자인 v4 기준</title>
+<style>
+@font-face{font-family:'Noto Sans KR';src:url("../../../../web/fonts/NotoSansKR-Regular.woff2") format('woff2');font-weight:400;font-display:swap}@font-face{font-family:'Noto Sans KR';src:url("../../../../web/fonts/NotoSansKR-Medium.woff2") format('woff2');font-weight:500;font-display:swap}@font-face{font-family:'Noto Sans KR';src:url("../../../../web/fonts/NotoSansKR-Bold.woff2") format('woff2');font-weight:700;font-display:swap}@font-face{font-family:'Noto Sans KR';src:url("../../../../web/fonts/NotoSansKR-Black.woff2") format('woff2');font-weight:800 900;font-display:swap}@font-face{font-family:Outfit;src:url("../../../../web/fonts/Outfit.woff2") format('woff2');font-weight:100 900;font-display:swap}
+body{margin:0;word-break:keep-all}
+a{color:#1D5ADB}
+summary::-webkit-details-marker{display:none}
+</style>
+</head>
+<body>
+<div style="width: 1440px; min-height: 1420px; background: #F3F8FF; font-family: 'Noto Sans KR', 'Noto Sans CJK KR', sans-serif; color: #1A2540">
+  <header style="display: flex; align-items: center; gap: 12px; padding: 14px 48px; background: #102654; color: #FFFFFF">
+    <img src="../../../../web/img/fitsam_icon.png" alt="핏샘 아이콘" width="44" height="44" style="border-radius: 10px"><span style="font-size: 24px; font-weight: 900">핏샘</span><span style="font-family: Outfit, sans-serif; font-size: 12px; font-weight: 700; letter-spacing: 0.1em; color: #FFDA52">FITSAM</span>
+    <span style="display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 4px; background: rgba(255,255,255,0.12); color: #FFDA52; font-size: 15px; font-weight: 800; white-space: nowrap; flex: none; align-self: flex-start">지문자 읽기 수업</span>
+    <span style="flex: 1 1 auto"></span>
+    <span style="font-size: 15px; font-weight: 600; color: #E8F2FF">학생은 선생님 화면의 QR 로 들어와요</span>
+  </header>
+  <section style="position: relative; background: #2466E8; color: #FFFFFF; padding: 48px 48px 96px">
+    <div style="max-width: 1344px; margin: 0 auto; display: grid; grid-template-columns: 0.92fr 1.08fr; gap: 48px; align-items: center">
+      <div style="display: flex; flex-direction: column; gap: 22px">
+        <span style="display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 4px; background: #FFDA52; color: #102654; font-size: 15px; font-weight: 800; white-space: nowrap; flex: none; align-self: flex-start">교사 한 명 · 로봇손 한 대 · 반 전체</span>
+        <h1 style="margin: 0; font-size: 50px; font-weight: 900; line-height: 1.25">로봇손이 보여 주고,<br>반 전체가 읽어요</h1>
+        <p style="margin: 0; max-width: 540px; font-size: 19px; line-height: 1.75; color: #F3F8FF">로봇손이 영어 지문자를 한 글자씩 만들면 학생은 손을 보고 <b>읽어서</b> 휴대폰으로 답해요. 헷갈린 글자는 학생마다 따로 쌓여요.</p>
+        <form style="background: #FFFFFF; border: 2px solid #C9D8EE; border-bottom: 6px solid #BFD3EE; border-radius: 0; padding: 28px; box-sizing: border-box; padding: 26px; display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 460px">
+          <p style="margin: 0; font-size: 21px; font-weight: 800; color: #102654">수업 시작하기</p>
+          <label for="pw" style="margin: 0; font-size: 16px; font-weight: 700; color: #44536B">교사 비밀번호</label>
+          <input id="pw" type="password" value="0000" style="min-height: 58px; padding: 0 18px; box-sizing: border-box; border: 2px solid #C9D8EE; border-bottom: 5px solid #BFD3EE; border-radius: 6px; background: #FFFFFF; font: inherit; font-size: 22px; letter-spacing: 0.3em; color: #1A2540">
+          <a href="C2_Setup.html" style="min-height: 64px; padding: 0 30px; border-radius: 6px; background: #FFDA52; color: #102654; border: 2px solid #FFDA52; border-bottom: 5px solid #D9B21F; font-family: inherit; font-size: 20px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; gap: 10px; box-sizing: border-box; white-space: nowrap; flex: none; line-height: 1.2; text-decoration: none; width: 100%; ">수업 시작하기 →</a>
+          <p style="margin: 0; font-size: 14px; line-height: 1.6; color: #5E6D84">이 PC(교사 PC)에서만 들어갈 수 있어요. 누르면 바로 오늘 수업이 열리고 학생용 QR 이 나와요.</p>
+        </form>
+      </div>
+      <div style="border-radius: 10px; overflow: hidden; background: #FFFFFF; border: 3px solid #FFFFFF; border-bottom: 9px solid #BFD3EE; aspect-ratio: 1672 / 941">
+        <img src="../../../../web/img/fitsam_hero.jpg" alt="핏샘 소개 그림 — 교사가 로봇손으로 지문자를 보여 주고 학생들이 태블릿으로 답하는 교실" style="display: block; width: 100%; height: 100%; object-fit: cover">
+      </div>
+    </div>
+    
+  </section>
+  <main style="max-width: 1344px; margin: 0 auto; padding: 36px 48px 24px; display: flex; flex-direction: column; gap: 36px">
+    <div><h2 style="margin: 0; font-size: 22px; font-weight: 800; color: #102654; font-size: 28px; margin-bottom: 20px">수업은 이렇게 흘러가요</h2>
+      <ol style="list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px">
+        <li style="background: #FFFFFF; border: 2px solid #C9D8EE; border-bottom: 6px solid #BFD3EE; border-radius: 0; padding: 28px; box-sizing: border-box; padding: 24px; display: flex; flex-direction: column; gap: 12px">
+        <div style="display: flex; align-items: center; gap: 12px"><span aria-hidden="true" style="width: 52px; height: 52px; border-radius: 8px; background: #E8F2FF; display: inline-flex; align-items: center; justify-content: center; color: #2466E8"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect><path d="M14 14h3v3M21 14v7h-7"></path></svg></span><span style="font-size: 15px; font-weight: 800; color: #1D5ADB">STEP <span style="font-family: Outfit, sans-serif; font-variant-numeric: tabular-nums">1</span></span></div>
+        <p style="margin: 0; font-size: 21px; font-weight: 800; color: #102654">QR 로 반 전체가 들어와요</p>
+        <p style="margin: 0; font-size: 16px; line-height: 1.65; color: #44536B">수업을 시작하면 QR 이 나와요. 학생은 휴대폰 카메라로 찍고 학번과 이름을 넣어요.</p>
+      </li>
+        <li style="background: #FFFFFF; border: 2px solid #C9D8EE; border-bottom: 6px solid #BFD3EE; border-radius: 0; padding: 28px; box-sizing: border-box; padding: 24px; display: flex; flex-direction: column; gap: 12px">
+        <div style="display: flex; align-items: center; gap: 12px"><span aria-hidden="true" style="width: 52px; height: 52px; border-radius: 8px; background: #E8F2FF; display: inline-flex; align-items: center; justify-content: center; color: #2466E8"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12M11 11.5V4a1.5 1.5 0 0 1 3 0v8M14 11.5V6a1.5 1.5 0 0 1 3 0v7c0 4-2.5 7-6.5 7-2.5 0-4-1.5-5.5-3.5L3.5 14a1.6 1.6 0 0 1 2.5-2L8 14"></path></svg></span><span style="font-size: 15px; font-weight: 800; color: #1D5ADB">STEP <span style="font-family: Outfit, sans-serif; font-variant-numeric: tabular-nums">2</span></span></div>
+        <p style="margin: 0; font-size: 21px; font-weight: 800; color: #102654">로봇손이 보여 주고, 학생이 읽어요</p>
+        <p style="margin: 0; font-size: 16px; line-height: 1.65; color: #44536B">로봇손이 지문자를 한 글자씩 만들면 학생은 손을 보고 휴대폰으로 답해요. 정답은 TV 와 휴대폰에 함께 떠요.</p>
+      </li>
+        <li style="background: #FFFFFF; border: 2px solid #C9D8EE; border-bottom: 6px solid #BFD3EE; border-radius: 0; padding: 28px; box-sizing: border-box; padding: 24px; display: flex; flex-direction: column; gap: 12px">
+        <div style="display: flex; align-items: center; gap: 12px"><span aria-hidden="true" style="width: 52px; height: 52px; border-radius: 8px; background: #E8F2FF; display: inline-flex; align-items: center; justify-content: center; color: #2466E8"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V12M10 20V6M16 20v-9M21 20H3"></path></svg></span><span style="font-size: 15px; font-weight: 800; color: #1D5ADB">STEP <span style="font-family: Outfit, sans-serif; font-variant-numeric: tabular-nums">3</span></span></div>
+        <p style="margin: 0; font-size: 21px; font-weight: 800; color: #102654">헷갈린 짝이 학생마다 쌓여요</p>
+        <p style="margin: 0; font-size: 16px; line-height: 1.65; color: #44536B">결과에서 반 전체와 학생별로 많이 헷갈린 글자 짝을 보고 다음 세트에 넣어요.</p>
+      </li>
+      </ol>
+    </div>
+    <ul style="list-style: none; margin: 0; padding: 24px 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: #FFFFFF; border: 2px solid #C9D8EE; border-bottom: 6px solid #BFD3EE; border-radius: 0; padding: 28px; box-sizing: border-box">
+      <li style="display: flex; flex-direction: column; gap: 4px; padding: 0 28px; border-left: 2px solid #D9E6F7"><span style="font-size: 36px; font-weight: 800; color: #102654"><span style="font-family: Outfit, sans-serif; font-variant-numeric: tabular-nums">11</span>자</span><span style="font-size: 15px; font-weight: 700; color: #44536B">로봇손이 만드는 글자</span></li><li style="display: flex; flex-direction: column; gap: 4px; padding: 0 28px; border-left: 2px solid #D9E6F7"><span style="font-size: 36px; font-weight: 800; color: #102654"><span style="font-family: Outfit, sans-serif; font-variant-numeric: tabular-nums">15</span>쌍</span><span style="font-size: 15px; font-weight: 700; color: #44536B">헷갈리기 쉬운 짝</span></li><li style="display: flex; flex-direction: column; gap: 4px; padding: 0 28px; border-left: 2px solid #D9E6F7"><span style="font-size: 36px; font-weight: 800; color: #102654"><span style="font-family: Outfit, sans-serif; font-variant-numeric: tabular-nums">31</span>개</span><span style="font-size: 15px; font-weight: 700; color: #44536B">단어 문항</span></li><li style="display: flex; flex-direction: column; gap: 4px; padding: 0 28px; border-left: 2px solid #D9E6F7"><span style="font-size: 36px; font-weight: 800; color: #102654"><span style="font-family: Outfit, sans-serif; font-variant-numeric: tabular-nums">1</span>대</span><span style="font-size: 15px; font-weight: 700; color: #44536B">교사 PC 한 대가 수업 서버</span></li>
+    </ul>
+  </main>
+  <footer style="max-width: 1344px; margin: 0 auto; padding: 16px 48px 32px; display: flex; justify-content: space-between; font-size: 14px; color: #5E6D84"><span>POLARIS SIF 2027 · 김연섭 · 김동언 · 최강우</span><span>인터넷 없이 교실 와이파이만 · 기록은 이 PC 에만</span></footer>
+</div>
+</body>
+</html>

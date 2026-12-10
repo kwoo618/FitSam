@@ -252,7 +252,7 @@ def test_the_teacher_screen_speaks_plainly_and_folds_developer_details(client):
     outside = visible[:visible.index('<details class="card devInfo" id="devLog">')]
     for word in ("폴백", "트랙", "또박또박", "깊이쌍", "깊이 쌍", "session_id", "LLM"):
         assert word not in outside, word
-    # 이름은 §105 AB5 (접기는 그대로). 꺾쇠는 CSS(.chev) — ▸ 는 Gothic A1 에 없어 Windows 에서 다른 글꼴로 바뀐다 (AJ)
+    # 이름은 §105 AB5 (접기는 그대로). 꺾쇠는 CSS(.chev) — ▸ 는 화면 글꼴에 없던 기호라 Windows 에서 다른 글꼴로 바뀌었다 (AJ)
     assert '<h2><span class="chev" aria-hidden="true"></span>AI 호출 기록 · MCP</h2>' in mcp
     assert 'if (source === "rule") return "규칙으로 만듦";' in station
     assert 'const TEACHER_BOUNDARY_LABEL = { explicit: "쉼 있음", direct: "쉼 없음" };' in station
@@ -1095,7 +1095,7 @@ def test_the_result_toolbar_groups_its_buttons(client):
     scope = scope[:scope.index("</div>")]
     assert 'id="scopeToday" aria-pressed="true">오늘 수업<' in scope and 'id="scopeAll" aria-pressed="false">전체 기록<' in scope
     assert "statsRefresh" not in track and "statsRefresh" not in scope
-    # 아이콘은 SVG — ↻ 는 Gothic A1 에 없다 (AJ). 이름(aria-label)은 그대로
+    # 아이콘은 SVG — ↻ 는 화면 글꼴에 없던 기호 (AJ). 이름(aria-label)은 그대로
     refresh = '<button class="iconBtn" type="button" id="statsRefresh" aria-label="새로고침" title="새로고침"><svg '
     assert refresh in bar and bar.index('id="statsScope"') < bar.index(refresh)
     assert ".toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-6);" in station

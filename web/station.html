@@ -25,25 +25,21 @@
   /* 글꼴은 이 서버가 낸다 (`web/fonts/`, OFL). 발표장에 인터넷이 없어도 같은
      화면이어야 하고, 화면이 외부 주소를 부르지 않는다 (§58). 한글 음절·
      라틴 기본만 남겨 줄였다. */
-  @font-face { font-family: "Black Han Sans"; font-weight: 400; font-display: swap;
-               src: url("fonts/BlackHanSans-Regular.woff2") format("woff2"); }
-  @font-face { font-family: "Gothic A1"; font-weight: 400; font-display: swap;
-               src: url("fonts/GothicA1-Regular.woff2") format("woff2"); }
-  @font-face { font-family: "Gothic A1"; font-weight: 500; font-display: swap;
-               src: url("fonts/GothicA1-Medium.woff2") format("woff2"); }
-  @font-face { font-family: "Gothic A1"; font-weight: 700; font-display: swap;
-               src: url("fonts/GothicA1-Bold.woff2") format("woff2"); }
-  @font-face { font-family: "Gothic A1"; font-weight: 800; font-display: swap;
-               src: url("fonts/GothicA1-ExtraBold.woff2") format("woff2"); }
-  @font-face { font-family: "Gothic A1"; font-weight: 900; font-display: swap;
-               src: url("fonts/GothicA1-Black.woff2") format("woff2"); }
+  @font-face { font-family: "Noto Sans KR"; font-weight: 400; font-display: swap;
+               src: url("fonts/NotoSansKR-Regular.woff2") format("woff2"); }
+  @font-face { font-family: "Noto Sans KR"; font-weight: 500; font-display: swap;
+               src: url("fonts/NotoSansKR-Medium.woff2") format("woff2"); }
+  @font-face { font-family: "Noto Sans KR"; font-weight: 700; font-display: swap;
+               src: url("fonts/NotoSansKR-Bold.woff2") format("woff2"); }
+  @font-face { font-family: "Noto Sans KR"; font-weight: 800 900; font-display: swap;
+               src: url("fonts/NotoSansKR-Black.woff2") format("woff2"); }
   @font-face { font-family: "Outfit"; font-weight: 100 900; font-display: swap;
                src: url("fonts/Outfit.woff2") format("woff2"); }
 
   :root {
     /* 교사 모드 */
     --ink: #1A2540;
-    --muted: #6B7A90;
+    --muted: #5E6D84;   /* v4 — 4.5:1 (= --text-3, 적용명세 2.1) */
     --line: #D9E6F7;
     --paper: #F3F8FF;
     --accent: #102654;
@@ -102,9 +98,18 @@
     --sp-8: 32px;
     --sp-12: 48px;
 
-    --display: "Gothic A1", system-ui, sans-serif;
-    --sans: "Gothic A1", system-ui, -apple-system, "Segoe UI", sans-serif;
-    --latin: "Outfit", "Gothic A1", system-ui, sans-serif;
+    --display: "Noto Sans KR", system-ui, sans-serif;
+    --sans: "Noto Sans KR", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --latin: "Outfit", "Noto Sans KR", system-ui, sans-serif;
+    /* 디자인 v4 (§111, 적용명세 2.1) — 지금 값은 그대로, 없는 이름만 더한다 */
+    --line-2: #C9D8EE;   /* 카드 테두리 2px */
+    --edge: #BFD3EE;   /* 카드 · 타일 · 버튼 아래 두꺼운 테두리 (= --letter-edge) */
+    --navy-edge: #07163A;   /* 남색 판 아래 테두리 */
+    --yellow-edge: #D9B21F;   /* 노랑 버튼 · 선택 아래 테두리 */
+    --red-edge: #8E2235;   /* 비상 정지 아래 테두리 */
+    --green-ink: #24654F;
+    --green-line: #BFE3D3;
+    --pink-line: #F2B8C6;
   }
   * { box-sizing: border-box; }
   body {
@@ -1784,7 +1789,7 @@
   @media (max-width: 62rem) {
     #teacherMode #teacherLiveView #liveControlCard { grid-column: 1; grid-row: auto; }
   }
-  /* ==== 글꼴 (AJ0) — Gothic A1 에 없는 기호(체크 · 아래 · 오른쪽 꺾쇠 · 양쪽 화살표 · 새로고침)는 쓰지 않는다.
+  /* ==== 글꼴 (AJ0) — 화면 글꼴에 없던 기호(체크 · 아래 · 오른쪽 꺾쇠 · 양쪽 화살표 · 새로고침)는 쓰지 않는다.
      Windows 에서 다른 글꼴로 바뀌어 높이가 어긋난다 — CSS 로 그리거나 SVG ==== */
   #teacherMode .stepper i.ok::before {
     content: ""; width: 6px; height: 11px; border: solid currentColor; border-width: 0 2.5px 2.5px 0; transform: translateY(-2px) rotate(45deg);

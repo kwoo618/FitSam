@@ -167,6 +167,7 @@ Claude Code가 작업 중 내린 선택, 보류한 일, 실기에서만 확인�
 | 2 | (해결, 후속 Q) Node 기준 통일 — `tests/test_page_js.py` · `tests/test_qrcode.py` 모두 Node 가 없으면 **실패**한다. verify 에 Node 가 필요하다(README 9장) | 건너뛰면 검사가 조용히 꺼진다 | 둘 다 건너뛰기 | `tests/test_page_js.py`, `tests/test_qrcode.py` |
 | 2 | (해결, 후속 C) 학생 화면 "평균 답한 시간" · "읽는 속도" 는 "—" | 학생별 응답 시간 요약 API 가 아직 없다 | 응답 시간 계산 추가 | `web/join.html` `renderDone` · `renderMe` |
 | 2 | 첫 화면에서 학번 · 이름을 넣고 [참여하기] → `/join?go=1` 이 열린 수업에 바로 참여 | 두 번 누르지 않게 | join 화면에서 다시 누르기 | `web/index.html`, `web/join.html` `findClass` |
+| v4-AL | `mockhand.html` 글꼴도 Noto Sans KR(400 · 700)로 옮기고 Gothic A1 · Black Han Sans 파일을 모두 지움 | 지시는 네 페이지만 적었지만 mockhand 가 Gothic A1 을 쓰는 마지막 곳이고 TV 수업 중에 끼워 보인다 — 글꼴이 섞이지 않게 | Gothic A1 Regular · Bold 만 남겨 mockhand 에 두기 | `web/mockhand.html` `@font-face`, `web/fonts/` |
 
 ## 3. 보류한 일 (승인 필요 항목 등)
 

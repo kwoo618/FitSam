@@ -5457,3 +5457,21 @@ POST 를 보내면 쿠키 없이 구동 · 승인이 통과했다(CSRF, CURI 때
   칩 글자는 맞힌 수를 남겨 `맞힌 수 / 답한 수 · n%`(전에는 `1 / 1 (100%)`). 답이 없으면 "—". 트랙은 따로(R9 · 섞지 않음).
 - 기준 자료 `docs/design/v2/html/`(C4 · C5 · C5b · C8 HTML, `v2-target.css`, `README.md`)를 저장소에 넣었다 — 정적 시안, 스크립트 없음.
 - 테스트: 바꾼 것 없음. 새 테스트 `test_today_students_table_uses_rate_chips_with_counts`.
+
+## 111. 디자인 v4 (확정 12/11 캔버스) — 기준 `docs/design/v4/` · `docs/design/디자인_v4_적용명세.md`
+
+남색 머리 줄 + 흰 제목 줄 + 노랑 "지금 할 일" 막대. 바깥 카드는 각지게, 버튼 · 입력 6px · 칩 4px · 타일 8–16px,
+입체는 아래 두꺼운 테두리(그림자 없음). 글꼴 Noto Sans KR(KS X 1001 2350자 부분 글꼴, `web/fonts/`) + Outfit. 반 이름 입력 없앰 — 수업 이름 칩 "지문자 읽기 수업",
+기록은 날짜 · 시각. 첫 화면 = 수업 시작. 학생 답 입력 버튼만(학습자 모드는 셋 그대로). `word-break: keep-all`. §59 · §73 카드 테두리, §109 물결 · 파랑 제목 띠, §66 파랑 대기 카드를 이것으로 바꾼다.
+
+### AL. 기초 — 글꼴 · 그림 · 토큰 · 기준 자료
+
+- 네 페이지(`index` · `station` · `join` · `tv`)와 `mockhand.html` 의 글꼴을 Noto Sans KR(400 · 500 · 700 · `800 900`=Black) + Outfit 으로. Gothic A1 · Black Han Sans 파일 · OFL 은 지웠다.
+  `mockhand.html` 은 네 페이지 밖이지만 TV 수업 중에 그대로 끼워 보이고 Gothic A1 을 쓰던 마지막 곳이라 같이 옮겼다(400 · 700 만) — REVIEW_QUEUE 2절.
+- 토큰(적용명세 2.1)을 `index` · `join` · `station` · `tv` 의 `:root` 에 더했다 — 있는 이름은 값을 그대로. station `--muted` 만 `#6B7A90` → `#5E6D84`(명세, 4.5:1).
+- 그림: `web/img/fitsam_hero.jpg`(첫 화면), `web/img/hand.jpg`(학습자 홈, `docs/images/hand.jpg` 복사).
+- 바꾼 테스트 (적용명세 4장 "글꼴" 줄):
+  - `tests/test_page.py::test_the_fonts_are_served_by_the_station` — 글꼴 수 `>= 7`(Gothic 다섯 + Black Han Sans + Outfit) → Noto 넷 + Outfit 정확히. 로컬 `fonts/` · `wOF2` · 외부 주소 없음 단언은 그대로.
+  - `tests/test_page.py::test_pages_use_only_glyphs_the_bundled_fonts_have` — Gothic ExtraBold 등록 검사 → **Noto 파일의 cmap 을 직접 읽어** 다섯 페이지가 쓰는 한글 · 기호가 모두 글꼴에 있는지(부분 글꼴이라 빠진 음절이 있으면 실패).
+    ✓▾▸↔↻ 금지와 800 굵기 등록 검사는 그대로(800 은 Black 의 `800 900`). woff2 의 brotli 는 Node 로 푼다 — Node 가 없으면 건너뛰지 않고 실패(`test_page_js.py` 와 같은 방침).
+- 한계: cmap 검사는 페이지 파일 안의 글자만 본다. 서버가 주는 글자(학생 이름 · 단어 · 계획 문장)에 2350자 밖 음절(예: 똠)이 오면 그 글자만 시스템 글꼴로 그려진다 — 실기 확인 목록.
