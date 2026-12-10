@@ -1102,15 +1102,21 @@ def test_the_result_toolbar_groups_its_buttons(client):
 
 
 def test_the_usage_guide_collects_the_explanations(client):
-    """AE5 (§108) — 메뉴 › 사용 가이드: ① 수업 흐름 ② 버튼별 뜻 ③ 단축키 표 ④ 문제가 생겼을 때 ⑤ 운영 안내 순서.
-    카드에서 옮긴 설명이 여기 남는다(지우지 않았다). 외부 주소가 없다. 첫 화면 링크는 #guide, 예전 #ops 도 연다."""
+    """AE5 (§108) — 메뉴 › 사용 가이드: ① 수업 흐름 ② 버튼 ③ 단축키 표 ④ 문제가 생겼을 때 카드 넷 + ⑤ 접기 순서 (§110 AG3).
+    카드에서 옮긴 설명이 ⑤ 접기 안에 글자 그대로 남는다(지우지 않았다). 외부 주소가 없다. 첫 화면 링크는 #guide, 예전 #ops 도 연다."""
     station = _page(client, "/station.html")
     guide = station[station.index('<div class="tsingle" id="teacherGuideView" hidden>'):]
     guide = guide[:guide.index("<!-- 개별 처방 (1:1)")]
-    heads = ["① 수업 흐름 한눈에", "② 버튼별 뜻", "③ 단축키", "④ 문제가 생겼을 때", "⑤ 운영 안내"]
-    assert [guide.index(f"<h2>{h}") for h in heads] == sorted(guide.index(f"<h2>{h}") for h in heads)
+    heads = ["<h2>① 수업 흐름 한눈에", "<h2>② 자주 쓰는 버튼", "<h2>③ 단축키", "<h2>④ 문제가 생겼을 때", "<summary>⑤ 더 보기"]
+    assert [guide.index(h) for h in heads] == sorted(guide.index(h) for h in heads)
+    # ⑤ 접기 — AE5 의 긴 글(흐름 · 모든 버튼 · 화면 읽는 법 · 단축키 · 문제 해결 · 운영 안내)이 이 안에
+    more = guide[guide.index('<details class="card">'):guide.index("</details>", guide.index('<details class="card">'))]
+    for sub in ("수업 흐름 자세히", "모든 버튼 뜻", "화면 읽는 법", "단축키 자세히", "문제가 생겼을 때 자세히", "운영 안내 · 수업 전에 확인하세요"):
+        assert f'<h3 class="sub">{sub}</h3>' in more, sub
+    # 남색 카드에서 옮긴 [정답 가리기] 설명 (§110 AG1)
+    assert "이 교사 화면의 정답 글자만 가림 (학생 · TV 와 무관). 이 화면이 학생에게 보이면 가리세요" in guide
     for trouble in ("학생이 못 들어옴", "손이 안 움직임", "서버를 다시 켰을 때", "비상 정지"):
-        assert f'<h3 class="sub">{trouble}</h3>' in guide, trouble
+        assert f'<h3 class="sub">{trouble}</h3>' in more, trouble
     for key in ("<kbd>Space</kbd>", "<kbd>R</kbd>", "<kbd>Esc</kbd>"):
         assert key in guide, key
     # 카드에서 옮긴 설명 — 지우지 않고 여기로
@@ -1119,9 +1125,9 @@ def test_the_usage_guide_collects_the_explanations(client):
                   "만든 방법(AI 모델 또는 규칙)", "유지는 손이 한 글자를 보여 주는 시간", "스테이션이 계획을 규칙으로 다시 확인한 결과",
                   "곧 [시작] 을 누르지 않으면", "제출은 정오답과 별개입니다", "수업이 열려 있으면 수업을 끝낸 뒤에 만듭니다",
                   "그 밖에는 저절로 바뀌지 않습니다"):
-        assert moved in guide, moved
+        assert moved in more, moved
     # 명세서 11장 운영 안내는 ⑤ 에 그대로
-    ops = guide[guide.index('<ol class="ops" id="ops">'):]
+    ops = more[more.index('<ol class="ops" id="ops">'):]
     for said in ("8000번 포트", "휴대용 공유기", "[비상 정지]", "기본 비밀번호는 0000"):
         assert said in ops, said
     assert "http://" not in guide and "https://" not in guide and "//" not in guide.replace("<!--", "")
