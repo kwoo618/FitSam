@@ -2092,6 +2092,8 @@ end_session(session_id=1)
           <p class="note" id="liveStopNote">[잠깐 멈추기] — 학생 화면에 "잠깐 멈췄어요" 가 뜹니다. [보여주기] 로 그 문항을 이어서 합니다.</p>
           <!-- 답 받는 중에는 [천천히 한 번 더] 만 — [다시 보여주기] 는 없앴다 (§101) -->
           <p class="note" id="liveAgainNote" hidden>[천천히 한 번 더] 는 느리게 또박또박 보여 주고 두 번째 답으로 따로 기록합니다.</p>
+          <!-- 단축키 (§102) — 입력 칸에 커서가 있으면 동작하지 않는다 -->
+          <p class="hint" id="liveKeys">단축키: Space 다음 단계(답 받는 중이면 정답 공개, 정답 공개면 다음 문항) · R 천천히 한 번 더 · Esc 잠깐 멈추기</p>
           <p class="note" id="liveAutoNote" role="status" hidden>자동 진행을 멈췄어요. 다시 켜려면 위 [자동 다시 켜기].</p>
           <p class="error" id="liveError" hidden></p>
         </div>
@@ -5769,6 +5771,31 @@ el("rxPlanBtn").addEventListener("click", () => showView("plan"));
 el("rxLearnerBtn").addEventListener("click", () => setMode("learner"));
 el("progressBtn").addEventListener("click", loadProgress);
 el("progressName").addEventListener("keydown", (e) => { if (e.key === "Enter") loadProgress(); });
+
+/**
+ * ④ 수업 진행 단축키 (§102). 진짜 버튼을 누른다 — 꺼진 버튼이면 아무 일도 없다(순서 규칙 · 자동 멈춤 표시가 같다).
+ * 입력 칸에 커서가 있거나, 확인 창이 떠 있거나, ④ 가 아니거나, 수업이 없으면 동작하지 않는다.
+ */
+function liveShortcut(event) {
+  if (ui.mode !== "teacher" || ui.view.teacher !== "live" || !room.id) return;
+  if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
+  if (el("askDialog").open) return;  // Esc 는 확인 창의 취소다
+  const target = event.target;
+  if (target && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))) return;
+  // 다른 버튼(예: [비상 정지])에 초점이 있으면 Space 는 그 버튼의 것이다 — 가로채지 않는다
+  const shortcutIds = ["liveReveal", "liveNext", "liveReplay", "liveStop"];
+  if (event.key === " " && target && ["BUTTON", "SUMMARY"].includes(target.tagName) && !shortcutIds.includes(target.id)) return;
+  const phase = room.live ? room.live.phase : "";
+  let button = null;
+  if (event.key === " ") button = phase === "answering" ? el("liveReveal") : phase === "reveal" ? el("liveNext") : null;
+  // 한글 입력 상태에서도 — 글자 대신 자판 자리(KeyR)를 본다
+  else if (event.key === "r" || event.key === "R" || event.code === "KeyR") button = el("liveReplay");
+  else if (event.key === "Escape") button = el("liveStop");
+  else return;
+  event.preventDefault();  // Space 가 화면을 내리지 않게
+  if (button && !button.disabled && !button.hidden) button.click();
+}
+document.addEventListener("keydown", liveShortcut);
 
 // 주소가 교사 모드를 가리키면 그리로 연다 (`/teacher.html` 이 여기로 온다).
 // 기동 시점에는 세션을 쥐고 있지 않으므로 잠금에 걸리지 않는다.

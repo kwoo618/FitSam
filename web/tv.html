@@ -69,6 +69,10 @@
   #addressSmall { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .hand { height: 100%; }
   .hand iframe { width: 100%; height: 100%; border: 0; border-radius: 2vh; background: #fff; }
+  /* 전체 화면 (§102) — 수업 중(대기 · 세트 사이가 아닐 때)에는 흐리게 */
+  #fullBtn { flex: none; min-height: clamp(32px, 5vh, 52px); padding: 0 1.5vw; border: 2px solid var(--navy); border-radius: 1vh;
+    background: #fff; color: var(--navy); font: 800 clamp(13px, 2vh, 20px) "Gothic A1", sans-serif; cursor: pointer; }
+  body:not([data-phase="none"]):not([data-phase="lobby"]):not([data-phase="set_done"]) #fullBtn { opacity: 0.25; }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -77,6 +81,7 @@
   <img src="img/fitsam_icon.png" alt="핏샘 아이콘" width="56" height="56">
   <h1>핏샘</h1><span class="latin">FITSAM</span>
   <span class="room" id="room">수업 준비 중</span>
+  <button type="button" id="fullBtn">전체 화면</button>
 </header>
 <main id="main">
   <section>
@@ -126,6 +131,22 @@ const WHAT = {
 const state = { url: "", small: "", hand: false };
 
 function el(id) { return document.getElementById(id); }
+
+// 전체 화면 (§102) — 누르면 브라우저 전체 화면, 다시 누르거나 Esc 면 해제(Esc 는 브라우저가 한다)
+function toggleFull() {
+  // 둘 다 Promise 를 돌려준다 — 거부도 잡는다(브라우저가 막으면 조용히 둔다)
+  const fail = (error) => console.warn("전체 화면을 바꾸지 못했다", error);
+  try {
+    if (document.fullscreenElement) Promise.resolve(document.exitFullscreen()).catch(fail);
+    else Promise.resolve(document.documentElement.requestFullscreen()).catch(fail);
+  } catch (error) {
+    fail(error);
+  }
+}
+document.addEventListener("fullscreenchange", () => {
+  el("fullBtn").textContent = document.fullscreenElement ? "전체 화면 끝내기" : "전체 화면";
+});
+el("fullBtn").addEventListener("click", toggleFull);
 
 function joinUrl(payload) {
   let saved = "";

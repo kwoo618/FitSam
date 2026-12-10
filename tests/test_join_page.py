@@ -523,3 +523,69 @@ def test_overlapping_buttons_are_trimmed(client):
     assert 'id="mockhandBtn"' in raw
     assert 'id="nextPrepDraft" type="button" disabled hidden>' in station
 
+
+
+def test_the_tv_has_a_full_screen_button_dimmed_during_a_set(client):
+    """TV [전체 화면] (§102) — 누르면 전체 화면, 다시 누르면 해제(Esc 는 브라우저가). 수업 중(대기 · 세트 사이가 아닐 때)에는 흐리게."""
+    tv = _page(client, "/tv.html")
+    assert '<button type="button" id="fullBtn">전체 화면</button>' in tv
+    assert "if (document.fullscreenElement) Promise.resolve(document.exitFullscreen()).catch(fail);" in tv
+    assert "else Promise.resolve(document.documentElement.requestFullscreen()).catch(fail);" in tv
+    assert 'body:not([data-phase="none"]):not([data-phase="lobby"]):not([data-phase="set_done"]) #fullBtn { opacity: 0.25; }' in tv
+
+
+def test_live_shortcuts_press_the_real_buttons_only_when_they_apply(client):
+    """④ 단축키 (§102) — Space 는 답 받는 중이면 [정답 공개], 정답 공개면 [다음 문항], R 은 [천천히 한 번 더], Esc 는 [잠깐 멈추기].
+    잘못된 순서 · 자리 — 손 움직이는 중 Space, 꺼진 버튼, 입력 칸에 커서, 확인 창이 떠 있을 때, ④ 가 아닐 때는 아무것도 누르지 않는다.
+    함수를 node 로 실제로 돌린다(화면 요소는 흉내)."""
+    import json
+    import shutil
+    import subprocess
+
+    node = shutil.which("node")
+    assert node, "node 가 없어 단축키 함수를 돌릴 수 없다 (verify 에는 node 가 필요하다)"
+    station = _page(client, "/station.html")
+    assert 'id="liveKeys">단축키: Space 다음 단계' in station
+    assert 'document.addEventListener("keydown", liveShortcut);' in station
+    start = station.index("function liveShortcut(event) {")
+    body = station[start:station.index("\n}\n", start) + 2]
+    harness = """
+const pressed = [];
+const buttons = {};
+for (const id of ["liveReveal", "liveNext", "liveReplay", "liveStop"]) {
+  buttons[id] = { id, disabled: false, hidden: false, click() { pressed.push(id); } };
+}
+buttons.askDialog = { open: false };
+const el = (id) => buttons[id];
+const ui = { mode: "teacher", view: { teacher: "live" } };
+const room = { id: 1, live: { phase: "answering" } };
+function key(k, extra = {}) {
+  const event = { key: k, target: { tagName: "BODY" }, preventDefault() {}, ...extra };
+  liveShortcut(event);
+}
+const out = [];
+function step(label, fn) { pressed.length = 0; fn(); out.push([label, pressed.slice()]); }
+step("space answering", () => { room.live.phase = "answering"; key(" "); });
+step("space reveal", () => { room.live.phase = "reveal"; key(" "); });
+step("space moving", () => { room.live.phase = "moving"; key(" "); });
+step("r", () => { key("r"); });
+step("esc", () => { key("Escape"); });
+step("disabled", () => { room.live.phase = "reveal"; buttons.liveNext.disabled = true; key(" "); buttons.liveNext.disabled = false; });
+step("in input", () => { room.live.phase = "answering"; key(" ", { target: { tagName: "INPUT" } }); });
+step("dialog open", () => { buttons.askDialog.open = true; key("Escape"); buttons.askDialog.open = false; });
+step("other tab", () => { ui.view.teacher = "plan"; key(" "); ui.view.teacher = "live"; });
+step("no class", () => { room.id = null; key("r"); room.id = 1; });
+step("held key", () => { key("r", { repeat: true }); });
+step("hangul r", () => { key("ㄱ", { code: "KeyR" }); });
+step("space on estop", () => { room.live.phase = "answering"; key(" ", { target: { tagName: "BUTTON", id: "estopBtn" } }); });
+step("space on reveal", () => { room.live.phase = "answering"; key(" ", { target: { tagName: "BUTTON", id: "liveReveal" } }); });
+console.log(JSON.stringify(out));
+"""
+    result = subprocess.run([node, "-e", body + harness], capture_output=True, text=True, encoding="utf-8")
+    assert result.returncode == 0, result.stderr
+    assert dict(json.loads(result.stdout)) == {
+        "space answering": ["liveReveal"], "space reveal": ["liveNext"], "space moving": [],
+        "r": ["liveReplay"], "esc": ["liveStop"], "disabled": [], "in input": [], "dialog open": [],
+        "other tab": [], "no class": [], "held key": [], "hangul r": ["liveReplay"],
+        "space on estop": [], "space on reveal": ["liveReveal"],
+    }
