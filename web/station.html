@@ -1037,6 +1037,20 @@
   #learnerMode #progressTrend { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: var(--sp-6); }
   #learnerMode #progressTrend table + table { margin-top: var(--sp-3); }
 
+  /* ---- 보정 AQ2 · AQ3 ---- */
+  #learnerMode [data-phase="moving"] .phase { font: 900 clamp(32px, 6vw, 56px)/1.25 var(--sans); }
+  #learnerMode [data-phase="moving"] button.stop {
+    background: var(--block); border-color: var(--block); border-bottom: 5px solid var(--red-edge); color: #fff;
+  }
+  #learnerMode .typedCells { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sp-3); margin: 0 0 var(--sp-4); }
+  #learnerMode .typedCells .cell {
+    width: 64px; height: 76px; display: grid; place-items: center; background: #fff;
+    border: 2px solid var(--blue); border-bottom: 6px solid var(--blue-edge); border-radius: 4px;
+    font: 900 2.4rem/1 var(--latin); color: var(--navy);
+  }
+  #learnerMode .typedCells .cell.empty { border: 2px dashed var(--edge); }
+  #trainPanel #answer { display: block; max-width: 20rem; min-height: 48px; margin: 0 auto; font-size: 1.2rem; }
+
   @media (max-width: 60rem) {
     #homeView .homeBand, #homeView .homeLower, #homeView .menu, #learnerMode #startPanel,
     #learnerMode .progressPair, #learnerMode #progressTrend, #learnerMode .totals { grid-template-columns: minmax(0, 1fr); }
@@ -1837,8 +1851,9 @@
   #teacherMode .matrix th { border: 0; }
   #teacherMode .matrix td.diag { border-color: var(--matrix-ok); background: var(--matrix-ok); }
   #teacherMode .matrix td.miss { border: 2px solid var(--yellow); background: var(--yellow-soft); }
-  #teacherMode .matrix td.listed { border: 2px solid var(--navy); }
+  #teacherMode .matrix td.listed { border: 2px solid var(--edge); }
   #teacherMode .swatch { border-radius: 4px; }
+  #teacherMode .swatch.listed { border: 2px solid var(--edge); }
   #teacherMode ol.rank { padding-left: 0; list-style: none; }
   #teacherMode ol.rank li { padding: var(--sp-3) var(--sp-4); border-radius: var(--radius-field); background: var(--yellow-soft); color: var(--yellow-ink-deep); }
 
@@ -2296,6 +2311,14 @@
   #teacherMode .btnTag { border-radius: 4px; }
   #teacherMode .alarm { border-radius: 8px; }
   #teacherMode .teacherAlert { border-radius: 8px; }
+  /* ---- 보정 AQ1 · AQ5 (§111) ---- */
+  #teacherMode .matrixLegend { list-style: none; display: flex; flex-wrap: wrap; gap: var(--sp-4); margin: var(--sp-4) 0 0; padding: 0; color: var(--text-2); font-size: 0.94rem; }
+  #teacherMode .matrixLegend li { display: flex; align-items: center; gap: var(--sp-2); }
+  #teacherMode #statsView:not(:has(table)) + .matrixLegend { display: none; }
+  #teacherMode .matrixLegend .swatch.miss { border: 2px solid var(--yellow); }
+  #teacherMode .setStats small { display: block; margin-top: var(--sp-1); color: var(--on-blue); font-size: 0.85rem; font-weight: 600; }
+  /* 숫자 칸이 있으면 같은 내용의 요약 줄은 눈에서만 뺀다 — 숫자 칸은 aria-hidden 이라 읽는 글은 이 줄이다 */
+  #teacherMode .setStats:not([hidden]) + #setDoneSummary { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 </style>
 </head>
 <body>
@@ -2588,6 +2611,8 @@
 
       <div class="answerArea">
       <label for="answer">읽은 글자</label>
+      <!-- 친 글자를 글자 칸 줄로도 보인다(L5). 장식이다 — 답은 아래 입력 칸의 값이다 -->
+      <div class="typedCells" id="typedCells" aria-hidden="true"></div>
       <input type="text" id="answer" autocomplete="off" autocapitalize="characters" spellcheck="false" disabled>
       <!-- 버튼·끌어 놓기 입력. 세션이 고른 방법 하나만 보인다. 버튼은 문항과
            무관하게 **표현 가능한 글자 전부**다 — 정답만 보이면 정답 유출이다 -->
@@ -3389,7 +3414,7 @@ end_session(session_id=1)
           <li><span class="swatch miss" aria-hidden="true"></span><strong>대각선 밖</strong>(노란 칸)은 다른 글자로 읽은
             횟수입니다. 대각선 밖 숫자가 큰 칸이 학습자에게 잘 갈라지지 않는 쌍입니다. “V 를 W 로” 와 “W 를 V 로” 는
             다른 칸입니다</li>
-          <li><span class="swatch listed" aria-hidden="true"></span><strong>진한 남색 테두리</strong>는 설정의 혼동쌍 목록에
+          <li><span class="swatch listed" aria-hidden="true"></span><strong>옅은 파랑 테두리</strong>는 설정의 혼동쌍 목록에
             있는 칸, 곧 헷갈릴 것으로 예상한 짝입니다. 한 번도 틀리지 않았으면 0 으로 적힙니다. 테두리 밖 칸은
             기록은 하지만 약점 쌍을 고를 때는 쓰지 않습니다</li>
           <li>글자 수가 다른 답과 순서만 바뀐 답은 어느 글자를 무엇으로 읽었는지 맞출 수 없어 칸에 넣지 않습니다.
@@ -3404,6 +3429,12 @@ end_session(session_id=1)
         <p class="note">[판별] · [단어] 로 볼 쪽을 고릅니다. 격자는 저절로 바뀌지 않습니다 — 수업이 끝난 뒤에는 오른쪽 끝 새로고침 버튼을 누릅니다.</p>
         </details>
         <div id="statsView"></div>
+        <!-- 범례 — 격자 아래 한 줄 (C6). 격자가 없으면(기록 없음) 숨는다 -->
+        <ul class="matrixLegend" aria-label="칸 색">
+          <li><span class="swatch diag" aria-hidden="true"></span>바르게 읽음</li>
+          <li><span class="swatch miss" aria-hidden="true"></span>잘못 읽음</li>
+          <li><span class="swatch listed" aria-hidden="true"></span>헷갈리기 쉬운 짝</li>
+        </ul>
         <div class="error" id="statsError"></div>
       </div>
       <!-- 학생별 표 · 학생 상세 (명세서 4장 ⑤). 서버를 바꾸지 않고 기존 창구만 쓴다:
@@ -3793,6 +3824,7 @@ function applyInputMode(mode) {
   state.inputMode = mode || "typing";
   const typing = state.inputMode === "typing";
   show("answer", typing);
+  show("typedCells", typing);
   show("composeBox", !typing);
   el("composed").classList.remove("over");
   state.composed = [];
@@ -3923,6 +3955,7 @@ function currentAnswer() {
 
 function clearAnswer() {
   el("answer").value = "";
+  renderTyped();
   state.composed = [];
   if (state.inputMode && state.inputMode !== "typing") renderComposed();
 }
@@ -4514,6 +4547,16 @@ el("startBtn").addEventListener("click", startSession);
 el("name").addEventListener("keydown", (e) => { if (e.key === "Enter") startSession(); });
 el("submitBtn").addEventListener("click", submit);
 el("answer").addEventListener("keydown", (e) => { if (e.key === "Enter") submit(); });
+el("answer").addEventListener("input", renderTyped);
+
+/** 타자 답의 글자 칸 줄 (L5) — 친 글자 + 다음 빈 칸 하나. 문항의 글자 수만큼 칸을 그리지 않는다
+ *  (끌어 놓기 답 칸과 같은 까닭 — 몇 글자인지는 판별 트랙의 머리 줄만 말한다). */
+function renderTyped() {
+  const row = el("typedCells");
+  clear(row);
+  for (const letter of el("answer").value.replace(/\s/g, "").toUpperCase()) add(row, "span", "cell", letter);
+  add(row, "span", "cell empty");
+}
 el("replayBtn").addEventListener("click", replayItem);
 el("demoBtn").addEventListener("click", replayDemo);
 el("nextBtn").addEventListener("click", () => {
@@ -6688,6 +6731,7 @@ function renderSetDone(live) {
     const box = add(stats, "li");
     add(box, "span", null, `${TRACK_LABEL[track]} 정답률`);
     add(box, "b", null, `${Math.round(((live.accuracy_by_track || {})[track] || 0) * 100)}%`);
+    add(box, "small", null, `제출 ${judged}`);
   }
   stats.hidden = stats.children.length === 0;
   const count = (live.items || []).length;

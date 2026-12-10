@@ -115,6 +115,8 @@
   .nums b { font-size: 36px; font-weight: 800; color: var(--navy); }
   .nums li > span { font-size: 15px; font-weight: 700; color: #44536B; }
   .nums:not(:has(li:not([hidden]))) { display: none; }
+  /* 맨 앞에 보이는 칸은 왼쪽 구분선 없이 — 카드 테두리와 겹쳐 두 줄로 보였다 (AQ4) */
+  .nums li:not([hidden]):not(li:not([hidden]) ~ li) { border-left: 0; }
   footer { max-width: 1440px; margin: 0 auto; padding: 16px 48px 32px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px;
     font-size: 14px; color: var(--muted); }
   footer #address { font: 700 14px var(--latin); color: var(--blue); }
@@ -131,6 +133,11 @@
     h1 { font-size: 36px; }
     .nums { flex-wrap: wrap; row-gap: 20px; }
     .nums li { flex-basis: 45%; }
+  }
+  /* 칸이 다 차지 않으면(로그인 전 글자 수 하나) 카드를 칸 수만큼만 (AQ4). 좁은 폭은 위 그대로 */
+  @media (min-width: 961px) {
+    .nums:has(li[hidden]) { width: fit-content; }
+    .nums:has(li[hidden]) li { flex: 0 0 auto; min-width: 220px; }
   }
 </style>
 </head>
