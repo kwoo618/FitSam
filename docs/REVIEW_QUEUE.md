@@ -174,6 +174,7 @@ Claude Code가 작업 중 내린 선택, 보류한 일, 실기에서만 확인�
 | v4-AN | 첫 화면 숫자 칸은 글자 수만 로그인 전에도, 짝 · 단어 수는 교사 쿠키가 있을 때만. 넷째 칸 "1대" 는 뺌 | 서버 값만(명세 7장), `/api/capabilities` 는 짝 힌트를 실어 학생 경로에 열지 않음(R7) | 짝 · 단어 수만 주는 공개 경로를 서버에 더하기 | `server/auth.py` `STUDENT_ROUTES`, `web/index.html` `loadNumbers` |
 | v4-AN | TV 정답 칸 모서리 0(기준 R3), 명세 3.4 의 16px 아님. R2 트랙 칩 없음(TV 페이로드에 트랙 없음) | 기준 HTML 우선 · 서버 그대로 | 16px / `tv_view()` 에 트랙 더하기 | `web/tv.html`, `server/classroom.py` |
 | v4-AN | 첫 화면 바닥 줄에 기준 Home.html 의 "POLARIS SIF 2027 · 김연섭 · 김동언 · 최강우" 를 그대로 옮김 | 적용명세 6장 "글자는 Home.html 그대로" | 이름을 빼거나 대회 이름만 | `web/index.html` `<footer>` |
+| v4-AO | 학생 화면 기준 그림과 남은 차이 — P5 방금 누른 글자는 엷은 노랑(`.picked` 규칙 문장, 기준은 채운 노랑), P4 손 보기 바탕은 `var(--night)`(기준 #102654) | 둘 다 테스트가 고정(§110 · 손 보기 어두운 바탕)하고 적용명세 4장 표에 없다 | 테스트를 함께 바꾸기(사용자 승인) | `web/join.html`, `tests/test_join_page.py` |
 
 ## 3. 보류한 일 (승인 필요 항목 등)
 
