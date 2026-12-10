@@ -5298,3 +5298,14 @@ POST 를 보내면 쿠키 없이 구동 · 승인이 통과했다(CSRF, CURI 때
   `#ops` 접힌 카드 · `show("ops")` 확인 → 카드가 없고 수업 준비에 링크 한 줄(AA4 를 바꿈); `test_the_ended_class_is_titled_class_over` 의 `const ended = …` 줄 →
   `const key = … "ended"` (§106 의 "수업 끝" 제목은 그대로, 동작은 새 node 테스트가 확인). `tests/test_auth.py` 독스트링 한 단어.
   새 `test_the_usage_guide_collects_the_explanations` · `test_teacher_ledes_say_what_to_do_now`(node).
+
+### AE6. WILDLIFE 빼기 (사용자 승인)
+
+- 사용자 승인으로 `config/words.json` 에서 WILDLIFE 를 뺐다(32 → 31단어). 8글자라 계획 검증의 길이 범위(3..7, 난이도 사다리)를 벗어나 계획에서 빠졌고,
+  1:1 규칙 세션(`items.py`)은 그대로 냈다. 이제 6글자 이상 줄은 DIESEL · FOSSIL · BESIDE 셋이다(기획서 v3 단어 표 · PRD v2.1 8장 목록 · v2 명세서 133행 "단어 32개" 와 한 단어 어긋남 — 문서는 고치지 않는다. README 의 "단어 32개" 두 곳은 31 로 고쳤다).
+- AE2 의 다시 뽑기(`RULE_ONLY_REDRAWS`)는 지웠다 — 고칠 대상이 단어 목록이었다. 대신 `test_words.py::test_every_word_fits_the_plan_length_range` 가 단어 목록이
+  길이 범위 안에 있는지 고정한다. [랜덤 3문항] 40회 테스트는 그대로 3문항을 확인한다.
+- **바꾼 테스트** (`tests/test_words.py`): 단어 수 32 → 31(세 곳 + 오류 문구 "0 of 31"), 직접 모드 단어 30 → 29, 떨어진 중복 예시 WILDLIFE → BIBLE,
+  `of_length(8)` == {WILDLIFE} → `of_length(6)` 세 단어 + `of_length(8)` 비어 있음. 모두 목록 값이 바뀐 데 따른 것이다.
+  `tests/test_items.py` 의 두 테스트(`test_repeat_letter_words_are_forced_to_explicit` · `test_depth_gating_does_not_apply_to_words`)는 단어 풀 전체를 뽑으려고
+  `count=32` 를 썼다 → `count=len(words.words)` (뜻 그대로, 숫자만 목록을 따름).

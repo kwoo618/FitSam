@@ -64,8 +64,8 @@ def words():
 # --------------------------------------------------------------------------- #
 
 def test_real_word_list_loads_completely(words):
-    """11자 전부가 살아 있으면 32개 단어가 하나도 빠지지 않는다."""
-    assert len(words.words) == 32
+    """11자 전부가 살아 있으면 31개 단어가 하나도 빠지지 않는다 (WILDLIFE 를 뺐다, DECISIONS §108 AE6)."""
+    assert len(words.words) == 31
     assert words.excluded == ()
     assert words.source_path == REAL_WORDS
 
@@ -79,7 +79,7 @@ def test_words_are_loadable_against_the_real_pose_config():
     """실제 poses.json 의 글자 집합으로도 전부 통과한다 (두 설정의 정합성)."""
     config = load_config(REAL_POSES)
     loaded = load_words(REAL_WORDS, letters=config.poses)
-    assert len(loaded.words) == 32
+    assert len(loaded.words) == 31
     assert loaded.excluded == ()
 
 
@@ -91,14 +91,14 @@ def test_adjacent_repeat_is_flagged(words):
 
 
 def test_separated_repeat_is_not_flagged(words):
-    """WILDLIFE 의 L 은 떨어져 있으므로 has_repeat 가 아니다.
+    """BIBLE 의 B 는 떨어져 있으므로 has_repeat 가 아니다 (예전 예시 WILDLIFE 는 목록에서 뺐다, §108 AE6).
 
     연결 모드에서 문제가 되는 것은 손이 움직이지 않아 경계가 사라지는
     '인접' 중복뿐이다. 떨어진 중복은 사이에 다른 자세가 들어가므로 무관하다.
     """
-    wildlife = next(w for w in words.words if w.letters == "WILDLIFE")
-    assert wildlife.has_repeat is False
-    assert wildlife.length == 8
+    bible = next(w for w in words.words if w.letters == "BIBLE")
+    assert bible.has_repeat is False
+    assert bible.length == 5
 
 
 def test_only_two_words_have_adjacent_repeats(words):
@@ -111,14 +111,24 @@ def test_hook_word_is_wise_by_default(words):
 
 def test_direct_mode_excludes_repeat_words(words):
     direct = words.direct_mode_words()
-    assert len(direct) == 30
+    assert len(direct) == 29
     assert all(not w.has_repeat for w in direct)
 
 
 def test_of_length_filters_by_length(words):
     for word in words.of_length(3):
         assert word.length == 3
-    assert {w.letters for w in words.of_length(8)} == {"WILDLIFE"}
+    assert {w.letters for w in words.of_length(6)} == {"DIESEL", "FOSSIL", "BESIDE"}
+    assert words.of_length(8) == ()
+
+
+def test_every_word_fits_the_plan_length_range(words):
+    """단어 목록은 계획 검증의 길이 범위(난이도 사다리) 안에 있다 — 밖이면 계획에서 빠져 세트가 짧아진다 (§108 AE6)."""
+    from server.agent import LENGTH_MAX, LENGTH_MIN
+
+    assert all(LENGTH_MIN <= w.length <= LENGTH_MAX for w in words.words), [
+        w.letters for w in words.words if not LENGTH_MIN <= w.length <= LENGTH_MAX
+    ]
 
 
 # --------------------------------------------------------------------------- #
@@ -135,7 +145,7 @@ def test_unsupported_word_is_dropped_with_a_warning(broken, caplog):
     with caplog.at_level(logging.WARNING, logger="server.config"):
         loaded = load_words(path, letters=ALL_LETTERS)
 
-    assert len(loaded.words) == 32
+    assert len(loaded.words) == 31
     assert "CAT" not in {w.letters for w in loaded.words}
     assert [e.word for e in loaded.excluded] == ["CAT"]
     assert loaded.excluded[0].unsupported == ("A", "C", "T")
@@ -181,7 +191,7 @@ def test_single_letter_set_leaves_no_words_and_fails():
     with pytest.raises(ConfigError) as exc:
         load_words(REAL_WORDS, letters=("B",))
     assert "$.words" in str(exc.value)
-    assert "0 of 32" in str(exc.value)
+    assert "0 of 31" in str(exc.value)
 
 
 def test_lowercase_words_are_normalized(written):

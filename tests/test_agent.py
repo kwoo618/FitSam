@@ -554,7 +554,7 @@ def test_random_three_draws_a_new_set_each_press_without_repeats(config, words, 
 
     planner = agent(config, words, db, None)
     sets = []
-    # 40번 — 단어 목록의 8글자 단어(검증의 길이 범위 밖)가 뽑혀도 다시 뽑아 늘 3문항이다 (§108)
+    # 40번 — 늘 3문항이다. 단어 목록이 검증의 길이 범위 안에 있어서다(WILDLIFE 를 뺐다, §108 AE6 · test_words.py)
     for _ in range(40):
         plan, report, attempts = planner.plan(
             "3학년 2반", "랜덤 3문항", discrimination_items=2, word_items=1, rule_only=True

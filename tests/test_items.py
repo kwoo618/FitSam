@@ -272,7 +272,7 @@ def test_repeat_letter_words_are_forced_to_explicit(config, words, rng):
         length=5, hold_ms=2000, transition_ms=900, boundary=BOUNDARY_DIRECT
     )
     items = generate_word_items(
-        config, words, count=32, difficulty=direct, rng=rng
+        config, words, count=len(words.words), difficulty=direct, rng=rng
     )
     by_word = {i.letters: i for i in items}
     for name in ("BLESS", "FOSSIL"):
@@ -291,7 +291,7 @@ def test_depth_gating_does_not_apply_to_words(config, words, rng):
         length=4, hold_ms=3000, transition_ms=900, boundary=BOUNDARY_EXPLICIT
     )
     items = generate_word_items(
-        config, words, count=32, difficulty=difficulty, rng=rng
+        config, words, count=len(words.words), difficulty=difficulty, rng=rng
     )
     chosen = {i.letters for i in items}
     assert "WISE" in chosen

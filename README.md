@@ -577,7 +577,7 @@ end_session(session_id=1)
 
 ```
 get_capabilities            능력 선언 조회
-get_capabilities →          글자 11자, 단어 32개
+get_capabilities →          글자 11자, 단어 31개
 present_sequence            세션 1 에 3글자 표현
 차단: lock_not_held          present_sequence
                             session 1 does not hold the device lock (holder=None); …
@@ -672,7 +672,7 @@ end_session →               세션 1 요약
 | 서버 | Python 3.12, FastAPI(REST + WebSocket), SQLite, 시리얼 115200 baud |
 | 화면 | HTML + JS (빌드 도구 없음). 글꼴·QR 모두 저장소 안 파일이라 인터넷 없이 돈다 |
 | AI | Anthropic API 로 문제 세트 계획(선택). MCP 서버로 Claude Desktop 연결(4장) |
-| 글자 | 11자 B D E F I L O S V W Y (손가락마다 굽힘 축 하나라 표현 가능한 글자), 혼동쌍 15개, 단어 32개 |
+| 글자 | 11자 B D E F I L O S V W Y (손가락마다 굽힘 축 하나라 표현 가능한 글자), 혼동쌍 15개, 단어 31개 |
 
 ### 6-3. 수업 흐름 (50분)
 
