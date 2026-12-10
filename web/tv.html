@@ -30,6 +30,7 @@
     --yellow: #FFDA52;
     --muted: #5E6D84;
     --night: #172F60;
+    --on-blue: #F3F8FF;
   }
   * { box-sizing: border-box; }
   /* 한 화면에 — 1920×1080 · 1280×720 · 1024×768 어디서도 스크롤이 없다 (§84). 크기는 화면에 맞춰 clamp */
@@ -40,38 +41,53 @@
     font: 700 clamp(16px, 2.2vh, 26px)/1.4 "Gothic A1", system-ui, sans-serif;
   }
   body[data-phase="moving"] { background: var(--night); color: #fff; }
-  header { flex: none; display: flex; align-items: center; gap: 1.5vh; height: clamp(52px, 8vh, 88px); padding: 0 3vw; background: #fff; border-bottom: 1px solid var(--line); color: var(--navy); }
-  header img { width: clamp(36px, 5.5vh, 60px); height: auto; }
+  /* 디자인 v2 (§109 AF3) — 대기 · 정답 공개 · 세트 끝 · 수업 끝은 파랑(아래 물결), 손을 보는 동안 · 답하는 동안은 밤색 */
+  body { background: var(--blue); color: #fff; }
+  body[data-phase="ready"], body[data-phase="answering"], body[data-phase="paused"] { background: var(--night); color: #fff; }
+  .wave { position: fixed; left: 0; right: 0; bottom: 0; width: 100%; height: 15vh; display: block; fill: var(--bg); pointer-events: none; }
+  body[data-phase="ready"] .wave, body[data-phase="moving"] .wave, body[data-phase="answering"] .wave, body[data-phase="paused"] .wave { display: none; }
+  main { position: relative; z-index: 1; }
+  header { flex: none; display: flex; align-items: center; gap: 1.5vh; height: clamp(52px, 8vh, 88px); padding: 0 3vw; background: transparent; color: #fff; }
+  header img { width: clamp(36px, 5.5vh, 60px); height: auto; border-radius: 1.2vh; }
   header h1 { margin: 0; font: 900 clamp(22px, 3.6vh, 40px)/1 "Gothic A1", sans-serif; }
-  header .latin { font: 800 clamp(12px, 1.8vh, 20px) "Outfit", sans-serif; color: var(--blue); }
-  header .room { margin-left: auto; font-size: clamp(16px, 3vh, 32px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  header .latin { font: 800 clamp(12px, 1.8vh, 20px) "Outfit", sans-serif; color: #fff; letter-spacing: 0.08em; }
+  header .room { margin-left: auto; padding: 0.4vh 1.6vw; border-radius: 999px; background: #fff; color: var(--navy); font-weight: 900;
+    font-size: clamp(16px, 3vh, 32px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 3vw; padding: 3vh 3vw; align-items: center; }
   main.withHand { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   main > section { min-height: 0; max-height: 100%; }
   /* 대기(수업 전 · 세트 사이): QR 은 화면 높이의 절반 넘게, 옆에 주소 한 줄 + 인원 */
   .join { display: flex; gap: 3vw; align-items: center; justify-content: center; }
-  .join canvas { flex: none; width: min(60vh, 46vw); height: min(60vh, 46vw); image-rendering: pixelated; background: #fff; border: 1px solid var(--line); border-radius: 2vh; }
+  .join canvas { flex: none; width: min(60vh, 46vw); height: min(60vh, 46vw); padding: 3vh; image-rendering: pixelated; background: #fff; border: 0; border-radius: 4vh; }
   .join .text { min-width: 0; flex: 1; max-width: 46vw; }
-  .join .title { font: 900 clamp(22px, 4.5vh, 56px)/1.2 "Gothic A1", sans-serif; margin-bottom: 1.5vh; }
-  .join .address { font: 800 clamp(18px, min(4.2vh, 3vw), 60px)/1.2 "Outfit", sans-serif; color: var(--blue); white-space: nowrap; }
-  .join .count { margin-top: 3vh; font-size: clamp(18px, 3.4vh, 40px); }
-  .join .count b { font: 900 clamp(36px, 8vh, 96px)/1 "Outfit", sans-serif; }
+  .join .title { font: 900 clamp(32px, 9vh, 104px)/1.15 "Gothic A1", sans-serif; margin-bottom: 2vh; color: #fff; }
+  .join .text > div:nth-child(2) { color: var(--on-blue); }
+  .join .address { margin-top: 2vh; font: 800 clamp(20px, min(5vh, 3vw), 64px)/1.2 "Outfit", sans-serif; color: var(--yellow); white-space: nowrap; }
+  .join .count { display: inline-block; margin-top: 3vh; padding: 1vh 2vw; border-radius: 999px; background: #fff; color: var(--navy); font-size: clamp(18px, 3.4vh, 40px); font-weight: 900; }
+  .join .count b { font: 900 clamp(22px, 4.4vh, 52px)/1 "Outfit", sans-serif; color: var(--blue); }
   .progress { text-align: center; }
-  .progress .seq { font: 900 clamp(48px, 12vh, 140px)/1 "Outfit", sans-serif; }
-  .progress .what { margin-top: 2vh; font: 900 clamp(32px, 7vh, 84px)/1.2 "Gothic A1", sans-serif; }
+  .progress .seq { font: 900 clamp(32px, 7vh, 84px)/1 "Outfit", sans-serif; color: var(--yellow); }
+  .progress .what { display: inline-block; margin-top: 2vh; padding: 0.6vh 2.4vw; border-radius: 999px; background: var(--yellow); color: var(--navy);
+    font: 900 clamp(28px, 6vh, 72px)/1.25 "Gothic A1", sans-serif; }
   /* 정답 공개 — 학생 휴대폰에 이미 공개된 뒤라 TV 에도 크게 (§89) */
-  .progress .answer { margin-top: 1vh; font: 900 clamp(56px, 16vh, 200px)/1 "Outfit", sans-serif; color: var(--blue); letter-spacing: 0.08em; }
-  .progress .sub { margin-top: 1.5vh; font-size: clamp(18px, 4vh, 44px); color: var(--muted); }
-  body[data-phase="moving"] .progress .sub { color: #fff; }
-  .small { display: flex; gap: 1.5vh; align-items: center; justify-content: center; margin-top: 3vh; font-size: clamp(14px, 2.2vh, 24px); color: var(--muted); white-space: nowrap; }
+  /* 공개된 정답 — 글자 하나씩 흰 칸 (textContent 로 span 하나씩) */
+  /* 칸은 줄 폭에 맞춰 줄어든다 — 6글자 단어도 한 줄에 다 보인다(cqi = 정답 줄 폭의 1%) */
+  .progress .answer { container-type: inline-size; display: flex; justify-content: center; gap: min(2vw, 2cqi); margin-top: 3vh; }
+  .progress .answer span { flex: 0 1 min(24vh, 14vw); min-width: 0; display: grid; place-items: center; height: min(28vh, 22cqi); border-radius: 3vh;
+    background: #fff; color: var(--navy); font: 900 min(18vh, 12cqi, 200px)/1 "Outfit", sans-serif; }
+  /* 정답 공개 때는 모의 손 판을 내리고 정답 칸이 화면 폭을 쓴다(그림 R3) */
+  body[data-phase="reveal"] #handView { display: none; }
+  body[data-phase="reveal"] main.withHand { grid-template-columns: minmax(0, 1fr); }
+  .progress .sub { margin-top: 2.5vh; font-size: clamp(18px, 4vh, 44px); color: #fff; }
+  .small { display: inline-flex; gap: 1.5vh; align-items: center; justify-content: center; margin-top: 4vh; padding: 1.5vh 1.5vw; border-radius: 2.5vh;
+    background: #fff; font-size: clamp(14px, 2.2vh, 24px); color: var(--navy); white-space: nowrap; max-width: 100%; }
   .small canvas { width: clamp(72px, 13vh, 140px); height: clamp(72px, 13vh, 140px); image-rendering: pixelated; background: #fff; border-radius: 1vh; }
-  body[data-phase="moving"] .small { color: #fff; }
   #addressSmall { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .hand { height: 100%; }
-  .hand iframe { width: 100%; height: 100%; border: 0; border-radius: 2vh; background: #fff; }
+  .hand iframe { width: 100%; height: 100%; border: 0; border-radius: 4vh; background: #fff; }
   /* 전체 화면 (§102) — 수업 중(대기 · 세트 사이가 아닐 때)에는 흐리게 */
-  #fullBtn { flex: none; min-height: clamp(32px, 5vh, 52px); padding: 0 1.5vw; border: 2px solid var(--navy); border-radius: 1vh;
-    background: #fff; color: var(--navy); font: 800 clamp(13px, 2vh, 20px) "Gothic A1", sans-serif; cursor: pointer; }
+  #fullBtn { flex: none; min-height: clamp(32px, 5vh, 52px); padding: 0 1.5vw; border: 2px solid #fff; border-radius: 999px;
+    background: transparent; color: #fff; font: 800 clamp(13px, 2vh, 20px) "Gothic A1", sans-serif; cursor: pointer; }
   body:not([data-phase="none"]):not([data-phase="lobby"]):not([data-phase="set_done"]) #fullBtn { opacity: 0.25; }
   [hidden] { display: none !important; }
 </style>
@@ -108,6 +124,7 @@
     <iframe id="handFrame" title="모의 손" src="about:blank"></iframe>
   </section>
 </main>
+<svg class="wave" viewBox="0 0 1920 160" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d="M0 70 C 420 30 900 85 1300 55 S 1720 0 1920 60 V160 H0 Z"/></svg>
 <script src="vendor/qrcode.js"></script>
 <script>
 "use strict";
@@ -191,7 +208,14 @@ function render(payload) {
     // 서버는 정답 공개 단계에만 싣는다 (§89)
     const answer = phase === "reveal" && payload.expected ? payload.expected : "";
     el("answer").hidden = !answer;
-    el("answer").textContent = answer;
+    // 글자 하나씩 흰 칸 — textContent 로만 (§109 AF3)
+    const slots = el("answer");
+    while (slots.firstChild) slots.removeChild(slots.firstChild);
+    for (const ch of answer) {
+      const box = document.createElement("span");
+      box.textContent = ch;
+      slots.appendChild(box);
+    }
     let sub = "";
     if (phase === "moving" && payload.letter_total) sub = `글자 ${payload.letter} / ${payload.letter_total}`;
     if (phase === "answering") sub = `${payload.submitted} / ${payload.eligible}명 제출`;

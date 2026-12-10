@@ -5362,3 +5362,17 @@ POST 를 보내면 쿠키 없이 구동 · 승인이 통과했다(CSRF, CURI 때
   노랑은 한 화면에 하나 — 강조가 아닐 때의 [정답 공개](꺼짐 · 정답 공개 뒤)는 흰 보조 버튼, 승인 바가 떠 있으면 [랜덤 3문항] 은 흰 바탕 남색 테두리
   (명세 C4 는 둘 다 강조로 적었지만 3.2 "한 화면에 강조는 하나" 를 따랐다). 강조할 버튼이 없으면 "지금 누를 것" 도 숨긴다.
   세트 끝 숫자 칸이 트랙을 섞지 않고 수업 상태로만 그리는 것을 `test_the_set_end_stat_boxes_draw_each_track_apart_from_the_live_state` 로 고정(새 테스트, 기존 테스트는 바꾸지 않았다).
+
+### AF3. TV (`tv.html`, 그림 R1~R3)
+
+- 대기 · 세트 끝 · 정답 공개 · 수업 끝은 바탕 `--blue` + 아래 물결(인라인 SVG `viewBox 0 0 1920 160`, `--bg`, `aria-hidden`, `position: fixed` — 스크롤을 만들지 않는다).
+  손을 보는 동안 · 답하는 동안 · 멈춤(`ready` · `moving` · `answering` · `paused`)은 `--night`, 물결 없음. 머리 줄은 띠 위 흰 글자, 반 이름은 흰 알약, [전체 화면] 은 흰 테두리 알약(세트 중 흐림 그대로).
+- 대기: QR 은 흰 판(`padding` 3vh, 모서리 4vh) — 크기 `min(60vh, 46vw)` 그대로. "곧 시작해요" 흰 큰 글자, 안내 `--on-blue`, 주소 Outfit 노랑(파랑 위 3.72:1 — 큰 굵은 글자 기준 3:1, 최소 20px 로 올림), 인원 흰 알약.
+- 진행: 순서 Outfit 노랑, `#what` 노랑 알약, 작은 QR 은 흰 판. 모의 손 판 그대로(모서리만 4vh).
+- 정답 공개: 공개된 정답을 한 글자씩 흰 칸 — `answer` 를 글자마다 `span` 에 `textContent` 로(`innerHTML` 없음). 정답을 고르는 줄
+  `const answer = phase === "reveal" && payload.expected ? payload.expected : "";` 은 그대로라 `payload.expected` 는 두 군데, "letters" 낱말 없음.
+- 그림과 다른 곳: R2 · R3 의 작은 QR 판은 왼쪽 아래 고정 + "늦게 온 학생" 두 줄이지만, 진행 칸 아래 가운데 한 줄 그대로(문구 · 배치 유지). R2 의 "1/4 · 판별" 은 순서만(트랙 이름은 TV 응답에 없다).
+- 테스트: 바꾼 것 없음.
+- 검토 뒤(막음 1 → 고침): 모의 손 모드의 정답 공개에서 글자 칸이 반쪽 폭을 넘쳐 6글자 단어가 잘렸다. 정답 공개 때는 모의 손 판을 내리고(그림 R3 도 손 판이 없다, CSS 만 —
+  `const hand = …` 줄은 그대로), 칸은 `flex-shrink` + 정답 줄 폭 기준(`container-type: inline-size`, 글자 `min(18vh, 12cqi, 200px)`)으로 줄어든다.
+  QR 흰 판의 `padding` 은 캔버스 안쪽이라 QR 자체가 약 10% 작아진다 — 판 크기 `min(60vh, 46vw)` 는 그대로라 두었다.
