@@ -23,6 +23,8 @@
                src: url("fonts/GothicA1-Medium.woff2") format("woff2"); }
   @font-face { font-family: "Gothic A1"; font-weight: 700; font-display: swap;
                src: url("fonts/GothicA1-Bold.woff2") format("woff2"); }
+  @font-face { font-family: "Gothic A1"; font-weight: 800; font-display: swap;
+               src: url("fonts/GothicA1-ExtraBold.woff2") format("woff2"); }
   @font-face { font-family: "Gothic A1"; font-weight: 900; font-display: swap;
                src: url("fonts/GothicA1-Black.woff2") format("woff2"); }
   @font-face { font-family: "Outfit"; font-weight: 100 900; font-display: swap;
@@ -235,6 +237,12 @@
   .paused { background: var(--pink); border-color: var(--pink); color: var(--pink-ink); text-align: center; font-weight: 700; }
 
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+  /* ==== 글꼴 · 아래 탭 (AJ0) — 맞음 체크는 CSS 로(체크 기호는 Gothic A1 에 없다), 아래 탭(수업 | 내 기록)은 화면 아래에 고정 ==== */
+  .tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; width: 100%; max-width: 430px; margin: 0 auto; padding-bottom: env(safe-area-inset-bottom); }
+  body:has(#tabs:not([hidden])) { padding-bottom: calc(68px + env(safe-area-inset-bottom)); }
+  .verdictBadge:not(.wrong)::before {
+    content: ""; width: 14px; height: 26px; border: solid currentColor; border-width: 0 5px 5px 0; border-radius: 2px; transform: translateY(-4px) rotate(45deg);
+  }
 </style>
 </head>
 <body data-screen="join">
@@ -357,7 +365,7 @@
 
 <!-- 5 정답 공개 — 칸별 비교, 짝 힌트 (§65) -->
 <main id="screenReveal" data-screen="reveal" hidden>
-  <div class="verdictBadge" id="verdictBadge" aria-hidden="true">✓</div>
+  <div class="verdictBadge" id="verdictBadge" aria-hidden="true"></div>
   <h1 id="verdictTitle" style="text-align: center">맞았어요!</h1>
   <section class="card">
     <div class="compare" id="compare"></div>
@@ -889,7 +897,7 @@ function renderReveal(result) {
   if (!result) return;
   const correct = result.result === "correct";
   const missed = result.result === "no_answer";
-  el("verdictBadge").textContent = correct ? "✓" : "!";
+  el("verdictBadge").textContent = correct ? "" : "!";  // 맞음은 CSS 로 그린 체크 — 체크 기호는 Gothic A1 에 없다
   el("verdictBadge").classList.toggle("wrong", !correct);
   el("verdictTitle").textContent = correct ? "맞았어요!" : missed ? "이번엔 답을 못 냈어요" : wrongTitle(result.answer, result.expected);
   const compare = el("compare");

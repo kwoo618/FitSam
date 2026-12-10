@@ -1784,6 +1784,19 @@
   @media (max-width: 62rem) {
     #teacherMode #teacherLiveView #liveControlCard { grid-column: 1; grid-row: auto; }
   }
+  /* ==== 글꼴 (AJ0) — Gothic A1 에 없는 기호(체크 · 아래 · 오른쪽 꺾쇠 · 양쪽 화살표 · 새로고침)는 쓰지 않는다.
+     Windows 에서 다른 글꼴로 바뀌어 높이가 어긋난다 — CSS 로 그리거나 SVG ==== */
+  #teacherMode .stepper i.ok::before {
+    content: ""; width: 6px; height: 11px; border: solid currentColor; border-width: 0 2.5px 2.5px 0; transform: translateY(-2px) rotate(45deg);
+  }
+  body[data-mode="teacher"] #menuBtn { display: inline-flex; align-items: center; gap: var(--sp-2); }
+  body[data-mode="teacher"] #menuBtn::after {
+    content: ""; width: 7px; height: 7px; border: solid currentColor; border-width: 0 2px 2px 0; transform: translateY(-3px) rotate(45deg);
+  }
+  body[data-mode="teacher"] #menuBtn[aria-expanded="true"]::after { transform: translateY(2px) rotate(225deg); }
+  #teacherMode .chev { display: inline-block; width: 8px; height: 8px; margin: 0 var(--sp-3) 0 var(--sp-1); border: solid currentColor; border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(-45deg); vertical-align: middle; }
+  #teacherMode details[open] > summary .chev { transform: translateY(-3px) rotate(45deg); }
+  #teacherMode .toolbar .iconBtn svg { display: block; margin: 0 auto; }
 </style>
 </head>
 <body>
@@ -1812,7 +1825,7 @@
       <p class="classStatus" id="classStatus" role="status">수업 전</p>
       <button class="navTool" type="button" id="tvBtn" title="교실 TV 에 띄울 창을 엽니다. 정답은 정답 공개 때만 나옵니다">TV 화면</button>
       <div class="menuWrap">
-        <button class="navTool" type="button" id="menuBtn" aria-haspopup="true" aria-expanded="false" aria-controls="teacherMenu">메뉴 ▾</button>
+        <button class="navTool" type="button" id="menuBtn" aria-haspopup="true" aria-expanded="false" aria-controls="teacherMenu">메뉴</button>
         <ul class="teacherMenu" id="teacherMenu" aria-label="메뉴" hidden>
           <li><button type="button" data-menu="history">지난 기록 (전체 결과)</button></li>
           <li><button type="button" data-menu="rx" id="menuRx">개별 처방 (1:1)</button><span class="menuNote" id="menuRxNote" hidden>수업을 끝낸 뒤에 할 수 있어요</span></li>
@@ -2222,7 +2235,7 @@
       </div>
 
       <div class="card" id="lobbyCard" aria-labelledby="rosterTitle" hidden>
-        <ol class="stepper" aria-hidden="true"><li class="done"><i>✓</i>수업 열기</li><li class="now"><i>2</i>학생 받기</li><li><i>3</i>문제 세트</li><li><i>4</i>승인 → 수업 진행</li></ol>
+        <ol class="stepper" aria-hidden="true"><li class="done"><i class="ok"></i>수업 열기</li><li class="now"><i>2</i>학생 받기</li><li><i>3</i>문제 세트</li><li><i>4</i>승인 → 수업 진행</li></ol>
         <div class="logHead">
           <h2 id="rosterTitle">학생 받기 · 들어온 학생</h2>
           <span class="count" id="rosterCount">0명</span>
@@ -2283,7 +2296,7 @@
         <!-- 개발자 정보 — AI 도구 호출 기록(MCP). 교사가 매번 볼 것이 아니라 접어 둔다 (§82) -->
         <details class="card devInfo" id="devLog">
           <summary class="logHead">
-            <h2><span aria-hidden="true">▸ </span>AI 호출 기록 · MCP</h2>
+            <h2><span class="chev" aria-hidden="true"></span>AI 호출 기록 · MCP</h2>
             <span class="count" id="logCount">0건</span>
           </summary>
           <!-- 시연 ⑥ 의 핵심 패널이다 (PRD 14.2, 15.2) -->
@@ -2298,8 +2311,8 @@
             </p>
           </details>
           <!-- MCP 가 무엇인지. 기본은 접혀 있다 — 교사가 매번 읽을 것이 아니다.
-               도구 목록은 mcp_server/server.py 의 9개, 예시는 README 4장 (라) ② 의
-               실제 실행 발췌다. 붙이는 절차는 README 4장 (다) 에만 둔다.
+               도구 목록은 mcp_server/server.py 의 9개, 예시는 docs/MCP_연결.md (라) ② 의
+               실제 실행 발췌다. 붙이는 절차는 docs/MCP_연결.md (다) 에만 둔다.
                계획 세션의 구동 거부는 DECISIONS §62 -->
           <details class="mcpAbout">
             <summary>MCP 란? — 연결 방법과 할 수 있는 일</summary>
@@ -2316,7 +2329,7 @@
               <li>프로젝트의 절대 경로와 <code>PYTHONPATH</code> 가 필요합니다</li>
               <li>Claude Desktop 을 완전히 종료한 뒤 다시 열면 커넥터 목록에 나타납니다</li>
             </ul>
-            <p class="note">자세한 절차와 설정 예시는 README 4장 (다) 에 있습니다.</p>
+            <p class="note">자세한 절차와 설정 예시는 저장소의 docs/MCP_연결.md 에 있습니다.</p>
 
             <h3 class="sub">무엇을 할 수 있는가 — 도구 9개</h3>
             <dl class="tools">
@@ -2407,7 +2420,7 @@ end_session(session_id=1)
          움직인다" 가 한 화면에서 이어져야 시연 ⑥ 이 성립한다 (DECISIONS §48) -->
     <div class="tsingle" id="teacherPlanView" hidden>
       <!-- 수업에서 연 문제 세트만 — 1:1(개별 처방)에서 열면 숨는다 (§109) -->
-      <div class="card stepCard"><ol class="stepper" aria-hidden="true"><li class="done"><i>✓</i>수업 열기</li><li class="done"><i>✓</i>학생 받기</li><li class="now"><i>3</i>문제 세트</li><li><i>4</i>승인 → 수업 진행</li></ol></div>
+      <div class="card stepCard"><ol class="stepper" aria-hidden="true"><li class="done"><i class="ok"></i>수업 열기</li><li class="done"><i class="ok"></i>학생 받기</li><li class="now"><i>3</i>문제 세트</li><li><i>4</i>승인 → 수업 진행</li></ol></div>
       <section>
         <div class="card">
           <!-- 제목 + 오른쪽 대상 칩. 수업 중이면 대상은 칩으로 보이고 #planLearner 칸은 화면에서만 감춘다(srOnly), 1:1 은 입력 칸 그대로 (§110) -->
@@ -2694,7 +2707,7 @@ end_session(session_id=1)
               저절로 넘어갑니다. 직접 하려면 [자동 진행 ON] 스위치를 눌러 OFF 로 두고 아래 버튼을 씁니다.</li>
             <li><strong>세트 끝</strong> — [다음 세트 만들기 →] 로 한 세트 더, [결과 보기] 로 오늘 결과, [수업 끝내기] 로 마칩니다.</li>
             <li><strong>결과</strong> — [판별 | 단어] 로 볼 문항을, [오늘 수업 | 전체 기록] 으로 범위를 고릅니다. 격자는 저절로 바뀌지 않습니다 —
-              오른쪽 끝 새로고침(↻)을 누릅니다. 수업이 끝나면 [새 수업 열기].</li>
+              오른쪽 끝 새로고침 버튼을 누릅니다. 수업이 끝나면 [새 수업 열기].</li>
           </ol>
           <h3 class="sub">모든 버튼 뜻</h3>
           <table>
@@ -2824,7 +2837,7 @@ end_session(session_id=1)
           <button class="toggle" id="scopeAll" aria-pressed="false">전체 기록</button>
         </div>
         <p class="scope" id="statsScope">반 전체 (모든 학습자)</p>
-        <button class="iconBtn" type="button" id="statsRefresh" aria-label="새로고침" title="새로고침">↻</button>
+        <button class="iconBtn" type="button" id="statsRefresh" aria-label="새로고침" title="새로고침"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"></path><path d="M20 4v5h-5"></path></svg></button>
       </div>
       <div class="card">
         <h2>혼동 행렬</h2>
@@ -2853,7 +2866,7 @@ end_session(session_id=1)
           <strong>판별과 단어는 따로 봅니다.</strong> 단어는 철자를 알면 짐작으로 맞힐 수 있어서,
           합치면 손을 읽는 능력이 흐려집니다.
         </p>
-        <p class="note">[판별] · [단어] 로 볼 쪽을 고릅니다. 격자는 저절로 바뀌지 않습니다 — 수업이 끝난 뒤에는 오른쪽 끝 새로고침(↻)을 누릅니다.</p>
+        <p class="note">[판별] · [단어] 로 볼 쪽을 고릅니다. 격자는 저절로 바뀌지 않습니다 — 수업이 끝난 뒤에는 오른쪽 끝 새로고침 버튼을 누릅니다.</p>
         </details>
         <div id="statsView"></div>
         <div class="error" id="statsError"></div>
@@ -4408,7 +4421,7 @@ function renderNextPrep(payload, label) {
   const pairs = new Map();
   for (const cell of (payload && payload.cells) || []) {
     if (cell.expected === cell.given || !cell.count) continue;
-    const pair = [cell.expected, cell.given].sort().join(" ↔ ");
+    const pair = [cell.expected, cell.given].sort().join(" · ");
     pairs.set(pair, (pairs.get(pair) || 0) + cell.count);
   }
   const ranked = Array.from(pairs.entries()).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, NEXT_PREP_TOP);
@@ -4510,7 +4523,7 @@ function strongLetters(trackStats) {
 
 function weakPairs(trackStats, top) {
   return (trackStats.confusions || []).slice(0, top)
-    .map((c) => `${c.pair[0]}↔${c.pair[1]} ${c.count}회`);
+    .map((c) => `${c.pair[0]} · ${c.pair[1]} ${c.count}회`);
 }
 
 function depthText(depth) {

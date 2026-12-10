@@ -666,8 +666,8 @@ def test_the_mcp_explanation_is_folded_and_teacher_only(client):
     about = _mcp_about(body)
     assert "<details class=\"mcpAbout\">" in about and " open" not in about.split(">", 1)[0]
     assert "mcpAbout" not in _learner_markup(client.get("/station.html").text)
-    # 절차는 README 에 둔다. 화면은 가리키기만 한다.
-    assert "README 4장 (다)" in _visible_text(about)
+    # 절차는 docs/MCP_연결.md 에 둔다 (README 에서 옮김). 화면은 가리키기만 한다.
+    assert "docs/MCP_연결.md" in _visible_text(about)
     assert "claude_desktop_config.json" not in about
 
 
@@ -764,3 +764,20 @@ def test_late_answers_do_not_overwrite_a_newer_matrix_or_table(client):
     assert "const ticket = ++teacher.statsLoad;" in stats
     assert stats.count("if (ticket !== teacher.statsLoad) return;") == 2
     assert "const ticket = ++teacher.studentsLoad;" in _function(body, "loadStudents")
+
+
+def test_pages_use_only_glyphs_the_bundled_fonts_have():
+    """AJ — 화면 글꼴(Gothic A1)에 없는 기호는 Windows 에서 다른 글꼴로 바뀌어 높이 · 굵기가 어긋난다.
+    ✓ ▾ ▸ ↔ ↻ 는 쓰지 않고 CSS · SVG 로 그린다. 굵기 800 을 쓰는 화면은 ExtraBold 를 등록한다(없으면 900 으로 그려진다)."""
+    from pathlib import Path
+
+    web = Path(__file__).resolve().parent.parent / "web"
+    for name in ("index.html", "join.html", "station.html", "tv.html", "mockhand.html"):
+        text = (web / name).read_text(encoding="utf-8")
+        # 주석은 빼고 본다 (설명 글에는 기호 이름을 적을 수 있다)
+        code = re.sub(r"/\*.*?\*/|<!--.*?-->", "", text, flags=re.S)
+        code = "\n".join(line for line in code.splitlines() if not line.lstrip().startswith("//"))
+        for glyph in "✓▾▸↔↻":
+            assert glyph not in code, (name, glyph)
+        if re.search(r"font(?:-weight)?:\s*800\b", code):
+            assert "GothicA1-ExtraBold.woff2" in text, name

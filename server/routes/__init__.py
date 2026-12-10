@@ -715,8 +715,8 @@ def __getattr__(name: str) -> object:
         _app = create_app(
             build_station(llm=AnthropicClient(), auth=TeacherAuth.from_env())
         )
-        # 어느 DB 에 남는지 띄울 때 한 번 보인다 (`FITSAM_DB_PATH`, DECISIONS §71). 장치 줄(README
-        # "잘 됐는지 확인" 1번 — 둘째 줄) 뒤에 찍히도록 만든 다음에 남긴다.
+        # 어느 DB 에 남는지 띄울 때 한 번 보인다 (`FITSAM_DB_PATH`, DECISIONS §71). 장치 줄(docs/개발_안내.md
+        # "잘 떴는지 확인" 1번 — 둘째 줄) 뒤에 찍히도록 만든 다음에 남긴다.
         logger.info("database: %s", database_path())
     return _app
 
