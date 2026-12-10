@@ -263,6 +263,8 @@ class Classroom:
         self.item_stats: Dict[Tuple[int, int], Dict[str, object]] = {}
         # 끝난 세트 수, 이 수업에서 연 학생 기록 세션 전부 — "오늘 수업" 결과의 범위 (§78)
         self.sets_done = 0
+        # 세트 도중에 수업을 끝냈다 — 끝까지 가지 못한 그 세트도 수업 끝 요약에 센다 (§96)
+        self.cut_set = False
         self.record_session_ids: List[int] = []
         # 손이 보여 주는 중 몇 번째 글자인가 — 학생 · TV 에는 번호만 (글자는 없다, §79)
         self._letter = 0
@@ -307,6 +309,8 @@ class Classroom:
             if self.phase == Phase.FINISHED and self.teacher_session_id is None:
                 return
             self._tick += 1
+            if self.phase not in (Phase.LOBBY, Phase.SET_DONE, Phase.FINISHED):
+                self.cut_set = True
             self.phase = Phase.FINISHED
             self.demo = None
             for student in self.students.values():
@@ -908,6 +912,7 @@ class Classroom:
                 ],
                 "demo": self.demo,
                 "sets_done": self.sets_done,
+                "cut_set": self.cut_set,
             }
 
     # ------------------------------------------------------------------ #

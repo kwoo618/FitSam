@@ -5058,7 +5058,10 @@ function renderSetDone(live) {
   el("newClassBtn").hidden = !ended;
   if (ended) {
     el("setDoneTitle").textContent = "수업이 끝났습니다";
-    el("setDoneSummary").textContent = `${live.sets_done || 0}세트 · 학생 ${(live.students || []).length}명`;
+    // 도중에 끝낸 세트도 센다 (§96)
+    const sets = (live.sets_done || 0) + (live.cut_set ? 1 : 0);
+    const cut = live.cut_set ? "(마지막 세트는 중간에 끝냄)" : "";
+    el("setDoneSummary").textContent = `${sets}세트${cut} · 학생 ${(live.students || []).length}명`;
     el("setDoneNote").textContent = "로봇손을 놓았습니다. 결과는 5. 결과의 [오늘 수업] 에서 봅니다.";
     return;
   }

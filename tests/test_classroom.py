@@ -1139,3 +1139,39 @@ def test_the_same_student_on_a_second_device_moves_and_the_first_device_stops(st
         live = teacher.get(f"/api/class/{class_id}/live").json()
     assert len(live["students"]) == 1 and live["students"][0]["device_changes"] == 1
     assert live["students"][0]["submitted"] is True
+
+
+def test_ending_the_class_in_the_middle_of_a_set_still_counts_that_set(station, app, teacher):
+    """세트 도중에 수업을 끝내면 그 세트도 센다 — 요약은 "2세트(마지막 세트는 중간에 끝냄)" (§96).
+    세트를 끝낸 뒤 · 시작 전에 끝내면 중간에 끝낸 세트가 없다."""
+    class_id, plan_id = _open_and_plan(teacher, discrimination=1, word=0)
+    with _student(app, 1) as a:
+        ta = _join(a, class_id, "20261034", "김민지")
+        teacher.post(f"/api/class/{class_id}/auto", json={"enabled": False})
+        teacher.post(f"/api/class/{class_id}/start", json={"plan_id": plan_id})
+        _run_set(teacher, a, ta, class_id)
+        second = teacher.post("/api/agent/plan", json={
+            "learner_name": "수어 기초 반", "request": "기본 세트", "discrimination_items": 2, "word_items": 0,
+        }).json()["plan_id"]
+        assert teacher.post(f"/api/class/{class_id}/start", json={"plan_id": second}).status_code == 200
+        assert teacher.post(f"/api/class/{class_id}/end").status_code == 200
+        live = teacher.get(f"/api/class/{class_id}/live").json()
+    assert live["phase"] == Phase.FINISHED and live["sets_done"] == 1 and live["cut_set"] is True
+
+
+def test_ending_the_class_between_sets_or_before_one_cuts_no_set(station, app, teacher):
+    """잘못된 순서 — 세트를 시작하기 전 · 세트 끝에 [수업 끝내기] 를 눌러도 "중간에 끝냄" 은 없다 (§96)."""
+    class_id, plan_id = _open_and_plan(teacher, discrimination=1, word=0)
+    assert teacher.post(f"/api/class/{class_id}/end").status_code == 200
+    live = teacher.get(f"/api/class/{class_id}/live").json()
+    assert live["sets_done"] == 0 and live["cut_set"] is False
+    class_id, plan_id = _open_and_plan(teacher, discrimination=1, word=0)
+    with _student(app, 1) as a:
+        ta = _join(a, class_id, "20261034", "김민지")
+        teacher.post(f"/api/class/{class_id}/auto", json={"enabled": False})
+        teacher.post(f"/api/class/{class_id}/start", json={"plan_id": plan_id})
+        _run_set(teacher, a, ta, class_id)
+        teacher.post(f"/api/class/{class_id}/end")
+        teacher.post(f"/api/class/{class_id}/end")  # 두 번 눌러도
+        live = teacher.get(f"/api/class/{class_id}/live").json()
+    assert live["sets_done"] == 1 and live["cut_set"] is False

@@ -421,3 +421,10 @@ def test_leftovers_after_a_set_or_class_are_cleared(client):
     # 새로 고침해도 남는다 — 탭 저장소
     assert 'sessionStorage.setItem(LAST_SET_KEY' in station
 
+
+
+def test_the_class_end_summary_counts_a_cut_set(client):
+    """수업 끝 요약은 도중에 끝낸 세트도 세고 그렇다고 적는다 (§96)."""
+    station = _page(client, "/station.html")
+    assert "const sets = (live.sets_done || 0) + (live.cut_set ? 1 : 0);" in station
+    assert '"(마지막 세트는 중간에 끝냄)"' in station
