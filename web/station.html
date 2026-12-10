@@ -1007,7 +1007,7 @@
   #teacherMode label.choice { display: flex; align-items: center; gap: var(--sp-2); margin-top: var(--sp-3); }
   #teacherMode ol.ops { margin: var(--sp-3) 0 0; padding-left: var(--sp-6); display: grid; gap: var(--sp-2); }
   #teacherMode button.reveal { background: var(--yellow); border-color: var(--yellow); color: var(--navy); }
-  /* 카드는 시안처럼 1px 테두리, 아래 두꺼운 테두리 없음 (§73 — §59 의 진한 아래 테두리를 교사 카드에서 뺀다) */
+  /* 카드는 각지게 2px 테두리 + 아래 6px (디자인 v4 §111 — §73 의 1px 평면 카드를 바꾼다). 그림자 없음 */
   /* 확인 창 — 되돌리기 어려운 누름 앞에서 한 번 묻는다 (§91). 브라우저 기본 confirm 대신 화면 안의 창 */
   #askDialog {
     /* 화면 가운데. 그림자 대신 굵은 테두리. 브라우저 모달은 쓰지 않는다 — 머리 줄 [비상 정지] 는 늘 눌려야 한다 (§91 · §99) */
@@ -1035,8 +1035,9 @@
   body[data-mode="teacher"] .modeSwitch { display: none; }
   #teacherMode .card {
     background: #fff;
-    border: 1px solid var(--letter-line);
-    border-radius: var(--radius-card);
+    border: 2px solid var(--line-2);
+    border-bottom: 6px solid var(--edge);
+    border-radius: 0;
     padding: var(--sp-6);
   }
   /* 카드마다 긴 설명은 접는다 */
@@ -1385,7 +1386,7 @@
   }
 
   /* ==== 디자인 v2 (§109, 명세 6장 · 그림 C0 · C2~C9) — 겉모양만. 구조 · id · 동작은 그대로 ==================
-     파랑 제목 띠 + 물결, 알약 버튼, 노랑 = 지금 누를 것 · 지금 하는 것, 파랑 = 선택 · 켜짐, 빨강 = 멈춤 · 끝, 초록 = 끝남. */
+     (파랑 제목 띠 + 물결 · 알약 버튼은 v4 §111 에서 남색 머리 줄 · 흰 제목 줄 · 각진 버튼으로 바뀜), 노랑 = 지금 누를 것 · 지금 하는 것, 파랑 = 선택 · 켜짐, 빨강 = 멈춤 · 끝, 초록 = 끝남. */
   body[data-mode="teacher"] .topbar, body[data-mode="teacher"] .tabs { border-top: 0; }
   body[data-mode="teacher"] .topbar .brandRole { color: var(--text-3); }
   body[data-mode="teacher"] .navTool { min-height: 44px; border: 1px solid var(--letter-line); border-radius: 999px; background: #fff; color: var(--navy); font-weight: 800; }
@@ -1395,7 +1396,7 @@
   .teacherMenu button { border-radius: 12px; }
   .teacherMenu button:hover, .teacherMenu button:focus-visible { background: var(--yellow-soft); }
 
-  /* 제목 띠 — 단색 파랑, 아래 끝 물결(인라인 SVG, 바탕색). 화면 폭 끝까지, 본문 카드가 띠에 걸친다 */
+  /* 제목 줄 — v4 (§111) 는 흰 바탕 띠(물결 없음). 화면 폭 끝까지 */
   #teacherMode { overflow-x: clip; }
   #teacherMode > .tgrid, #teacherMode > .tsingle, #teacherMode > .tstage { position: relative; }
   #teacherMode .theader {
@@ -1407,10 +1408,7 @@
   #teacherMode .theader > * { position: relative; }
   #teacherMode .theader::before {
     content: ""; position: absolute; top: calc(-1 * var(--sp-8)); bottom: var(--sp-3); left: 50%; width: 100vw;
-    transform: translateX(-50%); background: var(--blue);
-  }
-  #teacherMode .theader > svg.wave {
-    position: absolute; bottom: 0; left: 50%; width: 100vw; height: 48px; transform: translateX(-50%); display: block; fill: var(--sky-train);
+    transform: translateX(-50%); background: #fff;
   }
   #teacherMode .theader .titleRow { order: 0; }
   #teacherMode .theader > .flowSteps { order: 1; }
@@ -1802,6 +1800,279 @@
   #teacherMode .chev { display: inline-block; width: 8px; height: 8px; margin: 0 var(--sp-3) 0 var(--sp-1); border: solid currentColor; border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(-45deg); vertical-align: middle; }
   #teacherMode details[open] > summary .chev { transform: translateY(-3px) rotate(45deg); }
   #teacherMode .toolbar .iconBtn svg { display: block; margin: 0 auto; }
+  /* ====================================================================================
+     디자인 v4 (§111) — 교사 화면. 기준 docs/design/v4/html/C2~C9 · Parts.html, 적용명세 2 · 3.1 · 3.3.
+     남색 머리 줄 + 흰 제목 줄 + 노랑 "지금 할 일" 막대. 바깥 카드는 각지게(0), 버튼 · 입력 6px, 칩 4px, 타일 8–16px.
+     입체는 그림자가 아니라 아래 두꺼운 테두리. 위 v2 규칙 위에 얹는다 — id · 구조 · 동작은 그대로.
+     ==================================================================================== */
+
+  /* ---- 머리 줄 — 남색, 아이콘 · 핏샘 · FITSAM · 수업 이름 칩 · 반 상태 · [TV 화면] [메뉴] [비상 정지] ---- */
+  body[data-mode="teacher"] .topbar, body[data-mode="teacher"] .tabs { background: var(--navy); border: 0; color: #fff; }
+  body[data-mode="teacher"] .topbar { padding: 0 var(--sp-3) 0 var(--sp-6); }
+  body[data-mode="teacher"] .topbar h1 { font: 900 1.5rem/1 var(--display); color: #fff; letter-spacing: 0; }
+  body[data-mode="teacher"] .topbar .brandLatin { margin-left: var(--sp-2); color: var(--yellow); }
+  body[data-mode="teacher"] .topbar .brandRole { display: none; }
+  .classChip {
+    display: none; align-self: center; align-items: center; height: 32px; padding: 0 var(--sp-3); border-radius: 4px;
+    background: rgba(255, 255, 255, 0.12); color: var(--yellow); font: 800 0.94rem/1 var(--sans); white-space: nowrap; flex: none;
+  }
+  body[data-mode="teacher"] .classChip { display: inline-flex; margin-left: var(--sp-4); }
+  body[data-mode="teacher"] .classStatus { margin: 0 var(--sp-2); color: var(--tint); font-size: 1.06rem; font-weight: 600; }
+  body[data-mode="teacher"] .navTool, body[data-mode="teacher"] .navStop {
+    min-height: 46px; padding: 0 var(--sp-4); border-radius: 6px; font: 800 1rem/1.2 var(--sans); white-space: nowrap;
+  }
+  body[data-mode="teacher"] .navTool { border: 2px solid #fff; border-bottom: 5px solid var(--edge); background: #fff; color: var(--navy); }
+  body[data-mode="teacher"] #menuBtn[aria-expanded="true"] { border: 2px solid var(--yellow); border-bottom: 5px solid var(--yellow-edge); background: var(--yellow); }
+  body[data-mode="teacher"] .navStop { border: 2px solid var(--block); border-bottom: 5px solid var(--red-edge); background: var(--block); color: #fff; }
+  /* 메뉴 펼친 목록 — 12px 흰 카드, 지금 항목 노랑 연한 바탕 (C7) */
+  .teacherMenu { padding: var(--sp-2); border: 2px solid var(--line-2); border-bottom: 6px solid var(--edge); border-radius: 12px; }
+  .teacherMenu button { min-height: 48px; border-radius: 6px; font-size: 1rem; font-weight: 700; }
+  .teacherMenu button:hover, .teacherMenu button:focus-visible { background: var(--yellow-soft); }
+
+  /* ---- 흰 제목 줄 — 제목 34/800 + 수업 단계 한 줄 + 오른쪽 실시간 연결 · [← 수업으로 돌아가기], 아래 "지금 할 일" 막대 ---- */
+  #teacherMode .theader {
+    display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3) var(--sp-4);
+    margin: 0 auto var(--sp-8); padding: 0 0 var(--sp-6);
+  }
+  #teacherMode .theader::before {
+    top: calc(-1 * var(--sp-8)); bottom: 0; background: #fff; border-bottom: 2px solid var(--line-2);
+  }
+  #teacherMode .theader .titleRow { display: contents; }
+  #teacherMode .theader .titleRow > * { position: relative; }
+  #teacherMode .theader h1 { order: 0; color: var(--navy); font: 800 2.125rem/1.2 var(--display); }
+  #teacherMode .theader > .flowSteps { order: 1; flex: 1 1 auto; color: var(--text-3); font-size: 1rem; }
+  #teacherMode .theader > .flowSteps li + li::before { color: var(--edge); }
+  #teacherMode .theader > .flowSteps li[aria-current="step"] { color: var(--navy); }
+  #teacherMode .theader > .backRow { order: 2; margin: 0 0 0 auto; }
+  #teacherMode .theader .conn { order: 3; padding: 0; background: none; color: var(--green-ink); font-size: 0.94rem; font-weight: 700; }
+  #teacherMode .theader .dot.live { background: var(--green); }
+  #teacherMode .theader > .lede {
+    order: 4; flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3);
+    margin: 0; padding: var(--sp-3) var(--sp-4); border: 2px solid var(--yellow); border-radius: 10px; background: var(--yellow-soft);
+    color: var(--navy); font: 700 1.19rem/1.4 var(--sans);
+  }
+  #teacherMode .theader > .lede::before {
+    content: "지금 할 일"; display: inline-flex; align-items: center; height: 30px; padding: 0 var(--sp-3); border-radius: 4px;
+    background: var(--yellow); color: var(--navy); font: 800 0.94rem/1 var(--sans);
+  }
+  /* 메뉴 화면 — 단계 줄이 숨으면 막대 대신 회색 설명 한 줄 */
+  #teacherMode .theader:has(> #flowSteps[hidden]) > .lede { padding: 0; border: 0; background: none; color: var(--text-2); font-size: 1rem; font-weight: 600; }
+  #teacherMode .theader > .teacherAlert { order: 5; flex: 1 1 100%; }
+  #teacherMode .theader .backRow button { border: 2px solid var(--line-2); border-bottom: 5px solid var(--edge); background: #fff; color: var(--navy); font-weight: 800; }
+
+  /* ---- 카드 — 각지게, 2px 테두리 + 아래 6px ---- */
+  #teacherMode .card, #teacherMode .toolbar { border-radius: 0; }
+  #teacherMode .card { padding: var(--sp-8); }
+  #teacherMode .card.navy { border: 0; border-bottom: 6px solid var(--navy-edge); border-radius: 0; background: var(--navy); }
+  #teacherMode .card:not(.navy) > h2, #teacherMode .card:not(.navy) .cardHead h2, #teacherMode .card:not(.navy) > .logHead h2 { color: var(--navy); font: 800 1.375rem/1.3 var(--sans); }
+
+  /* ---- 버튼 — 모서리 6px, 2px 바탕색 테두리 + 아래 5px 진한 색. 크기 46 · 52 · 64 ---- */
+  #teacherMode button {
+    min-height: 46px; padding: 0 var(--sp-4); border: 2px solid var(--line-2); border-bottom: 5px solid var(--edge); border-radius: 6px;
+    background: #fff; color: var(--navy); font: 800 1rem/1.2 var(--sans);
+  }
+  #teacherMode button.primary { border: 2px solid var(--blue); border-bottom: 5px solid var(--blue-edge); background: var(--blue); color: #fff; }
+  #teacherMode button.danger { border: 2px solid var(--block); border-bottom: 5px solid var(--red-edge); background: #fff; color: var(--block); }
+  #teacherMode button.toggle[aria-pressed="true"] { border: 2px solid var(--blue); border-bottom: 5px solid var(--blue-edge); background: var(--blue); color: #fff; }
+  #teacherMode button:disabled { border-color: var(--paper); background: var(--paper); color: var(--text-3); opacity: 1; }
+  /* 강조(노랑) — 한 화면에 하나 */
+  #teacherMode #classOpenBtn, #teacherMode #classStartBtn, #teacherMode #setNextBtn, #teacherMode #newClassBtn,
+  #teacherMode #demoEndBtn, #teacherMode #randomPlanBtn, #planBar #planBarApprove,
+  #teacherMode #liveReveal:not(:disabled):has(#liveRevealKey:not([hidden])),
+  #teacherMode #liveNext:not(:disabled):has(#liveNextKey:not([hidden])) {
+    border: 2px solid var(--yellow); border-bottom: 5px solid var(--yellow-edge); background: var(--yellow); color: var(--navy); font-weight: 800;
+  }
+  body.planBarOn #teacherMode #randomPlanBtn { border: 2px solid var(--line-2); border-bottom: 5px solid var(--edge); background: #fff; }
+  #teacherMode #classOpenBtn, #teacherMode #classStartBtn { min-height: 64px; padding: 0 var(--sp-8); font-size: 1.25rem; }
+  /* 키 칩 — 흰 바탕, 1.5px + 아래 3px, Outfit 13px 700, 높이 26 */
+  #teacherMode button kbd {
+    display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 26px; margin-left: var(--sp-2); padding: 0 var(--sp-2);
+    border: 1.5px solid var(--edge); border-bottom-width: 3px; border-radius: 4px; background: #fff; color: var(--navy); font: 700 0.81rem/1 var(--latin);
+  }
+  /* 입력 칸 — 버튼과 같은 모양, 얇은 테두리에 아래만 두껍게 */
+  #teacherMode input[type="text"], #teacherMode input[type="number"], #teacherMode textarea {
+    min-height: 52px; padding: var(--sp-2) var(--sp-4); border: 2px solid var(--line-2); border-bottom: 5px solid var(--edge); border-radius: 6px; background: #fff;
+  }
+
+  /* ---- 칩 — 높이 30, 15/800, 모서리 4 ---- */
+  #teacherMode .tagChip, #teacherMode .typeTag, #teacherMode .rateChip, #teacherMode .roster li .tag, #teacherMode .card.navy .timeChip {
+    display: inline-flex; align-items: center; border-radius: 4px; white-space: nowrap;
+  }
+  #teacherMode .tagChip { height: 30px; padding: 0 var(--sp-3); background: var(--tint); color: var(--blue-edge); font-size: 0.94rem; font-weight: 800; }
+  #teacherMode .tagChip.ok { background: var(--green-soft, var(--ok-bg)); color: var(--green-ink); }
+  #teacherMode .typeTag { height: 26px; padding: 0 var(--sp-2); color: var(--blue-edge); }
+  #teacherMode .rateChip { padding: 0 var(--sp-2); }
+  #teacherMode .rateChip.ok { color: var(--green-ink); }
+
+  /* ---- 단계 안 순서 — 이름 칸 48 · 번호 원 28, 칸 사이 20×3 막대 ---- */
+  #teacherMode .stepper { gap: var(--sp-2); margin: 0; }
+  #teacherMode .stepper li {
+    min-height: 48px; padding: 0 var(--sp-4) 0 var(--sp-2); border: 2px solid var(--line); border-bottom: 4px solid var(--edge); border-radius: 6px;
+    background: #fff; color: var(--text-3); font-size: 1rem; font-weight: 700;
+  }
+  #teacherMode .stepper li + li { margin-left: calc(var(--sp-6) + var(--sp-1)); }
+  #teacherMode .stepper li + li::before {
+    content: ""; right: calc(100% + var(--sp-2)); width: 20px; height: 3px; border-radius: 2px; background: var(--edge);
+  }
+  #teacherMode .stepper li.done { border-color: var(--ok-bg); border-bottom-color: var(--green-line); background: var(--ok-bg); color: var(--green-ink); }
+  #teacherMode .stepper li.now { border-color: var(--yellow); border-bottom-color: var(--yellow-edge); background: var(--yellow); color: var(--navy); font-weight: 900; }
+  #teacherMode .stepper i { font: 800 0.88rem var(--latin); }
+
+  /* ---- [?] 접기 — 22px 원 ---- */
+  #teacherMode details.help > summary { font-size: 1rem; color: var(--blue-edge); }
+  #teacherMode details.help > summary::before { width: 22px; height: 22px; border: 2px solid var(--blue-edge); font: 900 0.81rem/1 var(--sans); box-sizing: border-box; }
+
+  /* ---- 확인 창 — 남색 2px 테두리 14px, 물음 가운데, 두 버튼 같은 크기, 선 아래 비상 정지 ---- */
+  #askDialog { max-width: 460px; padding: var(--sp-8) var(--sp-6) var(--sp-6); border: 2px solid var(--navy); border-bottom: 6px solid var(--navy); border-radius: 14px; }
+  #askDialog p { text-align: center; font-size: 1.25rem; font-weight: 800; color: var(--navy); }
+  #askDialog .row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-3); padding-bottom: var(--sp-4); border-bottom: 2px solid var(--line); }
+  #askDialog button { min-height: 52px; padding: 0 var(--sp-4); border: 2px solid var(--line-2); border-bottom: 5px solid var(--edge); border-radius: 6px; background: #fff; color: var(--navy); font: 800 1.06rem/1.2 var(--sans); cursor: pointer; }
+  #askDialog button.danger { border-color: var(--block); border-bottom-color: var(--red-edge); background: var(--block); color: #fff; }
+  #askDialog .askStop { background: #fff; color: var(--block); }
+
+  /* ---- 승인 바 — 화면 아래 남색 띠(각짐), [승인 · 이 세트로 수업하기 →] 노랑, [거부] 흰 바탕 빨강 글자 ---- */
+  #planBar { padding: var(--sp-4) var(--sp-6); border-radius: 0; border-bottom: 6px solid var(--navy-edge); }
+  #planBar .barText { font-size: 1.19rem; }
+  #planBar button { min-height: 52px; border-radius: 6px; font: 800 1.19rem var(--sans); }
+  #planBar #planBarApprove { border: 2px solid var(--yellow); border-bottom: 5px solid var(--yellow-edge); }
+  #planBar #planBarReject { border: 2px solid #fff; border-bottom: 5px solid var(--edge); background: #fff; color: var(--block); }
+
+  /* ---- 수업 시작 (#classOpenCard) — 단계 순서 + [수업 시작하기 →] 하나 ---- */
+  #teacherMode .openCard { max-width: 78rem; display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-6); }
+  #teacherMode .openCard > .row { margin: 0; }
+
+  /* ---- 학생 받기 (C2) — 왼쪽 QR 판(312) · 오른쪽 들어온 학생 4열, 구분선 아래 버튼 줄. 카드 밖 TV 한 줄 + [사용 가이드 열기] ---- */
+  #teacherMode #lobbyCard { display: flex; flex-direction: column; gap: var(--sp-8); }
+  #teacherMode #lobbyCard .joinRow { margin: 0; grid-template-columns: 312px minmax(0, 1fr); }
+  #teacherMode #lobbyCard .joinRow > div:first-child { display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); padding: var(--sp-6) var(--sp-4); border-radius: 10px; }
+  #teacherMode #lobbyCard .joinRow h3.sub { margin: 0; color: var(--navy); font-size: 1.13rem; font-weight: 800; }
+  #teacherMode #lobbyCard .qrBox { width: auto; height: auto; padding: var(--sp-3); border-radius: 10px; }
+  #teacherMode #lobbyCard .address { margin: 0; font-size: 1.31rem; color: var(--blue-edge); }
+  #teacherMode #lobbyCard .logHead { margin: 0 0 var(--sp-4); gap: var(--sp-3); }
+  #teacherMode #lobbyCard .logHead h2 { margin: 0; color: var(--navy); font-size: 1.5rem; font-weight: 800; }
+  #teacherMode #lobbyCard .logHead .count {
+    display: inline-flex; align-items: center; height: 34px; padding: 0 var(--sp-3); border-radius: 4px; background: var(--tint);
+    color: var(--blue-edge); font: 800 1.13rem/1 var(--sans);
+  }
+  #teacherMode .roster { margin: 0; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-3); }
+  #teacherMode .roster li { gap: var(--sp-1); padding: var(--sp-3) var(--sp-4); border: 2px solid var(--line); border-bottom: 4px solid var(--edge); border-radius: 6px; background: #fff; }
+  #teacherMode .roster li small { font-size: 0.88rem; color: var(--text-3); }
+  #teacherMode .roster li b { font-size: 1.25rem; font-weight: 800; }
+  #teacherMode .roster li .tag { height: 26px; padding: 0 var(--sp-2); font-size: 0.81rem; font-weight: 800; color: var(--yellow-ink); }
+  #teacherMode #lobbyCard > .row:last-child { margin: 0; padding-top: var(--sp-6); border-top: 2px solid var(--line); }
+  @media (max-width: 75rem) { #teacherMode .roster { grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); } }
+  #teacherMode .lobbyFoot { display: flex; flex-wrap: wrap; gap: var(--sp-4); }
+  body:not(.classOpen) #teacherMode .lobbyFoot { display: none; }
+  #teacherMode .lobbyFoot .tvHint {
+    flex: 1 1 560px; margin: 0; padding: var(--sp-3) var(--sp-4); border: 2px solid var(--line); border-bottom: 4px solid var(--edge); border-radius: 10px;
+    background: #fff; color: var(--navy); font-size: 1rem; font-weight: 700;
+  }
+  /* TV 한 줄과 [사용 가이드 열기 ›] 는 한 줄 (C2) — 나머지는 전체 폭 */
+  #teacherMode .tstage { grid-template-columns: minmax(0, 1fr) auto; grid-auto-flow: row dense; }
+  #teacherMode .tstage > * { grid-column: 1 / -1; }
+  body.classOpen #teacherMode .tstage > .lobbyFoot { grid-column: 1; }
+  body.classOpen #teacherMode .tstage > .guideLink { grid-column: 2; align-self: stretch; display: flex; }
+  #teacherMode .tstage > .guideLink { justify-self: start; }
+  #teacherMode .guideLink a {
+    display: inline-flex; flex: 1; align-items: center; padding: var(--sp-3) var(--sp-4); border: 2px solid var(--line); border-bottom: 4px solid var(--edge); border-radius: 6px;
+    background: #fff; color: var(--blue-edge); font-weight: 800; text-decoration: none;
+  }
+  #teacherMode .guideLink a::after { content: "›"; margin-left: var(--sp-2); }
+
+  /* ---- 글자 시범 (C3) — 왼쪽 남색 판 · 오른쪽 글자 칸 6열 ---- */
+  #teacherMode #demoKeys button { min-height: 64px; border: 2px solid var(--line); border-bottom: 4px solid var(--edge); border-radius: 8px; font: 800 1.5rem var(--latin); }
+  #teacherMode #demoKeys button:focus { border-color: var(--yellow); border-bottom-color: var(--yellow-edge); background: var(--yellow-soft); }
+  #teacherMode #teacherDemoView .demoHand iframe { border-radius: 0; }
+
+  /* ---- 수업 진행 (C5 · C5b) — 문항 칸 줄 → 남색 지금 문항 | 진행 카드 → 학생 응답 ---- */
+  #teacherMode .steps li {
+    min-height: 52px; border: 2px solid var(--line-2); border-bottom: 5px solid var(--edge); border-radius: 6px; background: #fff;
+  }
+  #teacherMode .steps li b { font-size: 1.06rem; font-weight: 800; }
+  #teacherMode .steps li span { font-size: 0.94rem; font-weight: 800; color: var(--text-3); }
+  #teacherMode .steps li.now { border: 2px solid var(--yellow); border-bottom: 5px solid var(--yellow-edge); background: var(--yellow); }
+  #teacherMode .steps li:not(.low):has(~ li.now), #teacherMode #teacherLiveView.setOver .steps li:not(.low) {
+    border-color: var(--ok-bg); border-bottom-color: var(--green-line); color: var(--green-ink);
+  }
+  #teacherMode .card.navy .timeChip { height: 34px; padding: 0 var(--sp-3); font: 800 1.06rem/1 var(--latin); }
+  #teacherMode .card.navy .bigLetter { font-size: 7.5rem; }
+  #teacherMode .card.navy #liveHideBtn { border: 2px solid #fff; border-bottom: 5px solid var(--edge); background: #fff; color: var(--navy); }
+  #teacherMode #liveAutoCard.autoPanel { border-radius: 8px; }
+  #teacherMode button.switch, #teacherMode button.switch[aria-checked="true"], #teacherMode button.switch:disabled {
+    padding: 0 0 0 calc(var(--sp-12) + var(--sp-6)); border: 0; background: none; color: var(--navy); font-size: 1.19rem; font-weight: 800;
+  }
+  #teacherMode button.switch::before { width: 56px; height: 32px; }
+  #teacherMode button.switch::after { width: 26px; height: 26px; }
+  #teacherMode button.switch[aria-checked="true"]::after { left: 27px; }
+  #teacherMode button.switch .stateChip { display: inline-flex; align-items: center; height: 28px; padding: 0 var(--sp-3); border-radius: 4px; font-size: 0.875rem; }
+  #teacherMode button.switch[aria-checked="true"] .stateChip { display: none; }
+  #teacherMode .bigStat { padding: var(--sp-4); border-radius: 8px; background: var(--paper); }
+  #teacherMode .bigStat span { color: var(--text-2); font-size: 0.94rem; font-weight: 700; }
+  #teacherMode .bigStat b { font: 800 2.25rem/1.1 var(--latin); }
+  #teacherMode .answers .bar, #teacherMode .answers .bar i { border-radius: 6px; }
+  #teacherMode .answers .bar i { background: var(--orange); }
+  /* 학생별 제출 — 한 줄: 이름 굵게 · 학번 작게 · 오른쪽 끝 제출 / 미제출(점선) */
+  #teacherMode .chips { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-3); }
+  #teacherMode .chips li {
+    flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 0 var(--sp-2); padding: var(--sp-3) var(--sp-4);
+    border: 2px dashed var(--edge); border-radius: 8px; background: #fff; color: var(--text-3); font-size: 1rem;
+  }
+  #teacherMode .chips li.done { border: 2px solid var(--ok-bg); background: var(--ok-bg); color: var(--green-ink); }
+  #teacherMode .chips li b { font-size: 1.06rem; font-weight: 800; }
+  #teacherMode .chips li small { font: 500 0.88rem var(--latin); }
+  #teacherMode .chips li .mark { margin-left: auto; font-weight: 800; }
+  #teacherMode .chips li .count { flex-basis: 100%; }
+  @media (max-width: 62rem) { #teacherMode .chips { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+  /* ---- 세트 끝 (C9) — 남색 카드 숫자 칸 ---- */
+  #teacherMode #teacherLiveView.setOver { max-width: 78rem; }
+  #teacherMode .setStats li { border: 0; border-radius: 8px; background: rgba(255, 255, 255, 0.06); }
+  #teacherMode #setDone .row button { min-height: 64px; padding: 0 var(--sp-8); font-size: 1.25rem; }
+  #teacherMode .card.navy button { border: 2px solid #fff; border-bottom: 5px solid var(--edge); background: #fff; color: var(--navy); font-weight: 800; }
+  #teacherMode .card.navy #setNextBtn, #teacherMode .card.navy #newClassBtn { border-color: var(--yellow); border-bottom-color: var(--yellow-edge); background: var(--yellow); }
+  #teacherMode .card.navy #setEndBtn { border-bottom-color: var(--edge); color: var(--block); }
+
+  /* ---- 문제 세트 (C4) ---- */
+  #teacherMode .stepCard { padding: var(--sp-6) var(--sp-8); }
+  #teacherMode .quickStart { padding: var(--sp-4) var(--sp-6); border: 2px solid var(--yellow); border-radius: 8px; }
+  #teacherMode .quickStart #randomPlanBtn { min-height: 52px; }
+  #teacherMode .seg3 { border: 2px solid var(--line-2); border-radius: 10px; }
+  #teacherMode .seg3 label { border-radius: 6px; font-weight: 800; }
+
+  /* ---- 결과 (C6) — 고르기 카드(이름은 틀 밖 왼쪽), 혼동 행렬 칸 4px ---- */
+  #teacherMode .toolbar { padding: var(--sp-6) var(--sp-6); border: 2px solid var(--line-2); border-bottom: 6px solid var(--edge); }
+  #teacherMode .toolbar .seg { gap: var(--sp-3); }
+  #teacherMode .toolbar .seg .segName { color: var(--text-2); font-size: 0.94rem; font-weight: 700; }
+  #teacherMode .toolbar .seg button { border: 0; border-radius: 6px; }
+  #teacherMode .toolbar .seg button.toggle[aria-pressed="true"] { border: 0; }
+  #teacherMode .toolbar .iconBtn { width: 52px; min-width: 52px; height: 52px; border: 2px solid var(--line-2); border-bottom: 5px solid var(--edge); border-radius: 6px; }
+  #teacherMode .matrix td { border: 2px solid var(--line); border-radius: 4px; }
+  /* 배치 (C6) — 고르기 카드 전체 폭 → 혼동 행렬 | 다음 수업 준비 → 학생별 · 학생 상세 전체 폭 */
+  #teacherMode #teacherConfusionView {
+    max-width: 78rem; display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: var(--sp-6); align-items: start;
+  }
+  #teacherMode #teacherConfusionView > * { grid-column: 1 / -1; margin: 0; }
+  #teacherMode #teacherConfusionView > .card:has(#statsView) { grid-column: 1; grid-row: 2; }
+  #teacherMode #teacherConfusionView > #nextPrep { grid-column: 2; grid-row: 2; }
+  @media (max-width: 62rem) {
+    #teacherMode #teacherConfusionView > .card:has(#statsView), #teacherMode #teacherConfusionView > #nextPrep { grid-column: 1 / -1; grid-row: auto; }
+  }
+  /* 고르기 — 이름은 틀 밖 왼쪽, 버튼 둘은 흰 틀(10px) 안, 범위 글자는 아래 줄, 새로고침은 오른쪽 끝 */
+  #teacherMode .toolbar .seg .segBox { display: inline-flex; gap: var(--sp-1); padding: var(--sp-1); border: 2px solid var(--line-2); border-radius: 10px; background: #fff; }
+  #teacherMode .toolbar .seg .segBox button { min-height: 46px; padding: 0 var(--sp-4); font-size: 1.06rem; }
+  #teacherMode .toolbar { row-gap: var(--sp-3); }
+  #teacherMode .toolbar .scope { order: 9; flex-basis: 100%; margin: 0; color: var(--text-2); font-size: 0.94rem; }
+  #teacherMode .toolbar .iconBtn { margin-left: auto; }
+  #teacherMode ol.rank li { border: 2px solid var(--yellow); border-radius: 8px; }
+  #teacherMode .swatch { border-radius: 2px; }
+
+  /* ---- 로봇손 상태 · 사용 가이드 (C7 · C8) ---- */
+  #teacherMode #teacherTechView { grid-template-columns: minmax(0, 1fr); }
+  #teacherMode .station li { border-radius: 6px; }
+  #teacherMode .flow3 > div, #teacherMode .trouble > div { border-radius: 8px; }
+  #teacherMode .btnTag { border-radius: 4px; }
+  #teacherMode .alarm { border-radius: 8px; }
+  #teacherMode .teacherAlert { border-radius: 8px; }
 </style>
 </head>
 <body>
@@ -1827,6 +2098,8 @@
     <!-- 교사 모드의 화면들. 학습자 모드에서는 숨는다 -->
     <div class="navGroup" id="teacherNav" hidden>
       <!-- 숫자 탭은 없다 — 본문이 수업 단계를 따라 바뀐다 (§104). 머리 줄은 반 상태 · TV · 메뉴 · 비상 정지 -->
+      <!-- 수업 이름 칩 — 고정 글자. 반 이름은 받지 않는다 (§111) -->
+      <span class="classChip">지문자 읽기 수업</span>
       <p class="classStatus" id="classStatus" role="status">수업 전</p>
       <button class="navTool" type="button" id="tvBtn" title="교실 TV 에 띄울 창을 엽니다. 정답은 정답 공개 때만 나옵니다">TV 화면</button>
       <div class="menuWrap">
@@ -2198,7 +2471,7 @@
         <!-- MCP 로그를 받는 실시간 연결. 끊기면 스스로 다시 붙는다 -->
         <div class="conn"><span class="dot" id="logDot"></span><span id="conn">실시간 로그 연결 전</span></div>
       </div>
-      <p class="lede" id="teacherLede">반 이름을 적고 수업을 여세요.</p>
+      <p class="lede" id="teacherLede">[수업 시작하기] 를 누르세요</p>
       <!-- 수업 열기 · 비상 정지 · 수업 상태 읽기 실패 — 교사 말 한 줄. 서버 원문은 접힌 개발자 정보 안 (§105 AB6).
            머리 안이라 어느 단계 · 패널에서도 보인다 -->
       <div class="teacherAlert" id="teacherAlert" role="alert" hidden>
@@ -2215,7 +2488,6 @@
       <div class="row backRow" id="backRow" hidden>
         <button type="button" id="panelBackBtn">← 수업으로 돌아가기</button>
       </div>
-      <svg class="wave" viewBox="0 0 1440 48" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d="M0 22 C 260 10 520 30 820 24 S 1220 0 1440 18 V48 H0 Z"/></svg>
     </div>
 
 
@@ -2224,29 +2496,17 @@
     <div class="tstage" id="teacherSetupView" hidden>
       <div class="card openCard" id="classOpenCard" aria-labelledby="classOpenTitle">
         <!-- 단계 안 순서 — 모양만, 이 카드는 늘 ① (§109) -->
-        <ol class="stepper" aria-hidden="true"><li class="now"><i>1</i>수업 열기</li><li><i>2</i>학생 받기</li><li><i>3</i>문제 세트</li><li><i>4</i>승인 → 수업 진행</li></ol>
-        <h2 class="srOnly" id="classOpenTitle">수업 열기</h2>
-        <div class="fields">
-          <div>
-            <label for="className">반 이름</label>
-            <input type="text" id="className" autocomplete="off" placeholder="예: 수어 기초">
-          </div>
-        </div>
+        <ol class="stepper" aria-hidden="true"><li class="now"><i>1</i>수업 시작</li><li><i>2</i>학생 받기</li><li><i>3</i>문제 세트</li><li><i>4</i>승인 → 수업 진행</li></ol>
+        <h2 class="srOnly" id="classOpenTitle">수업 시작</h2>
         <!-- 이 서버가 127.0.0.1 에서만 받는 실행이면 학생 기기가 닿지 않는다 — run_class.ps1 이 표시를 넘긴다 (§80) -->
         <p class="alarm" id="classRunWarn" role="alert" hidden>지금은 학생 기기가 접속할 수 없는 실행입니다 → 서버를 끄고 <b>scripts\run_class.ps1</b> 로 다시 띄우세요.</p>
         <div class="row">
-          <button class="primary" id="classOpenBtn" type="button">수업 열기</button>
+          <button class="primary" id="classOpenBtn" type="button">수업 시작하기 →</button>
         </div>
       </div>
 
       <div class="card" id="lobbyCard" aria-labelledby="rosterTitle" hidden>
-        <ol class="stepper" aria-hidden="true"><li class="done"><i class="ok"></i>수업 열기</li><li class="now"><i>2</i>학생 받기</li><li><i>3</i>문제 세트</li><li><i>4</i>승인 → 수업 진행</li></ol>
-        <div class="logHead">
-          <h2 id="rosterTitle">학생 받기 · 들어온 학생</h2>
-          <span class="count" id="rosterCount">0명</span>
-        </div>
-        <!-- 교사 화면은 정답이 보이므로 TV 에 띄우지 않는다. TV 에는 정답 공개 때만 정답이 나오는 TV 화면(§77 · §89 · §104) -->
-        <p class="hint tvHint" id="tvHint">TV에는 [TV 화면] 창을 띄우세요. 디스플레이는 확장(Win + P). 이 화면에는 정답이 보입니다.</p>
+        <ol class="stepper" aria-hidden="true"><li class="done"><i class="ok"></i>수업 시작</li><li class="now"><i>2</i>학생 받기</li><li><i>3</i>문제 세트</li><li><i>4</i>승인 → 수업 진행</li></ol>
         <!-- QR 은 크게, 들어온 학생과 같은 줄에 (§80) -->
         <div class="joinRow">
           <div>
@@ -2262,6 +2522,10 @@
             </details>
           </div>
           <div>
+            <div class="logHead">
+              <h2 id="rosterTitle">들어온 학생</h2>
+              <span class="count" id="rosterCount">0명</span>
+            </div>
             <ul class="roster" id="roster"></ul>
             <p class="empty" id="rosterEmpty">아직 들어온 학생이 없습니다.</p>
           </div>
@@ -2271,6 +2535,10 @@
           <button class="primary" id="classStartBtn" type="button" disabled>문제 세트 만들기 →</button>
           <button class="danger" id="classEndBtn" type="button" hidden>수업 끝내기</button>
         </div>
+      </div>
+      <!-- 카드 밖 한 줄 (C2) — 교사 화면은 정답이 보이므로 TV 에 띄우지 않는다. TV 에는 정답 공개 때만 정답이 나오는 TV 화면(§77 · §89 · §104) -->
+      <div class="lobbyFoot">
+        <p class="hint tvHint" id="tvHint">TV에는 [TV 화면] 창을 띄우세요. 디스플레이는 확장(Win + P). 이 화면에는 정답이 보입니다.</p>
       </div>
       <p class="note" id="classOpenNote">수업을 열면 로봇손을 이 수업이 잡습니다. 끝낼 때 [수업 끝내기] 를 누르세요.</p>
       <!-- 운영 안내 카드 대신 한 줄 — 설명은 메뉴 › 사용 가이드에 모았다 (§108 AE5) -->
@@ -2425,7 +2693,7 @@ end_session(session_id=1)
          움직인다" 가 한 화면에서 이어져야 시연 ⑥ 이 성립한다 (DECISIONS §48) -->
     <div class="tsingle" id="teacherPlanView" hidden>
       <!-- 수업에서 연 문제 세트만 — 1:1(개별 처방)에서 열면 숨는다 (§109) -->
-      <div class="card stepCard"><ol class="stepper" aria-hidden="true"><li class="done"><i class="ok"></i>수업 열기</li><li class="done"><i class="ok"></i>학생 받기</li><li class="now"><i>3</i>문제 세트</li><li><i>4</i>승인 → 수업 진행</li></ol></div>
+      <div class="card stepCard"><ol class="stepper" aria-hidden="true"><li class="done"><i class="ok"></i>수업 시작</li><li class="done"><i class="ok"></i>학생 받기</li><li class="now"><i>3</i>문제 세트</li><li><i>4</i>승인 → 수업 진행</li></ol></div>
       <section>
         <div class="card">
           <!-- 제목 + 오른쪽 대상 칩. 수업 중이면 대상은 칩으로 보이고 #planLearner 칸은 화면에서만 감춘다(srOnly), 1:1 은 입력 칸 그대로 (§110) -->
@@ -2615,9 +2883,9 @@ end_session(session_id=1)
             <span class="hint" id="liveSummary" hidden>답이 들어올 때마다 바뀝니다</span>
           </div>
           <div class="bigStats">
-            <div class="bigStat"><span>낸 학생</span><b id="liveSubmitted">—</b></div>
+            <div class="bigStat"><span>제출한 학생</span><b id="liveSubmitted">—</b></div>
             <div class="bigStat"><span>정답률</span><b id="liveAccuracy">—</b></div>
-            <div class="bigStat"><span>평균</span><b id="liveAvg">—</b></div>
+            <div class="bigStat"><span>평균 답한 시간</span><b id="liveAvg">—</b></div>
           </div>
           <h3 class="sub srOnly">답 분포</h3>
           <ul class="answers" id="liveAnswers"></ul>
@@ -2638,7 +2906,7 @@ end_session(session_id=1)
           <h2>① 수업 흐름 한눈에</h2>
           <div class="flow3">
             <div><h3>수업 준비</h3><ol>
-              <li>반 이름을 적고 <span class="btnTag em">수업 열기</span></li>
+              <li><span class="btnTag em">수업 시작하기</span> 를 누르면 오늘 수업이 열립니다</li>
               <li>TV 에 <span class="btnTag">TV 화면</span> 창을 띄움</li>
               <li>학생이 QR 로 들어옴</li>
               <li><span class="btnTag em">문제 세트 만들기 →</span> → 계획 만든 뒤 아래 바 <span class="btnTag em">승인</span></li>
@@ -2702,7 +2970,7 @@ end_session(session_id=1)
           <h3 class="sub">수업 흐름 자세히</h3>
           <p class="note">수업 준비 › 수업 진행 › 결과. 화면 맨 위 줄이 지금 단계를 굵게 보여 줍니다.</p>
           <ol class="ops">
-            <li><strong>수업 준비</strong> — 반 이름을 적고 [수업 열기]. 학생은 QR(또는 화면의 주소)로 들어와 학번과 이름을 넣습니다.
+            <li><strong>수업 준비</strong> — [수업 시작하기] 를 누릅니다. 학생은 QR(또는 화면의 주소)로 들어와 학번과 이름을 넣습니다.
               들어오는 대로 이름이 붙습니다. 처음 온 학번은 “첫 참여” 로 표시하고, 이름이 같은 학생도 학번으로 따로 기록합니다.
               늦게 온 학생은 다음 문항부터 참여합니다. 필요하면 [글자 시범] 으로 손 모양을 먼저 보여 줍니다.
               학생이 다 들어오면 [문제 세트 만들기 →].</li>
@@ -2719,7 +2987,7 @@ end_session(session_id=1)
             <caption class="srOnly">버튼</caption>
             <thead><tr><th>버튼</th><th>하는 일</th></tr></thead>
             <tbody>
-              <tr><td>수업 열기</td><td>이 수업이 로봇손을 잡고 학생을 받기 시작합니다. 끝낼 때 [수업 끝내기] 를 누릅니다.</td></tr>
+              <tr><td>수업 시작하기</td><td>이 수업이 로봇손을 잡고 학생을 받기 시작합니다. 끝낼 때 [수업 끝내기] 를 누릅니다.</td></tr>
               <tr><td>TV 화면</td><td>교실 TV 용 창을 엽니다. TV 화면에는 정답 공개 때만 정답이 나옵니다. 교사 화면은 정답이 보이므로 TV 에 띄우지 않습니다.</td></tr>
               <tr><td>글자 시범</td><td>글자를 눌러 손으로 보여 줍니다. 채점하지도 기록하지도 않습니다. “글자 보여주기” 는 손과 함께 글자가 학생 화면에 크게 뜨고,
                 “가리고 맞혀 보기” 는 학생 화면에 “?” 만 보입니다.</td></tr>
@@ -2772,7 +3040,7 @@ end_session(session_id=1)
           <h3 class="sub">학생이 못 들어옴</h3>
           <ul class="terms">
             <li>학생 기기가 이 PC 와 같은 와이파이인지 봅니다. 학교 와이파이가 기기끼리의 연결을 막으면 휴대용 공유기를 씁니다.</li>
-            <li>수업 열기 카드에 “학생 기기가 접속할 수 없는 실행” 이 뜨면 서버를 끄고 <b>scripts\run_class.ps1</b> 로 다시 띄웁니다.</li>
+            <li>수업 시작 카드에 “학생 기기가 접속할 수 없는 실행” 이 뜨면 서버를 끄고 <b>scripts\run_class.ps1</b> 로 다시 띄웁니다.</li>
             <li>처음 한 번, Windows 방화벽에서 8000번 포트로 들어오는 연결을 허용해야 합니다.</li>
             <li>주소가 여럿인 PC 면 학생 받기의 “다른 주소” 에서 학생 기기와 같은 와이파이의 주소를 고릅니다. QR 도 따라 바뀝니다.</li>
           </ul>
@@ -2785,7 +3053,7 @@ end_session(session_id=1)
           </ul>
           <h3 class="sub">서버를 다시 켰을 때</h3>
           <ul class="terms">
-            <li>열려 있던 수업은 이어지지 않습니다. 서버가 그 수업을 닫고 로봇손을 놓으므로 교사로 다시 들어와 [수업 열기] 를 누릅니다.</li>
+            <li>열려 있던 수업은 이어지지 않습니다. 서버가 그 수업을 닫고 로봇손을 놓으므로 교사로 다시 들어와 [수업 시작하기] 를 누릅니다.</li>
             <li>승인을 기다리던 계획은 사라집니다. 다시 만듭니다. 학생은 휴대폰에서 다시 들어옵니다.</li>
           </ul>
           <h3 class="sub">비상 정지</h3>
@@ -2832,14 +3100,12 @@ end_session(session_id=1)
       <div class="toolbar">
         <div class="seg" role="group" aria-label="문항">
           <span class="segName" aria-hidden="true">문항</span>
-          <button class="toggle" id="trackDiscrimination" aria-pressed="true">판별</button>
-          <button class="toggle" id="trackWord" aria-pressed="false">단어</button>
+          <span class="segBox"><button class="toggle" id="trackDiscrimination" aria-pressed="true">판별</button><button class="toggle" id="trackWord" aria-pressed="false">단어</button></span>
         </div>
         <!-- 기본은 오늘 수업(이 수업의 학생 기록 세션), 전체 기록은 전환 (§81) -->
         <div class="seg" role="group" aria-label="범위">
           <span class="segName" aria-hidden="true">범위</span>
-          <button class="toggle" id="scopeToday" aria-pressed="true">오늘 수업</button>
-          <button class="toggle" id="scopeAll" aria-pressed="false">전체 기록</button>
+          <span class="segBox"><button class="toggle" id="scopeToday" aria-pressed="true">오늘 수업</button><button class="toggle" id="scopeAll" aria-pressed="false">전체 기록</button></span>
         </div>
         <p class="scope" id="statsScope">반 전체 (모든 학습자)</p>
         <button class="iconBtn" type="button" id="statsRefresh" aria-label="새로고침" title="새로고침"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"></path><path d="M20 4v5h-5"></path></svg></button>
@@ -4399,7 +4665,6 @@ async function loadStats() {
     renderNextPrep(null, label);
     return;
   }
-  if (today) el("statsScope").textContent += ` · ${payload.class_name}`;
   if (!payload.items) {
     // 빈 격자를 그리지 않는다. 0 으로 채운 격자는 "기록이 없다" 와 "전부 0" 을
     // 구분하지 못한다.
@@ -4784,7 +5049,7 @@ function renderPlanTarget() {
   const open = Boolean(room.id);
   // 수업 중에는 대상이 칩으로 보이고 칸은 화면에서만 감춘다(읽기 전용 · 값은 그대로). 1:1 은 입력 칸 (§110)
   el("planTargetChip").hidden = !open;
-  el("planTargetChip").textContent = open ? `대상 · 반 전체 (${classTargetName()})` : "";
+  el("planTargetChip").textContent = open ? "대상 · 반 전체" : "";
   el("planLearnerField").classList.toggle("srOnly", open);
   if (open) {
     input.value = `반 전체 (${classTargetName()})`;
@@ -4806,10 +5071,9 @@ function prepareClassPlan() {
   showView("plan");
   renderPlanTarget();
   // 이 수업에서 마지막으로 쓴 문항 수 · 속도 — 없으면 반 전체 기본값 (§95)
-  // 새로 고침해도 남게 탭 저장소에서 읽는다. 서버를 다시 켜면 수업 번호가 겹칠 수 있어 반 이름까지 맞아야 쓴다
+  // 새로 고침해도 남게 탭 저장소에서 읽는다. 수업 번호가 같아야 쓴다 — 반 이름은 받지 않으니(모두 "수업") 이름으로는 가르지 않는다 (§111)
   const saved = readLastSet();
-  const last = room.id && saved && saved.classId === room.id
-    && saved.className === (room.live && room.live.class_name) ? saved : null;
+  const last = room.id && saved && saved.classId === room.id ? saved : null;
   el("discCount").value = String(last ? last.discrimination : CLASS_SET_DEFAULT.discrimination);
   el("wordCount").value = String(last ? last.word : CLASS_SET_DEFAULT.word);
   const hold = String(last ? last.holdMs : CLASS_HOLD_DEFAULT_MS);
@@ -5253,7 +5517,7 @@ const STAGE_VIEWS = ["setup", "live"];
 const TEACHER_HEAD = {
   // lede 는 "지금 할 일" 한 문장 (§108 AE5). 수업 준비 · 수업 진행은 수업 상태로 나뉜다(renderHead)
   // 마침표 없이 한 줄 (§110)
-  setup: ["수업 준비", "반 이름을 적고 수업을 여세요"],
+  setup: ["수업 준비", "[수업 시작하기] 를 누르세요"],
   lobby: ["수업 준비", "학생이 다 들어오면 [문제 세트 만들기 →] 를 누르세요"],
   demo: ["글자 시범", "글자를 눌러 로봇손으로 보여 주세요"],
   plan: ["문제 세트", "계획을 만들고 아래 바에서 승인하세요"],
@@ -5423,7 +5687,7 @@ const STATUS_TEXT = {
   reveal: "정답 공개", paused: "멈춤", set_done: "세트 끝", finished: "수업 끝",
 };
 
-/** 머리 줄 반 상태 — 반 이름 · 학생 n명 · 지금 단계. 보여 주기만 한다. */
+/** 머리 줄 반 상태 — 학생 n명 · 지금 단계(수업 이름은 고정 칩, §111). 보여 주기만 한다. */
 function renderClassStatus() {
   const live = room.live;
   const node = el("classStatus");
@@ -5432,11 +5696,11 @@ function renderClassStatus() {
     node.textContent = "수업 전";
     return;
   }
-  add(node, "b", null, live.class_name || "수업");
+  // 수업 이름은 머리 줄의 고정 칩이다 — 반 이름은 쓰지 않는다 (§111)
   const parts = [`학생 ${(live.students || []).length}명`];
   const running = SET_RUNNING.includes(live.phase) && live.total;
   parts.push(running ? `${live.seq} / ${live.total} · ${STATUS_TEXT[live.phase]}` : STATUS_TEXT[live.phase] || live.phase);
-  node.append(` · ${parts.join(" · ")}`);
+  node.textContent = parts.join(" · ");
 }
 
 // --------------------------------------------------------------------- //
@@ -5647,10 +5911,11 @@ async function openClass() {
   el("classOpenBtn").disabled = true;
   room.opening = true;  // 여는 동안 수업 찾기가 같은 수업에 먼저 붙지 않게
   try {
-    const opened = await teacherCall("POST", "/api/class", { name: el("className").value });
+    // 반 이름은 받지 않는다 — 서버가 "수업" 으로 연다 (§111)
+    const opened = await teacherCall("POST", "/api/class", {});
     attachClass(opened.class_id);
   } catch (error) {
-    teacherAlert("open", "수업을 열지 못했습니다. 메뉴 › 로봇손 상태에서 다른 연습이 손을 쓰고 있는지 보고, 잠시 뒤 [수업 열기] 를 다시 누르세요.", error);
+    teacherAlert("open", "수업을 열지 못했습니다. 메뉴 › 로봇손 상태에서 다른 연습이 손을 쓰고 있는지 보고, 잠시 뒤 [수업 시작하기] 를 다시 누르세요.", error);
     el("classOpenBtn").disabled = false;
   } finally {
     room.opening = false;
@@ -5838,9 +6103,6 @@ function renderClass() {
   el("classOpenBtn").hidden = open;
   el("classOpenBtn").disabled = open;
   el("classEndBtn").hidden = !open;
-  el("className").disabled = open;
-  // 열린 수업의 반 이름을 칸에 — 새로 고침한 뒤에도 지금 반이 보이게 (§92)
-  if (open && live && live.class_name) el("className").value = live.class_name;
   document.body.classList.toggle("classOpen", open);
   const urls = open && live ? live.join_urls || [] : [];
   // 서버가 준 순서가 기본 선택이다(FITSAM_JOIN_HOST → 기본 경로 어댑터 → 나머지). 교사가 고른
@@ -6069,7 +6331,6 @@ async function startClassWithPlan() {
     const planned = teacher.plan.items || [];
     saveLastSet({
       classId: room.id,
-      className: room.live ? room.live.class_name : "",
       discrimination: planned.filter((item) => item.track === "discrimination").length,
       word: planned.filter((item) => item.track === "word").length,
       holdMs: Number(speed ? speed.value : CLASS_HOLD_DEFAULT_MS),
@@ -6310,13 +6571,12 @@ function renderLive(live) {
   clear(roster);
   const students = (live && live.students) || [];
   for (const student of students) {
-    const mark = !student.eligible ? "다음 문항부터" : student.submitted ? "냄" : "기다림";
-    // 동명이인을 가르려고 학번을 함께 — ① 들어온 학생 상자와 같은 표기(학번 작게 / 이름 굵게).
+    const mark = !student.eligible ? "다음 문항부터" : student.submitted ? "제출" : "미제출";
+    // 동명이인을 가르려고 학번을 함께 — 이름 굵게 · 학번 작게 · 오른쪽 끝 제출 / 미제출 (C5, §111)
     const item = add(roster, "li", student.submitted ? "done" : "waiting");
+    add(item, "b", null, student.name);
     add(item, "small", null, student.student_no);
-    const line = add(item, "span");
-    add(line, "b", null, student.name);
-    line.appendChild(document.createTextNode(` · ${mark}`));
+    add(item, "span", "mark", mark);
     if (student.no_answers) add(item, "span", "count", `무응답 ${student.no_answers}`);
     item.title = `${student.student_no} ${student.name} · ${mark}`;
   }
@@ -6843,12 +7103,12 @@ el("setResultBtn").addEventListener("click", () => {
 });
 el("setEndBtn").addEventListener("click", endClass);
 el("newClassBtn").addEventListener("click", () => {
-  // 끝난 수업의 요약을 내려놓고 ① 로 — 반 이름부터 다시 (§85)
+  // 끝난 수업의 요약을 내려놓고 ① 로 — [수업 시작하기] 부터 다시 (§85 · §111)
   room.live = null;
   el("classOpenNote").textContent = "";  // 끝난 수업의 안내 · 오류는 새 수업 열기 단계에 남기지 않는다
   renderClass();
   showView("setup");
-  el("className").focus();
+  el("classOpenBtn").focus();
 });
 el("liveHideBtn").addEventListener("click", () => {
   room.hideAnswer = !room.hideAnswer;

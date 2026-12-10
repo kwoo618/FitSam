@@ -649,10 +649,11 @@ def test_teacher_spacing_uses_the_seven_steps(client):
         literals = re.findall(r"\d*\.?\d+(?:rem|px|em)", a or b)
         assert not literals, (a or b)
     assert "box-shadow" not in style and "gradient" not in style
-    # 교사 카드는 시안처럼 1px 테두리 평면 카드다 — 진한 아래 테두리는 학습자 화면에만 (§73 이 §59 를 바꿈).
+    # 교사 카드는 각진 2px 테두리 + 아래 6px (디자인 v4 §111 — §73 의 1px 평면 카드를 바꿈). 그림자 없음은 위에서 그대로.
     card = re.search(r"#teacherMode \.card \{([^}]*)\}", style).group(1)
-    assert "border: 1px solid var(--letter-line);" in card
-    assert "border-bottom" not in card
+    assert "border: 2px solid var(--line-2);" in card
+    assert "border-bottom: 6px solid var(--edge);" in card
+    assert "border-radius: 0;" in card
 
 
 # --------------------------------------------------------------------------- #

@@ -168,6 +168,8 @@ Claude Code가 작업 중 내린 선택, 보류한 일, 실기에서만 확인�
 | 2 | (해결, 후속 C) 학생 화면 "평균 답한 시간" · "읽는 속도" 는 "—" | 학생별 응답 시간 요약 API 가 아직 없다 | 응답 시간 계산 추가 | `web/join.html` `renderDone` · `renderMe` |
 | 2 | 첫 화면에서 학번 · 이름을 넣고 [참여하기] → `/join?go=1` 이 열린 수업에 바로 참여 | 두 번 누르지 않게 | join 화면에서 다시 누르기 | `web/index.html`, `web/join.html` `findClass` |
 | v4-AL | `mockhand.html` 글꼴도 Noto Sans KR(400 · 700)로 옮기고 Gothic A1 · Black Han Sans 파일을 모두 지움 | 지시는 네 페이지만 적었지만 mockhand 가 Gothic A1 을 쓰는 마지막 곳이고 TV 수업 중에 끼워 보인다 — 글꼴이 섞이지 않게 | Gothic A1 Regular · Bold 만 남겨 mockhand 에 두기 | `web/mockhand.html` `@font-face`, `web/fonts/` |
+| v4-AM | 결과 "오늘 수업" · 지난 기록에 날짜 · 시각을 붙이지 않음(적용명세 5-1 과 다름) | 수업 페이로드에 `started_at` 이 없고(행에는 있음) 서버는 바꾸지 않기로 했다. 기준 C6 도 "오늘 수업 (이 수업에 들어온 학생)" 만 쓴다 | `/api/class` 응답에 `started_at` 을 더하고 `statsScope` 에 날짜 · 시각 | `server/classroom.py` `live()`, `web/station.html` `loadStats` |
+| v4-AM | 교사 화면 기준 그림과 남은 차이 — 단계 제목(C2 "학생 받기" · C9 "세트 끝"), 지금 할 일 몇 문장, TV 안내 문장 · "다른 주소" 접기 · "실시간 로그 연결됨", 글자 시범 판 배치, 문제 세트 두 카드, 로봇손 상태 카드, 세트 끝 셋째 칸(많이 헷갈린 짝) | 글자 · 구조를 테스트가 고정하고 있고 적용명세 4장 표에 없다 (§111 AM) | 테스트를 함께 바꾸기(사용자 승인) | `web/station.html`, `tests/test_join_page.py` |
 
 ## 3. 보류한 일 (승인 필요 항목 등)
 

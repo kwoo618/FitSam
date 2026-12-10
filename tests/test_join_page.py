@@ -369,14 +369,16 @@ def test_ending_the_class_and_starting_an_empty_class_ask_first(client):
 
 def test_an_open_class_keeps_the_teacher_on_the_class_screens(client):
     """수업이 열려 있으면 (§92) — 머리 줄 [학습자 모드로] 는 숨고 1:1 탭 버튼으로만, 새로 고침하면 세트 중 · 세트 끝은 ④ 로,
-    ① 반 이름 칸에 지금 반 이름, 세트 진행 중 꺼진 [승인 · 이 세트로 수업하기] 옆에 까닭."""
+    ① 반 이름 칸은 없다(v4 §111 — 수업 이름은 고정 칩), 세트 진행 중 꺼진 [승인 · 이 세트로 수업하기] 옆에 까닭."""
     station = _page(client, "/station.html")
     assert 'body[data-mode="teacher"].classOpen #modeBtn { display: none; }' in station
     assert 'id="rxLearnerBtn"' in station
     render = station[station.index("function renderClass()"):]
     render = render[:render.index("\n}\n")]
     assert 'document.body.classList.toggle("classOpen", open);' in render
-    assert 'el("className").value = live.class_name' in render
+    # v4 (§111) — 반 이름 칸을 없앴다. 새로 고침해도 칸에 채울 반 이름이 없고, 수업 이름은 머리 줄 고정 칩
+    assert "className" not in render and 'id="className"' not in station
+    assert '<span class="classChip">지문자 읽기 수업</span>' in station
     refresh = station[station.index("async function refreshClass("):]
     refresh = refresh[:refresh.index("\n}\n")]
     assert 'if ([...SET_RUNNING, "set_done"].includes(room.live.phase)) showView("live");' in refresh
@@ -424,7 +426,8 @@ def test_leftovers_after_a_set_or_class_are_cleared(client):
     station = _page(client, "/station.html")
     prepare = station[station.index("function prepareClassPlan("):]
     prepare = prepare[:prepare.index("\n}\n")]
-    assert "saved.classId === room.id" in prepare and "saved.className ===" in prepare
+    # v4 (§111) — 반 이름은 받지 않아(모두 "수업") 이름으로는 가르지 않는다. 수업 번호가 같아야 쓴다
+    assert "saved.classId === room.id" in prepare and "className" not in prepare
     start = station[station.index("async function startClassWithPlan("):]
     start = start[:start.index("\n}\n")]
     assert "saveLastSet({" in start and 'item.track === "discrimination"' in start
@@ -1148,7 +1151,7 @@ def test_teacher_ledes_say_what_to_do_now(client):
     station = _page(client, "/station.html")
     head = station[station.index("const TEACHER_HEAD = {"):]
     head = head[:head.index("};") + 2]
-    for said in ('setup: ["수업 준비", "반 이름을 적고 수업을 여세요"]',
+    for said in ('setup: ["수업 준비", "[수업 시작하기] 를 누르세요"]',  # v4 (§111) — 반 이름 입력 없앰
                  'lobby: ["수업 준비", "학생이 다 들어오면 [문제 세트 만들기 →] 를 누르세요"]',
                  'plan: ["문제 세트", "계획을 만들고 아래 바에서 승인하세요"]',
                  'live: ["수업 진행", "손을 보여 주고 답을 받습니다 — 자동 진행이 켜져 있으면 저절로 넘어갑니다"]'):
@@ -1175,7 +1178,7 @@ console.log(JSON.stringify(out));
     result = subprocess.run([node, "-e", harness], capture_output=True, text=True, encoding="utf-8")
     assert result.returncode == 0, result.stderr
     assert json.loads(result.stdout) == [
-        "반 이름을 적고 수업을 여세요",
+        "[수업 시작하기] 를 누르세요",
         "학생이 다 들어오면 [문제 세트 만들기 →] 를 누르세요",
         "학생이 답하는 중이에요 — 자동 진행이 켜져 있어 저절로 넘어갑니다",
         "세트가 끝났습니다 — 다음 세트를 만들거나 결과를 보거나 수업을 끝내세요",
