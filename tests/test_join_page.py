@@ -1071,3 +1071,24 @@ console.log(JSON.stringify(out));
         ["true", "자동 진행 ON", False],
         ["false", "자동 진행 OFF · 직접 진행 중", True],
     ]
+
+
+def test_the_result_toolbar_groups_its_buttons(client):
+    """AE4 (§108) — 결과 줄은 [판별 | 단어]("문항") · [오늘 수업 | 전체 기록]("범위") 두 묶음(role=group + aria-label, 선택은 aria-pressed),
+    새로고침은 오른쪽 끝 아이콘 버튼(aria-label). id 는 그대로. 묶음 사이 간격이 묶음 안 간격보다 넓다."""
+    station = _page(client, "/station.html")
+    bar = station[station.index('<div class="toolbar">'):]
+    bar = bar[:bar.index('<div class="card">')]
+    track = bar[bar.index('<div class="seg" role="group" aria-label="문항">'):]
+    track = track[:track.index("</div>")]
+    assert 'id="trackDiscrimination" aria-pressed="true">판별<' in track and 'id="trackWord" aria-pressed="false">단어<' in track
+    assert '<span class="segName" aria-hidden="true">문항</span>' in track
+    scope = bar[bar.index('<div class="seg" role="group" aria-label="범위">'):]
+    scope = scope[:scope.index("</div>")]
+    assert 'id="scopeToday" aria-pressed="true">오늘 수업<' in scope and 'id="scopeAll" aria-pressed="false">전체 기록<' in scope
+    assert "statsRefresh" not in track and "statsRefresh" not in scope
+    refresh = '<button class="iconBtn" type="button" id="statsRefresh" aria-label="새로고침" title="새로고침">↻</button>'
+    assert refresh in bar and bar.index('id="statsScope"') < bar.index(refresh)
+    assert ".toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-6);" in station
+    assert ".toolbar .seg { display: flex; align-items: center; gap: var(--sp-2); }" in station
+    assert 'el("statsRefresh").addEventListener("click", loadStats);' in station

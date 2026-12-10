@@ -984,8 +984,12 @@
   #teacherMode .bigStat span { font-size: 0.9rem; }
   #teacherMode .bigStat b { display: block; margin-top: var(--sp-2); font: 500 1.9rem/1.1 var(--sans); }
   /* 결과 — 트랙 · 새로고침 줄은 맨 위 */
-  #teacherMode .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); margin-bottom: var(--sp-6); }
+  /* 묶음 사이(--sp-6)가 묶음 안(--sp-2)보다 넓다 — [판별 | 단어] · [오늘 수업 | 전체 기록] · 오른쪽 끝 새로고침 (§108 AE4) */
+  #teacherMode .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-6); margin-bottom: var(--sp-6); }
+  #teacherMode .toolbar .seg { display: flex; align-items: center; gap: var(--sp-2); }
+  #teacherMode .toolbar .segName { font-size: 0.85rem; color: var(--muted); }
   #teacherMode .toolbar .scope { margin: 0 0 0 auto; }
+  #teacherMode .toolbar .iconBtn { min-width: 2.75rem; font-size: 1.2rem; }
   /* 다음 수업 준비 — 약점 쌍 순위 */
   #teacherMode ol.rank { margin: var(--sp-3) 0 0; padding-left: var(--sp-6); display: grid; gap: var(--sp-2); }
   #teacherMode ol.rank li b { font: 700 1.1rem var(--latin); color: var(--navy); margin-right: var(--sp-3); }
@@ -2237,15 +2241,21 @@ end_session(session_id=1)
 
     <!-- 5. 결과 -->
     <div class="tsingle" id="teacherConfusionView" hidden>
-      <!-- 트랙 · 새로고침은 맨 위 (시안 결과). 판별과 단어는 따로 본다 -->
+      <!-- 트랙 · 범위 · 새로고침은 맨 위 (시안 결과). 판별과 단어는 따로 본다. 묶음마다 role=group, 선택은 aria-pressed (§108 AE4) -->
       <div class="toolbar">
-        <button class="toggle" id="trackDiscrimination" aria-pressed="true">판별</button>
-        <button class="toggle" id="trackWord" aria-pressed="false">단어</button>
+        <div class="seg" role="group" aria-label="문항">
+          <span class="segName" aria-hidden="true">문항</span>
+          <button class="toggle" id="trackDiscrimination" aria-pressed="true">판별</button>
+          <button class="toggle" id="trackWord" aria-pressed="false">단어</button>
+        </div>
         <!-- 기본은 오늘 수업(이 수업의 학생 기록 세션), 전체 기록은 전환 (§81) -->
-        <button class="toggle" id="scopeToday" aria-pressed="true">오늘 수업</button>
-        <button class="toggle" id="scopeAll" aria-pressed="false">전체 기록</button>
-        <button id="statsRefresh">새로고침</button>
+        <div class="seg" role="group" aria-label="범위">
+          <span class="segName" aria-hidden="true">범위</span>
+          <button class="toggle" id="scopeToday" aria-pressed="true">오늘 수업</button>
+          <button class="toggle" id="scopeAll" aria-pressed="false">전체 기록</button>
+        </div>
         <p class="scope" id="statsScope">반 전체 (모든 학습자)</p>
+        <button class="iconBtn" type="button" id="statsRefresh" aria-label="새로고침" title="새로고침">↻</button>
       </div>
       <div class="card">
         <h2>혼동 행렬</h2>
@@ -2274,7 +2284,7 @@ end_session(session_id=1)
           <strong>판별과 단어는 따로 봅니다.</strong> 단어는 철자를 알면 짐작으로 맞힐 수 있어서,
           합치면 손을 읽는 능력이 흐려집니다.
         </p>
-        <p class="note">[판별] · [단어] 로 볼 쪽을 고릅니다. 격자는 저절로 바뀌지 않습니다 — 수업이 끝난 뒤에는 [새로고침] 을 누릅니다.</p>
+        <p class="note">[판별] · [단어] 로 볼 쪽을 고릅니다. 격자는 저절로 바뀌지 않습니다 — 수업이 끝난 뒤에는 오른쪽 끝 새로고침(↻)을 누릅니다.</p>
         </details>
         <div id="statsView"></div>
         <div class="error" id="statsError"></div>

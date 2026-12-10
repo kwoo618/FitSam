@@ -5268,3 +5268,10 @@ POST 를 보내면 쿠키 없이 구동 · 승인이 통과했다(CSRF, CURI 때
   칩 여백은 `--sp-*` 단계(§59 테스트).
 - **바꾼 테스트** (`tests/test_join_page.py`): 단축키 테스트의 `liveKeys` 문단 확인 → 네 버튼의 칩과 Space 칩 옮김 확인(단축키 동작 하네스는 그대로);
   [잠깐 멈추기] 버튼 문자열에 `<kbd>Esc</kbd>`. 새 `test_the_auto_switch_always_shows_its_state`(node).
+
+### AE4. 결과 패널 버튼 묶음
+
+- 결과 맨 위 줄: [판별 | 단어] 한 묶음(앞에 작은 이름 "문항"), [오늘 수업 | 전체 기록] 한 묶음("범위"), 범위 설명 글, 오른쪽 끝 아이콘 버튼 ↻
+  (`aria-label="새로고침"` · `title`). 묶음은 `role="group"` + `aria-label`, 보이는 작은 이름은 두 번 읽히지 않게 `aria-hidden`. 선택은 예전처럼 `aria-pressed`.
+  묶음 사이 `--sp-6`, 묶음 안 `--sp-2`. id · 동작(`setTrack` · `setScope` · `loadStats`)은 그대로. 아이콘은 글자(↻)라 외부 글꼴이 필요 없다(R10).
+- **테스트**: 새 `test_the_result_toolbar_groups_its_buttons`. 바꾼 테스트 없음.
