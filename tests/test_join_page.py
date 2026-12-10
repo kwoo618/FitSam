@@ -291,7 +291,7 @@ def test_the_navy_card_turns_into_the_set_or_class_summary(client):
     "수업이 끝났습니다" + [결과 보기] [새 수업 열기]. 마지막 정답 글자는 남기지 않는다 (§85)."""
     station = _page(client, "/station.html")
     navy = station[station.index('<div class="card navy" aria-labelledby="liveItemTitle">'):]
-    navy = navy[:navy.index('<div class="card" id="liveAutoCard" aria-labelledby="liveAutoTitle">')]
+    navy = navy[:navy.index('<div class="card" id="liveControlCard" aria-labelledby="liveControlTitle">')]
     for button in ('id="setNextBtn"', 'id="setResultBtn"', 'id="setEndBtn"', 'id="newClassBtn"'):
         assert button in navy
     render = station[station.index("function renderSetDone("):]
@@ -709,7 +709,7 @@ def test_the_lobby_and_end_cards_carry_the_next_steps(client):
                  "TV에는 [TV 화면] 창을 띄우세요. 디스플레이는 확장(Win + P). 이 화면에는 정답이 보입니다."):
         assert said in lobby, said
     navy = station[station.index('<div id="setDone" hidden>'):]
-    navy = navy[:navy.index('<div class="card" id="liveAutoCard" aria-labelledby="liveAutoTitle">')]
+    navy = navy[:navy.index('<div class="card" id="liveControlCard" aria-labelledby="liveControlTitle">')]
     for button in ("setDemoBtn", "setNextBtn", "setResultBtn", "setEndBtn", "newClassBtn"):
         assert f'id="{button}"' in navy, button
     for gone in ("nextGroupBtn", "nextGroupRow", "isBoothClass", "BOOTH_CLASS_KEY", "다음 무리", "부스"):
@@ -1040,15 +1040,17 @@ function teacherAlert() { alerts += 1; }
 
 
 def test_the_auto_switch_always_shows_its_state(client):
-    """AE3 (§108) — #liveAutoBtn 은 role="switch" aria-checked 스위치. 켜짐 "자동 진행 ON", 꺼짐 "자동 진행 OFF · 직접 진행 중".
+    """AE3 (§108) — #liveAutoBtn 은 role="switch" aria-checked 스위치. 글자는 "자동 진행" + 상태 낱말 ON/OFF,
+    "직접 진행 중" 칩은 꺼졌을 때만 CSS 가 보인다(§110). 판 아래 한 줄도 켜짐 · 꺼짐에 따라.
     id · 누르면 서버에 반대 값을 보내는 동작은 그대로."""
     import json
     import shutil
     import subprocess
 
     station = _page(client, "/station.html")
-    assert ('<button type="button" class="switch" id="liveAutoBtn" role="switch" aria-checked="true" disabled>자동 진행 ON</button>'
-            in station)
+    assert ('<button type="button" class="switch" id="liveAutoBtn" role="switch" aria-checked="true" disabled>'
+            '자동 진행<span class="state">ON</span><span class="stateChip">직접 진행 중</span></button>' in station)
+    assert '#teacherMode button.switch[aria-checked="true"] .stateChip { display: none; }' in station
     assert 'el("liveAutoBtn").addEventListener("click", () => classAction("auto", { enabled: !room.live.auto }));' in station
     render = _station_fn(station, "renderLive")
     start = render.index("  const autoOn =")
@@ -1057,22 +1059,23 @@ def test_the_auto_switch_always_shows_its_state(client):
     node = shutil.which("node")
     assert node, "node 가 없어 함수를 돌릴 수 없다 (verify 에는 node 가 필요하다)"
     harness = """
-const attrs = {}; const els = { liveAutoBtn: { setAttribute: (k, v) => { attrs[k] = v; }, textContent: "" },
-  liveRevealKey: {}, liveNextKey: {} };
+const attrs = {}; const state = { textContent: "" }; const line = { textContent: "" };
+const els = { liveAutoBtn: { setAttribute: (k, v) => { attrs[k] = v; }, querySelector: () => state },
+  liveAutoCard: { querySelector: () => line }, liveRevealKey: {}, liveNextKey: {} };
 const el = (id) => els[id];
 const out = [];
 for (const [live, phase] of [[null, ""], [{ auto: true }, "answering"], [{ auto: false }, "reveal"]]) {
 """ + snippet + """
-  out.push([attrs["aria-checked"], els.liveAutoBtn.textContent, els.liveRevealKey.hidden]);
+  out.push([attrs["aria-checked"], state.textContent, line.textContent, els.liveRevealKey.hidden]);
 }
 console.log(JSON.stringify(out));
 """
     result = subprocess.run([node, "-e", harness], capture_output=True, text=True, encoding="utf-8")
     assert result.returncode == 0, result.stderr
     assert json.loads(result.stdout) == [
-        ["true", "자동 진행 ON", False],
-        ["true", "자동 진행 ON", False],
-        ["false", "자동 진행 OFF · 직접 진행 중", True],
+        ["true", "ON", "모두 내거나 15초 → 정답 공개 → 3초 뒤 다음 문항", False],
+        ["true", "ON", "모두 내거나 15초 → 정답 공개 → 3초 뒤 다음 문항", False],
+        ["false", "OFF", "버튼을 눌러야 다음으로 넘어가요", True],
     ]
 
 
@@ -1127,7 +1130,8 @@ def test_the_usage_guide_collects_the_explanations(client):
 
 
 def test_teacher_ledes_say_what_to_do_now(client):
-    """AE5 (§108) — 단계 제목 아래 lede 는 "지금 할 일" 한 문장. 수업 준비는 수업 전 / 학생 받기, 수업 진행은 세트 · 세트 끝 · 수업 끝으로 나뉜다."""
+    """AE5 (§108) — 단계 제목 아래 lede 는 "지금 할 일" 한 문장. 수업 준비는 수업 전 / 학생 받기, 수업 진행은 세트 · 세트 끝 · 수업 끝으로 나뉜다.
+    마침표 없이 한 줄, 세트 중에는 단계 · 자동 진행에 따라 (§110)."""
     import json
     import shutil
     import subprocess
@@ -1135,22 +1139,25 @@ def test_teacher_ledes_say_what_to_do_now(client):
     station = _page(client, "/station.html")
     head = station[station.index("const TEACHER_HEAD = {"):]
     head = head[:head.index("};") + 2]
-    for said in ('setup: ["수업 준비", "반 이름을 적고 수업을 여세요."]',
-                 'lobby: ["수업 준비", "학생이 다 들어오면 [문제 세트 만들기 →] 를 누르세요."]',
-                 'plan: ["문제 세트", "계획을 만들고 아래 바에서 승인하세요."]',
-                 'live: ["수업 진행", "손을 보여 주고 답을 받습니다 — 자동 진행이 켜져 있으면 저절로 넘어갑니다."]'):
+    for said in ('setup: ["수업 준비", "반 이름을 적고 수업을 여세요"]',
+                 'lobby: ["수업 준비", "학생이 다 들어오면 [문제 세트 만들기 →] 를 누르세요"]',
+                 'plan: ["문제 세트", "계획을 만들고 아래 바에서 승인하세요"]',
+                 'live: ["수업 진행", "손을 보여 주고 답을 받습니다 — 자동 진행이 켜져 있으면 저절로 넘어갑니다"]'):
         assert said in head, said
     node = shutil.which("node")
     assert node, "node 가 없어 함수를 돌릴 수 없다 (verify 에는 node 가 필요하다)"
-    harness = head.replace("const TEACHER_HEAD", "var TEACHER_HEAD") + "\n" + """
+    lede = station[station.index("const LIVE_LEDE = {"):]
+    lede = lede[:lede.index("\n};") + 3]
+    harness = head.replace("const TEACHER_HEAD", "var TEACHER_HEAD") + "\n" + lede + "\n" + """
 const els = { teacherTitle: {}, teacherLede: {} };
 const el = (id) => els[id];
 const ui = { view: {} };
 let room = {};
 """ + _station_fn(station, "renderHead") + """
 const out = [];
-for (const [view, id, phase] of [["setup", null, ""], ["setup", 3, "lobby"], ["live", 3, "answering"], ["live", 3, "set_done"], ["live", 3, "finished"]]) {
-  ui.view.teacher = view; room = { id, live: phase ? { phase } : null };
+for (const [view, id, phase, auto] of [["setup", null, ""], ["setup", 3, "lobby"], ["live", 3, "answering", true], ["live", 3, "set_done"],
+    ["live", 3, "finished"], ["live", 3, "reveal", false], ["live", 3, "moving", true]]) {
+  ui.view.teacher = view; room = { id, live: phase ? { phase, auto } : null };
   renderHead();
   out.push(els.teacherLede.textContent);
 }
@@ -1159,11 +1166,13 @@ console.log(JSON.stringify(out));
     result = subprocess.run([node, "-e", harness], capture_output=True, text=True, encoding="utf-8")
     assert result.returncode == 0, result.stderr
     assert json.loads(result.stdout) == [
-        "반 이름을 적고 수업을 여세요.",
-        "학생이 다 들어오면 [문제 세트 만들기 →] 를 누르세요.",
-        "손을 보여 주고 답을 받습니다 — 자동 진행이 켜져 있으면 저절로 넘어갑니다.",
-        "세트가 끝났습니다. 다음 세트를 만들거나 결과를 보거나 수업을 끝내세요.",
-        "오늘 수업이 끝났습니다. 결과를 보거나 새 수업을 여세요.",
+        "반 이름을 적고 수업을 여세요",
+        "학생이 다 들어오면 [문제 세트 만들기 →] 를 누르세요",
+        "학생이 답하는 중이에요 — 자동 진행이 켜져 있어 저절로 넘어갑니다",
+        "세트가 끝났습니다 — 다음 세트를 만들거나 결과를 보거나 수업을 끝내세요",
+        "오늘 수업이 끝났습니다 — 결과를 보거나 새 수업을 여세요",
+        "자동 진행이 꺼져 있어요 — [다음 문항] 을 누르세요",
+        "손을 보여 주고 답을 받습니다 — 자동 진행이 켜져 있으면 저절로 넘어갑니다",
     ]
 
 
@@ -1177,3 +1186,47 @@ def test_the_set_end_stat_boxes_draw_each_track_apart_from_the_live_state(client
     assert "(live.accuracy_by_track || {})[track]" in stats and "(live.judged_by_track || {})[track]" in stats
     assert "fetch(" not in done and "api(" not in done
     assert 'el("setDoneStats").hidden = true;' in done.split("if (!done) return;")[0]
+
+
+def test_the_live_steps_name_each_item_and_close_out_at_set_end(client):
+    """§110 AG — 문항 진행 줄은 칸마다 "번호 + 판별/단어". 지금 칸은 "진행 중"(정답 공개 뒤 "정답 공개"), 답이 없던 칸은 "답 없음",
+    세트가 끝나면 지금 칸도 끝 표시(대기로 남지 않는다). 남은 초는 #liveTime 칩에 답 받는 중에만."""
+    import json
+    import shutil
+    import subprocess
+
+    station = _page(client, "/station.html")
+    assert '<span class="timeChip" id="liveTime"></span>' in station
+    render = _station_fn(station, "renderLive")
+    assert ('el("liveTime").textContent = phase === "answering" && typeof live.seconds_left === "number" '
+            '? `${live.seconds_left}초` : "";') in render
+    assert "초 남음" not in render
+    node = shutil.which("node")
+    assert node, "node 가 없어 함수를 돌릴 수 없다 (verify 에는 node 가 필요하다)"
+    harness = """
+const TRACK_LABEL = { discrimination: "판별", word: "단어" };
+const LOW_ITEM_ACCURACY = 0.6;
+function clear(node) { node.children = []; }
+function add(parent, tag, className, text) {
+  const node = { tag, className, textContent: text, children: [], setAttribute() {} };
+  parent.children.push(node); return node;
+}
+const list = { children: [] };
+const el = () => list;
+""" + _station_fn(station, "renderSteps") + """
+const items = [{ seq: 1, track: "discrimination", accuracy: 0.5 }, { seq: 2, track: "discrimination" }, { seq: 3, track: "word" }];
+const out = [];
+for (const [phase, seq] of [["answering", 1], ["reveal", 2], ["set_done", 3], ["finished", 2]]) {
+  renderSteps({ phase, seq, items });
+  out.push(list.children.map((li) => `${li.children[0].textContent}|${li.children[1].textContent}`));
+}
+console.log(JSON.stringify(out));
+"""
+    result = subprocess.run([node, "-e", harness], capture_output=True, text=True, encoding="utf-8")
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout) == [
+        ["1 판별|진행 중", "2 판별|대기", "3 단어|대기"],
+        ["1 판별|50%", "2 판별|정답 공개", "3 단어|대기"],
+        ["1 판별|50%", "2 판별|답 없음", "3 단어|답 없음"],
+        ["1 판별|50%", "2 판별|답 없음", "3 단어|—"],
+    ]
