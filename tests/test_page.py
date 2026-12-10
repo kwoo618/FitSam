@@ -587,9 +587,11 @@ def test_study_buttons_follow_the_tab_name(client):
 
 
 def test_the_plan_table_shows_hold_in_seconds_per_letter(client):
-    """계획 표의 유지 시간은 초다. 글자 하나를 보여 주는 시간이라 "글자당" 이다 (J8)."""
+    """계획 표의 유지 시간은 초다. 글자 하나를 보여 주는 시간이라 "글자당" 이다 (J8).
+    문항마다의 칸이 아니라 접기 안 한 줄 "유지 글자당 n초"(다르면 범위)로 옮겼다 (§110)."""
     plan = _function(_page(client), "renderPlan")
-    assert "`글자당 ${seconds(item.hold_ms)}`" in plan
+    assert "`유지 글자당 ${holds.length === 1 ? seconds(holds[0])" in plan
+    assert "items.map((item) => item.hold_ms)" in plan
     assert "}ms`" not in plan
 
 

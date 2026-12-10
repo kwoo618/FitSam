@@ -2408,63 +2408,85 @@ end_session(session_id=1)
       <div class="card stepCard"><ol class="stepper" aria-hidden="true"><li class="done"><i>✓</i>수업 열기</li><li class="done"><i>✓</i>학생 받기</li><li class="now"><i>3</i>문제 세트</li><li><i>4</i>승인 → 수업 진행</li></ol></div>
       <section>
         <div class="card">
-          <h2>계획 만들기 · 승인</h2>
-          <!-- 계획은 생성만 된다. 승인해야 세션이 만들어진다 (PRD 13.3) -->
-          <p class="note">만들기만 하고 실행하지 않습니다 — <strong>[승인] 을 눌러야 로봇손이 움직입니다.</strong></p>
+          <!-- 제목 + 오른쪽 대상 칩. 수업 중이면 대상은 칩으로 보이고 #planLearner 칸은 화면에서만 감춘다(srOnly), 1:1 은 입력 칸 그대로 (§110) -->
+          <div class="cardHead">
+            <h2>문제 세트 만들기</h2>
+            <span class="tagChip" id="planTargetChip" hidden></span>
+          </div>
+          <!-- 빠르게 시작 판 — 랜덤 3문항 — 판별 2 · 단어 1, 규칙 계획(모델 안 부름). 누를 때마다 다른 조합. 승인 대기까지만, 승인은 교사가 누른다 (§75 · §108) -->
+          <div class="quickStart">
+            <div><b>빠르게 시작</b><span>판별 2 · 단어 1, 누를 때마다 다른 조합</span></div>
+            <button id="randomPlanBtn" type="button">랜덤 3문항</button>
+          </div>
+          <h3 class="formTitle">직접 정해서 만들기</h3>
           <div class="fields">
-            <div>
+            <div id="planLearnerField">
               <!-- 수업이 열려 있으면 "대상: 반 전체 (반 이름)" 으로 채우고 잠근다 (renderPlanTarget). 빈칸으로 막히지 않게 -->
               <label for="planLearner" id="planLearnerLabel">학습자 이름</label>
               <input type="text" id="planLearner" autocomplete="off" list="learners">
               <datalist id="learners"></datalist>
               <p class="note" id="planLearnerNote" hidden>학습자 이름을 적어 주세요</p>
-              <p class="hint" id="planLearnerHint">학습자 화면에서 쓴 이름과 같아야 그 기록으로 계획합니다. 기록이 있는 이름은 입력하면 목록에 나옵니다.</p>
             </div>
             <div>
-              <label for="request">요청</label>
-              <textarea id="request" placeholder="예: V와 W가 계속 헷갈린다고 한다. 그 둘을 집중적으로 보고 단어로 마무리해 줘."></textarea>
+              <label for="request">무엇을 연습할까요</label>
+              <textarea id="request" placeholder="예: V·W 같은 헷갈리는 짝을 조금 더 넣고 단어로 마무리"></textarea>
             </div>
-            <div class="pair">
+            <div class="planInline">
               <div>
-                <label for="discCount">판별 문항 수</label>
+                <label for="discCount">판별</label>
                 <input type="number" id="discCount" value="8" min="0" max="40">
               </div>
               <div>
-                <label for="wordCount">단어 문항 수</label>
+                <label for="wordCount">단어</label>
                 <input type="number" id="wordCount" value="4" min="0" max="40">
               </div>
+              <!-- 수업 속도 — 글자 하나를 잡고 있는 시간. 수업할 때만 쓴다 (§79). 1:1 은 계획의 값 그대로 -->
+              <fieldset class="full" id="classSpeed" hidden>
+                <legend>손 속도</legend>
+                <div class="seg3">
+                  <label><input type="radio" name="classSpeed" value="3000">느리게 3.0초</label>
+                  <label><input type="radio" name="classSpeed" value="1600" checked>보통 1.6초</label>
+                  <label><input type="radio" name="classSpeed" value="1000">빠르게 1.0초</label>
+                </div>
+              </fieldset>
             </div>
-            <!-- 수업 속도 — 글자 하나를 잡고 있는 시간. 수업할 때만 쓴다 (§79). 1:1 은 계획의 값 그대로 -->
-            <fieldset class="full" id="classSpeed" hidden>
-              <legend>손 속도 (글자 하나를 보여 주는 시간)</legend>
-              <label><input type="radio" name="classSpeed" value="3000"> 느리게 3.0초</label>
-              <label><input type="radio" name="classSpeed" value="1600" checked> 보통 1.6초</label>
-              <label><input type="radio" name="classSpeed" value="1000"> 빠르게 1.0초</label>
-            </fieldset>
           </div>
-          <div class="row">
+          <div class="planGo">
             <button class="primary" id="planBtn">계획 생성</button>
-            <!-- 랜덤 3문항 — 판별 2 · 단어 1, 규칙 계획(모델 안 부름). 누를 때마다 다른 조합. 승인 대기까지만, 승인은 교사가 누른다 (§75 · §108) -->
-            <button id="randomPlanBtn" type="button">랜덤 3문항</button>
+            <span class="note">AI · 20초 안팎</span>
             <span class="note" id="planNote"></span>
           </div>
           <div class="error" id="planError"></div>
+          <!-- 회색 설명은 [?] 하나로 (§110). 계획은 생성만 된다. 승인해야 세션이 만들어진다 (PRD 13.3) — 이 문장은 지우지 않는다 -->
+          <details class="help">
+            <summary>어떻게 만들어지나요?</summary>
+            <p><strong>[승인] 을 눌러야 로봇손이 움직입니다.</strong> 만들기만 하고 실행하지 않습니다.</p>
+            <p class="hint" id="planLearnerHint">학습자 화면에서 쓴 이름과 같아야 그 기록으로 계획합니다. 기록이 있는 이름은 입력하면 목록에 나옵니다.</p>
+            <p>AI 는 글자 · 단어 · 유지 시간만 정하고 손가락 각도는 다루지 않습니다. 모델을 쓸 수 없거나 검증에 두 번 실패하면 규칙으로 만듭니다.</p>
+          </details>
 
           <div id="planView" hidden>
+            <!-- 제목 "만든 계획 · n문항" + 검증 칩 — renderPlan 이 채운다 (§110) -->
+            <div class="cardHead">
+              <h3 class="sub">만든 계획</h3>
+              <span class="tagChip"></span>
+            </div>
             <div class="verdict pending" id="planVerdict"></div>
 
-            <h3 class="sub">만든 계획</h3>
-            <p class="note" id="planMeta"></p>
-            <p id="planRationale"></p>
-
             <table>
-              <caption>계획된 문항</caption>
-              <thead><tr><th>#</th><th>판별 · 단어</th><th>글자</th><th>유지</th><th>글자 사이 쉼</th></tr></thead>
+              <caption class="srOnly">계획된 문항</caption>
+              <thead><tr><th>순서</th><th>종류</th><th>글자</th></tr></thead>
               <tbody id="planItems"></tbody>
             </table>
 
-            <h3 class="sub">검증 결과</h3>
-            <div id="planFindings"></div>
+            <!-- 만든 방법 · 이유 · 유지 · 쉼 · 검증 줄은 접기 안으로 (§110) -->
+            <details class="more">
+              <summary>자세히 (만든 방법 · 유지 시간 · 검증)</summary>
+              <p class="note" id="planMeta"></p>
+              <p id="planRationale"></p>
+              <p class="note" id="planHoldLine"></p>
+              <div id="planFindings"></div>
+            </details>
 
             <div class="row" id="planActions">
               <!-- 수업이 열려 있으면 [이 세트로 수업하기] 만, 없으면 1:1 [승인] 만 (renderClassControls).
@@ -4670,6 +4692,10 @@ function renderPlanTarget() {
   if (room.id) el("planLearnerNote").hidden = true;
   const input = el("planLearner");
   const open = Boolean(room.id);
+  // 수업 중에는 대상이 칩으로 보이고 칸은 화면에서만 감춘다(읽기 전용 · 값은 그대로). 1:1 은 입력 칸 (§110)
+  el("planTargetChip").hidden = !open;
+  el("planTargetChip").textContent = open ? `대상 · 반 전체 (${classTargetName()})` : "";
+  el("planLearnerField").classList.toggle("srOnly", open);
   if (open) {
     input.value = `반 전체 (${classTargetName()})`;
     input.readOnly = true;
@@ -4808,19 +4834,32 @@ function renderPlan(plan) {
 
   el("planRationale").textContent = plan.rationale || "";
 
+  // 세 칸 표 — 순서 · 종류 · 글자. 유지 · 쉼은 아래 접기 안 한 줄로 (§110)
+  const items = plan.items || [];
   const body = el("planItems");
   clear(body);
-  (plan.items || []).forEach((item, index) => {
+  items.forEach((item, index) => {
     const row = add(body, "tr");
     add(row, "td", null, index + 1);
-    add(row, "td", null, TRACK_LABEL[item.track] || item.track);
+    add(add(row, "td"), "span", item.track === "word" ? "typeTag word" : "typeTag", TRACK_LABEL[item.track] || item.track);
     add(row, "td", "letters", item.letters);
-    // 초로 적는다. `hold_ms` 는 글자 하나를 보여 주는 시간이라 "글자당" 을 붙인다 (§60).
-    add(row, "td", null, `글자당 ${seconds(item.hold_ms)}`);
-    add(row, "td", null, TEACHER_BOUNDARY_LABEL[item.boundary] || item.boundary);
   });
+  const head = el("planView").querySelector(".cardHead");
+  head.querySelector("h3").textContent = `만든 계획 · ${items.length}문항`;
+  const summary = checkSummary(plan.findings || []);
+  const chip = head.querySelector(".tagChip");
+  chip.textContent = summary;
+  chip.className = summary === `검증 ${PLAN_TEN_CHECKS.length}/${PLAN_TEN_CHECKS.length}` ? "tagChip ok" : "tagChip";
+  // 초로 적는다. `hold_ms` 는 글자 하나를 보여 주는 시간이라 "글자당" 을 붙인다 (§60). 문항마다 다르면 범위로
+  const holds = [...new Set(items.map((item) => item.hold_ms))].sort((a, b) => a - b);
+  const bounds = [...new Set(items.map((item) => TEACHER_BOUNDARY_LABEL[item.boundary] || item.boundary))];
+  el("planHoldLine").textContent = !items.length ? ""
+    : `유지 글자당 ${holds.length === 1 ? seconds(holds[0]) : `${seconds(holds[0])}~${seconds(holds[holds.length - 1])}`}`
+      + ` · 글자 사이 ${bounds.join(" · ")}`;
 
   renderFindings(plan.findings || []);
+  // 확인할 것(경고 · 고침 등)이 있으면 접기를 열어 둔다 — 칩만으로 지나치지 않게
+  el("planView").querySelector("details.more").open = !chip.classList.contains("ok");
 }
 
 /**
@@ -4902,8 +4941,8 @@ function renderVerdict(plan) {
 
   if (plan.status === "pending") {
     add(node, "strong", null, "승인 대기 — 아무것도 실행되지 않았습니다");
-    add(node, "div", null,
-        "검증을 통과했지만 아직 시작하지 않았고 로봇손도 잡지 않았습니다.");
+    // 제목 줄은 CSS 로 감춘다(§110) — 읽는 글은 이 한 줄. 아직 로봇손을 잡지 않았다
+    add(node, "div", null, "아직 실행 전이에요. 아래 바에서 승인하면 시작합니다.");
   } else if (plan.status === "approved") {
     add(node, "strong", null, "승인됨 — 시작했습니다");
     add(node, "div", null,

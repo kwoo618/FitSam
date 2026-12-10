@@ -229,7 +229,8 @@ def test_the_watch_screen_shows_the_letter_number_and_the_teacher_picks_a_speed(
     join = _page(client, "/join.html")
     assert 'id="watchLetter"' in join and "`글자 ${view.letter} / ${view.letter_total}`" in join
     station = _page(client, "/station.html")
-    for markup in ('value="3000"> 느리게 3.0초', 'value="1600" checked> 보통 1.6초', 'value="1000"> 빠르게 1.0초'):
+    # 세그먼트(.seg3) 라 라디오 뒤 띄어쓰기가 없다 (§110)
+    for markup in ('value="3000">느리게 3.0초', 'value="1600" checked>보통 1.6초', 'value="1000">빠르게 1.0초'):
         assert markup in station
     assert "hold_ms: Number(speed ? speed.value : CLASS_HOLD_DEFAULT_MS)" in station
 
@@ -1230,3 +1231,22 @@ console.log(JSON.stringify(out));
         ["1 판별|50%", "2 판별|답 없음", "3 단어|답 없음"],
         ["1 판별|50%", "2 판별|답 없음", "3 단어|—"],
     ]
+
+
+def test_the_plan_card_shows_quick_start_target_chip_and_folds_the_details(client):
+    """§110 AG2 — 문제 세트: 빠르게 시작 판 안 [랜덤 3문항], 수업 중 대상은 칩(#planTargetChip)이고 #planLearner 칸은 srOnly(값 · 읽기 전용 그대로),
+    "[승인] 을 눌러야 로봇손이 움직입니다." 는 지우지 않고 [?] 안에, 계획 표는 순서 · 종류 · 글자 세 칸, 만든 방법 · 유지 · 검증은 접기 안."""
+    station = _page(client, "/station.html")
+    card = station[station.index('<div class="tsingle" id="teacherPlanView" hidden>'):station.index('<div id="planLogSlot">')]
+    quick = card[card.index('<div class="quickStart">'):card.index('<h3 class="formTitle">')]
+    assert 'id="randomPlanBtn" type="button">랜덤 3문항<' in quick
+    help_box = card[card.index('<details class="help">'):card.index('<div id="planView" hidden>')]
+    assert "<strong>[승인] 을 눌러야 로봇손이 움직입니다.</strong>" in help_box and 'id="planLearnerHint"' in help_box
+    assert '<thead><tr><th>순서</th><th>종류</th><th>글자</th></tr></thead>' in card
+    more = card[card.index('<details class="more">'):card.index('id="planActions"')]
+    for inner in ('id="planMeta"', 'id="planRationale"', 'id="planHoldLine"', 'id="planFindings"'):
+        assert inner in more, inner
+    target = _station_fn(station, "renderPlanTarget")
+    assert 'el("planTargetChip").hidden = !open;' in target
+    assert 'el("planLearnerField").classList.toggle("srOnly", open);' in target
+    assert "input.readOnly = true;" in target

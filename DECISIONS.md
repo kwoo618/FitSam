@@ -5411,3 +5411,21 @@ POST 를 보내면 쿠키 없이 구동 · 승인이 통과했다(CSRF, CURI 때
   새 테스트 `test_the_live_steps_name_each_item_and_close_out_at_set_end`.
 - 검토 뒤(통과, 권고): 세트 도중 [수업 끝내기] 로 끝나면 내지 못한 문항이 "답 없음" 으로 읽혀 학생이 안 낸 것처럼 보였다 — 그 칸은 "—"
   (지나간 문항과 끝난 지금 칸만 "답 없음"). 정답 공개 뒤 멈춘 문항의 지금 칸이 "진행 중" 인 것은 그대로 둔다.
+
+### AG2. 문제 세트 (C4)
+
+- 제목 "문제 세트 만들기" + 오른쪽 대상 칩 `#planTargetChip`("대상 · 반 전체 (반 이름)", 수업 중에만). 수업 중에는 `#planLearner` 칸을 감싼 새 `#planLearnerField` 를
+  `srOnly` 로 — 값 · 읽기 전용 · `planLearnerName()`(반 이름을 보낸다) 그대로. 1:1 은 입력 칸 그대로.
+- 빠르게 시작 판(`.quickStart`) 안에 [랜덤 3문항], 그 아래 "직접 정해서 만들기"(요청 칸 이름 "무엇을 연습할까요", 판별 · 단어 · 손 속도 한 줄, 손 속도는 `.seg3` 세그먼트),
+  [계획 생성] 옆 "AI · 20초 안팎".
+- 안전 문구 "[승인] 을 눌러야 로봇손이 움직입니다. 만들기만 하고 실행하지 않습니다." 는 지우지 않고 `details.help`("어떻게 만들어지나요?") 안으로 — 아래 승인 바가 같은 말을 한다.
+  `#planLearnerHint` 와 AI 가 손가락 각도를 다루지 않는다는 한 줄도 같은 접기 안.
+- 만든 계획: "만든 계획 · n문항" + 검증 칩(`checkSummary` 그대로 — 바 · 아래 칸과 같은 셈, 10/10 · 경고 없음이면 `.ok`). 승인 대기 판은 제목 줄을 CSS 로 감추고
+  "아직 실행 전이에요. 아래 바에서 승인하면 시작합니다." 한 줄(승인 대기에는 늘 승인 바가 뜬다). 표는 순서 · 종류(`.typeTag`) · 글자 세 칸.
+  유지 · 글자 사이 쉼은 문항 칸에서 빼고 `details.more` 안 새 `#planHoldLine` 한 줄("유지 글자당 n초 · 글자 사이 쉼 있음", 문항마다 다르면 범위 · 둘 다).
+  만든 방법(`#planMeta`) · 이유 · 검증(`#planFindings`)도 같은 접기 안. "검증 결과" 소제목은 없앴다(검증 칸 첫 줄이 "검증 결과 — …").
+- 테스트를 바꾼 것: `test_the_watch_screen_shows_the_letter_number_and_the_teacher_picks_a_speed` — 세그먼트라 라디오 뒤 띄어쓰기가 없어졌다.
+  `test_the_plan_table_shows_hold_in_seconds_per_letter` — "글자당 n초" 를 문항 칸이 아니라 한 줄에서 본다(초 · 글자당 · ms 없음은 그대로).
+  새 테스트 `test_the_plan_card_shows_quick_start_target_chip_and_folds_the_details`(안전 문구가 남아 있는지 포함).
+- 검토 뒤(통과, 권고): 검증 칩이 10/10 이 아니면(경고 · 고침 · 제거) "자세히" 접기를 열어 둔다. 1:1 의 `#planLearnerHint` 가 접기 안에 들어간 것 ·
+  손 속도 줄 배치는 REVIEW_QUEUE 에 적었다.
