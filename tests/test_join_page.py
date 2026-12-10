@@ -428,3 +428,10 @@ def test_the_class_end_summary_counts_a_cut_set(client):
     station = _page(client, "/station.html")
     assert "const sets = (live.sets_done || 0) + (live.cut_set ? 1 : 0);" in station
     assert '"(마지막 세트는 중간에 끝냄)"' in station
+
+
+def test_the_lobby_head_count_follows_every_student_event(client):
+    """대기실 "함께하는 친구 N명" — 학생 화면은 학생 채널 이벤트(참여 인원 포함)마다 다시 읽어 인원을 그린다 (Y2)."""
+    join = _page(client, "/join.html")
+    assert "socket.onmessage = () => refresh();" in join
+    assert 'el("lobbyCount").textContent = `함께하는 친구 ${Math.max(0, view.students - 1)}명`;' in join

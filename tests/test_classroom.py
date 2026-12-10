@@ -1159,6 +1159,20 @@ def test_ending_the_class_in_the_middle_of_a_set_still_counts_that_set(station, 
     assert live["phase"] == Phase.FINISHED and live["sets_done"] == 1 and live["cut_set"] is True
 
 
+def test_ending_a_class_after_stopping_the_hand_counts_the_cut_set(station, app, teacher):
+    """[손 멈추기] 로 멈춘(paused) 세트에서 끝내도 중간에 끝낸 세트다 (§96)."""
+    class_id, plan_id = _open_and_plan(teacher, discrimination=2, word=0)
+    with _student(app, 1) as a:
+        _join(a, class_id, "20261034", "김민지")
+        teacher.post(f"/api/class/{class_id}/auto", json={"enabled": False})
+        teacher.post(f"/api/class/{class_id}/start", json={"plan_id": plan_id})
+        assert teacher.post(f"/api/class/{class_id}/stop").status_code == 200
+        assert teacher.get(f"/api/class/{class_id}/live").json()["phase"] == Phase.PAUSED
+        teacher.post(f"/api/class/{class_id}/end")
+        live = teacher.get(f"/api/class/{class_id}/live").json()
+    assert live["sets_done"] == 0 and live["cut_set"] is True
+
+
 def test_ending_the_class_between_sets_or_before_one_cuts_no_set(station, app, teacher):
     """잘못된 순서 — 세트를 시작하기 전 · 세트 끝에 [수업 끝내기] 를 눌러도 "중간에 끝냄" 은 없다 (§96)."""
     class_id, plan_id = _open_and_plan(teacher, discrimination=1, word=0)
@@ -1175,3 +1189,45 @@ def test_ending_the_class_between_sets_or_before_one_cuts_no_set(station, app, t
         teacher.post(f"/api/class/{class_id}/end")  # 두 번 눌러도
         live = teacher.get(f"/api/class/{class_id}/live").json()
     assert live["sets_done"] == 1 and live["cut_set"] is False
+
+
+def test_a_waiting_student_hears_at_once_when_a_classmate_joins(station, app, teacher):
+    """대기실 "함께하는 친구 N명" 은 다른 학생이 들어올 때 바로 바뀐다 — 참여는 학생 채널에 인원(roster)을 보내고 학생 화면은 그 이벤트에 다시 읽는다 (Y2).
+    잘못된 순서 — 같은 학생이 다른 기기로 다시 들어와도 인원은 늘지 않는다."""
+    class_id, _plan = _open_and_plan(teacher)
+    # 이벤트 허브는 마지막으로 기동한 클라이언트의 루프에 묶인다(실제 서버는 루프가 하나). 소켓을 여는 a 만 기동하고 b · c 는 요청만 보낸다
+    b, c = _student(app, 2), _student(app, 3)
+    with _student(app, 1) as a:
+        ta = _join(a, class_id, "20261034", "김민지")
+        with a.websocket_connect(f"/ws/class/{class_id}") as ws:
+            inbox = queue.Queue()
+
+            def read():
+                while True:
+                    try:
+                        inbox.put(ws.receive_json())
+                    except Exception as exc:  # 소켓이 닫혔다
+                        inbox.put(exc)
+                        return
+
+            threading.Thread(target=read, daemon=True).start()
+
+            def next_roster():
+                while True:
+                    try:
+                        event = inbox.get(timeout=RECEIVE_TIMEOUT_SECONDS)
+                    except queue.Empty:
+                        pytest.fail("no roster event reached the waiting student")
+                    assert not isinstance(event, Exception), event
+                    if event.get("type") == "roster":
+                        return event
+
+            # 붙을 때 최근 이벤트(내가 들어온 인원 1)를 다시 받을 수 있다 — 2 가 올 때까지 읽는다
+            _join(b, class_id, "20261035", "김민지")
+            while next_roster()["count"] != 2:
+                pass
+            assert a.get(f"/api/class/{class_id}/me", params={"token": ta}).json()["students"] == 2
+            while not inbox.empty():  # 앞서 쌓인 것(드물게 두 번 온 인원 2)을 비운다 — 아래 2 는 재참여가 보낸 것이어야 한다
+                inbox.get_nowait()
+            _join(c, class_id, "20261035", "김민지")  # 같은 학생이 다른 기기로
+            assert next_roster()["count"] == 2
