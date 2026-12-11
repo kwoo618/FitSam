@@ -5582,3 +5582,20 @@ POST 를 보내면 쿠키 없이 구동 · 승인이 통과했다(CSRF, CURI 때
   대회 · 팀 낱말과 팀원 이름이 없다. 문자열은 앞에서부터 차례로 읽는 작은 스캐너(`_js_literals`)로 — 기존 `_strings` 는 주석 안 따옴표에 짝이 어긋나 mockhand 문장을 놓쳤다(기존 도우미는 그대로 둠).
 - 그대로 둔 것: 코드 주석(`server/*.py`, `web/*.html` 의 "시연 ⑥", "발표 폴백" 등 — 화면에 안 보이고 근거를 잃는다), CURI 시절 기록 문서(PRD v2*, 기획서 v3, 하드웨어 측정 요청서, 현재_상태, ui_audit,
   CLAUDE.md 의 참조 — 코드 주석이 절 번호로 가리킨다), `config/poses.json` 의 `hook_word`(보호 파일). 새 기능(지난 기록 날짜 · 시각, 기본 비밀번호 경고)은 넣지 않음.
+
+## 113. 공개 저장소 정리 (v4-AT, 12/11, CC_지시문_v4_AT_마무리)
+
+`v2-dev` 를 `main` 에 합쳐 공개하기 전 마지막 정리. 기능 · 화면 · 서버 코드는 바꾸지 않았다(`server/` · `web/` · `tests/` 등 0줄).
+
+- 라이선스 MIT — 루트 `LICENSE`(표준 문안, 저작권 줄 `Copyright (c) 2026 FITSAM contributors`, 사람 이름 없음). README 맨 끝에 라이선스 단락,
+  글꼴(Noto Sans KR · Outfit)은 SIL OFL 1.1 이고 원문은 `web/fonts/OFL-*.txt`. 목차는 사용 순서용이라 넣지 않았다.
+- 문서 안내 `docs/README.md` — `docs/` 에 지금 문서와 이전 단계(CURI · spellhand, 2026-09) 기록이 섞여 있다. 파일을 옮기지 않고 안내 한 장으로
+  "지금 문서" 와 "이전 단계 기록" 을 나눴다. 옮기지 않은 이유: CLAUDE.md · DECISIONS · 코드 주석 · 테스트가 이 경로들을 절 번호와 함께 가리킨다.
+  이전 단계 .md 7개(현재_상태, PRD v2 · v2.1, 기획서 v3, 하드웨어 측정 요청서, ui_audit, REVIEW_QUEUE)와 `design/디자인_v2_적용명세.md` 맨 위(제목 줄 아래)에
+  한 줄 안내만 달고 본문은 그대로 뒀다. REVIEW_QUEUE 는 "모든 항목이 닫혔습니다" 를 쓰지 않았다 — 5절 실기 확인 목록(체크 안 된 18줄)과
+  ★ "결정할 것" 이 열린 채라 "개발 중 검토 목록입니다." 까지만 적었다.
+- `.gitignore` 에 `*.db` · `*.db-journal` · `*.db-wal` · `*.db-shm` — 리허설 · 테스트용 DB 이름이 늘었고(`handtest.db` 등) 학생 기록이 들어 있다.
+  기존 줄은 그대로. 추적 중인 `.db` 는 없다(`git ls-files "*.db"` 0개).
+- `requirements.txt` 의 `pywin32==312` 에 `; sys_platform == "win32"` — 코드에서 쓰지 않고(다른 패키지가 Windows 에서만 끌어옴) macOS · Linux 의
+  `pip install` 을 막았다. 파일 인코딩(UTF-16 LE, BOM)과 CRLF 는 그대로. `docs/개발_안내.md` 에 macOS · Linux 모의 손 실행 한 단락.
+- `docs/프로젝트_소개.md` — 디자인 안내를 v4 로, "한계" 앞에 `## 검증` 표. 수치 출처는 채팅 쪽 테스트 정리(12/10~12/11)이고 새 숫자를 만들지 않았다.

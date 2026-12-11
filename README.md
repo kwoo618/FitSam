@@ -195,3 +195,8 @@ Remove-Item Env:FITSAM_DB_PATH -ErrorAction SilentlyContinue
 | [Claude Desktop 연결 (MCP)](docs/MCP_연결.md) | AI 도구 연결 방법과 안전 구조 |
 | [개발 안내](docs/개발_안내.md) | 완료 검사, 폴더 구조, 하면 안 되는 것 |
 | [명세서](docs/핏샘_v2_명세서.md) · [DECISIONS.md](DECISIONS.md) | 화면 · 동작 · API 명세, 설계 결정 |
+| [문서 안내](docs/README.md) | 모든 문서 목록, 이전 단계 기록 |
+
+## 라이선스
+
+MIT — [LICENSE](LICENSE). 글꼴(Noto Sans KR · Outfit)은 SIL Open Font License 1.1 이며 원문은 `web/fonts/` 에 있습니다.

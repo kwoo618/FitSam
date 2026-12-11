@@ -8,6 +8,11 @@ station.db-journal
 # 리허설 · 부스 체험 기록 (FITSAM_DB_PATH, DECISIONS §71)
 rehearsal*.db
 booth*.db
+# 이름을 정해 따로 둔 기록 (FITSAM_DB_PATH). 학생 기록이 들어 있다 — 어떤 이름이든 커밋하지 않는다.
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
 
 # Python
 __pycache__/
