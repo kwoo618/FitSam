@@ -1042,6 +1042,10 @@
   #learnerMode [data-phase="moving"] button.stop {
     background: var(--block); border-color: var(--block); border-bottom: 5px solid var(--red-edge); color: #fff;
   }
+  /* 보정 AR3 — 어두운 바탕 위 빨강은 2.87:1 이라 둘레에 옅은 흰 테두리(UI 요소 3:1 이상) */
+  #learnerMode [data-phase="moving"] button.stop { border-color: rgba(255, 255, 255, 0.55); border-bottom-color: var(--red-edge); }
+  /* 보정 AR3 — 학생 받기 "다른 주소" 제목은 옅은 파랑 바탕에서 4.48:1 → 진한 파랑 */
+  #teacherMode #joinMore > summary { color: var(--blue-edge); }
   #learnerMode .typedCells { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sp-3); margin: 0 0 var(--sp-4); }
   #learnerMode .typedCells .cell {
     width: 64px; height: 76px; display: grid; place-items: center; background: #fff;

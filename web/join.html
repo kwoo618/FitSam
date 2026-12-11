@@ -247,6 +247,11 @@
   /* ==== 글꼴 · 아래 탭 (AJ0) — 맞음 체크는 CSS 로(기호 글자는 글꼴마다 높이가 달라 CSS 로 그린다), 아래 탭(수업 | 내 기록)은 화면 아래에 고정 ==== */
   .tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; width: 100%; max-width: 430px; margin: 0 auto; padding-bottom: env(safe-area-inset-bottom); }
   body:has(#tabs:not([hidden])) { padding-bottom: calc(62px + env(safe-area-inset-bottom)); }
+  /* ==== 보정 AR2 · AR3 — 답하기 [제출하기 →] 는 화면 아래에 붙는다(주소창 있는 휴대폰에서 잘리지 않게, 답하기엔 아래 탭이 없다).
+     제자리(흐름 안)에서 붙으므로 끝까지 내리면 마지막 줄 글자 버튼이 버튼 위로 다 보인다. 머리 줄 학번 이름 칩은 길면 말줄임 ==== */
+  /* margin-bottom -16px 는 main 의 아래 안쪽 여백(16px)을 지운다 — 그 값을 바꾸면 같이 바꾼다 */
+  #screenAnswer .foot { position: sticky; bottom: 0; z-index: 10; margin-bottom: -16px; padding-top: 12px; background: var(--bg); border-top: 2px solid var(--line-2); }
+  .head .pill { min-width: 0; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; line-height: 30px; }
   .verdictBadge:not(.wrong)::before {
     content: ""; width: 12px; height: 22px; border: solid currentColor; border-width: 0 5px 5px 0; border-radius: 2px; transform: translateY(-3px) rotate(45deg);
   }
