@@ -2849,7 +2849,7 @@
         <div class="alarm" id="stationAlarm" role="alert" hidden></div>
         <ul class="station" id="station"><li>상태 확인 중…</li></ul>
         <details class="internal">
-          <summary>기술 정보 — 전기팀·개발자용</summary>
+          <summary>기술 정보 — 관리자용</summary>
           <dl class="raw" id="stationRaw"></dl>
           <!-- 통합하지 않는다. 손을 보면서 화면을 조작하려면 창이 따로 있어야 한다. 글자 시범 손 그림과 TV 에 이미 손이 나오므로
                기술 정보 안에 둔다 (§101). 실기가 붙으면 실물을 보므로 발표 폴백일 때만 띄운다 (PRD 6.3) -->
@@ -4778,7 +4778,7 @@ function stationRow(list, name, value, tone) {
 
 // 교사가 행동할 수 있는 문장. 불일치일 때만 크게 띄운다 (§59).
 const HASH_MISMATCH_TEXT =
-  "로봇손 펌웨어가 지금 설정과 다릅니다. 전기팀에 펌웨어 재업로드를 요청하세요.";
+  "로봇손 펌웨어가 지금 설정과 다릅니다. 펌웨어를 다시 올려야 합니다(README 5장).";
 
 /**
  * 모드 · 해시 · 일치 여부 · 락. 손이 왜 안 움직이는지 찾을 때 먼저 보는 카드다.

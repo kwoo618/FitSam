@@ -320,7 +320,7 @@ function showState(name, busy) {
 // 글자를 띄우면 정답 공개다 (DECISIONS.md §41).
 function applyReveal() {
   el("notice").textContent = state.revealed
-    ? "자세 이름 표시 중 — 발표 폴백으로 쓸 때는 L 로 다시 끌 것"
+    ? "자세 이름 표시 중 — 학생에게 보일 때는 L 로 끄기"
     : "L: 자세 이름 표시";
   el("notice").className = state.revealed ? "hint on" : "hint";
 }

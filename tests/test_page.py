@@ -459,7 +459,7 @@ def test_the_station_card_speaks_to_the_teacher(client):
     details = markup[internal:markup.index("</details>", internal)]
     assert 'id="stationRaw"' in details
     # 불일치일 때만 크게, 교사가 할 일을 말한다. `null` 은 불일치가 아니다 (§48.3).
-    assert ("로봇손 펌웨어가 지금 설정과 다릅니다. 전기팀에 펌웨어 재업로드를 요청하세요."
+    assert ("로봇손 펌웨어가 지금 설정과 다릅니다. 펌웨어를 다시 올려야 합니다(README 5장)."
             in body)
     assert "alarm.hidden = status.calibration_hash_ok !== false;" in station
 
@@ -625,6 +625,52 @@ def test_teacher_screen_shows_no_document_references(client):
     script = re.sub(r"/\*.*?\*/", "", script, flags=re.S)
     for literal in _strings(script):
         assert not re.search(r"PRD|DECISIONS|§|기획서", literal), literal
+
+
+def test_screens_show_no_contest_or_team_names(client):
+    """핏샘은 교실에서 쓰는 도구다. 화면 글자에 대회 · 상 · 팀 이름 · 발표 · 시연 · 부스 · 심사 말이 없다 (§112).
+    §59 와 같은 방식 — 주석은 빼고 보이는 글자(태그 밖 글자, alt · title · aria-label · placeholder)와 스크립트 문자열을 본다."""
+    banned = r"SIF|POLARIS|대회|심사|발표|시연|부스|출품|수상|전기팀|김연섭|김동언|최강우"
+    for path in ("/index.html", "/station.html", "/join.html", "/tv.html", "/mockhand.html"):
+        body = client.get(path).text.replace("\r\n", "\n")
+        scripts = re.findall(r"<script[^>]*>(.*?)</script>", body, flags=re.S)
+        markup = re.sub(r"<script[^>]*>.*?</script>", "", body, flags=re.S)
+        markup = re.sub(r"<style[^>]*>.*?</style>", "", markup, flags=re.S)
+        markup = re.sub(r"<!--.*?-->", "", markup, flags=re.S)
+        text = _visible_text(markup)
+        assert not re.search(banned, text), (path, re.findall(rf".{{0,30}}(?:{banned}).{{0,30}}", text))
+        for value in re.findall(r'(?:alt|title|aria-label|placeholder)="([^"]*)"', markup):
+            assert not re.search(banned, value), (path, value)
+        for script in scripts:
+            for literal in _js_literals(script):
+                assert not re.search(banned, literal), (path, literal)
+
+
+def _js_literals(script):
+    """JS 문자열 리터럴(따옴표 셋)을 앞에서부터 차례로 읽는다 — 주석 안의 따옴표에 짝이 어긋나지 않게.
+    정규식 리터럴은 따로 알지 못하지만 이 페이지들에는 따옴표가 든 것이 없다.
+    템플릿의 `${…}` 는 통째로 빼므로 그 안의 문자열은 보지 않는다."""
+    found, i, n = [], 0, len(script)
+    while i < n:
+        two = script[i:i + 2]
+        if two == "//":
+            i = script.find("\n", i)
+            i = n if i < 0 else i
+        elif two == "/*":
+            i = script.find("*/", i + 2)
+            i = n if i < 0 else i + 2
+        elif script[i] in "\"'`":
+            quote, j, out = script[i], i + 1, []
+            while j < n and script[j] != quote:
+                if script[j] == "\\":
+                    j += 1
+                out.append(script[j] if j < n else "")
+                j += 1
+            found.append(re.sub(r"\$\{[^}]*\}", "", "".join(out)))
+            i = j + 1
+        else:
+            i += 1
+    return found
 
 
 def test_a_refused_approval_still_shows_the_code(client):

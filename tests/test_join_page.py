@@ -537,7 +537,7 @@ def test_overlapping_buttons_are_trimmed(client):
     assert 'const revealedPause = Boolean(open && live && phase === "paused" && live.result);' in render
     assert 'body[data-mode="teacher"] .modeSwitch { display: none; }' in station
     assert 'id="rxLearnerBtn" type="button">학습자 모드로</button>' in station
-    raw = station[station.index("<summary>기술 정보 — 전기팀·개발자용</summary>"):]
+    raw = station[station.index("<summary>기술 정보 — 관리자용</summary>"):]
     raw = raw[:raw.index("</details>")]
     assert 'id="mockhandBtn"' in raw
     assert 'id="nextPrepDraft" type="button" disabled hidden>' in station
